@@ -1,0 +1,2055 @@
+{
+ "requests": [
+  {
+   "id": "r1",
+   "feed_request": "etwas Sportliches heute Abend mit einer Freundin, nichts zu Lautes",
+   "feed_context": "adult nightlife",
+   "guests": [
+    "friend"
+   ],
+   "user_age": 31,
+   "fitting_kinds": [
+    "sport_casual",
+    "yoga",
+    "running",
+    "climbing",
+    "water_sport"
+   ],
+   "maybe_kinds": [
+    "dance"
+   ]
+  },
+  {
+   "id": "r2",
+   "feed_request": "Was kann ich am Samstagvormittag mit meiner Tochter draußen machen?",
+   "feed_context": "with my child",
+   "guests": [
+    "child 6-9"
+   ],
+   "user_age": 38,
+   "fitting_kinds": [
+    "kids_outdoor"
+   ],
+   "maybe_kinds": [
+    "kids_indoor",
+    "water_sport",
+    "sport_casual"
+   ]
+  },
+  {
+   "id": "r4",
+   "feed_request": "Ich will neue Leute aus der Tech-Branche kennenlernen, am liebsten unter der Woche abends",
+   "feed_context": "professional",
+   "guests": [],
+   "user_age": 27,
+   "fitting_kinds": [
+    "tech_meetup"
+   ],
+   "maybe_kinds": [
+    "networking"
+   ]
+  }
+ ],
+ "events": [
+  {
+   "id": "language_04",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Deutsch üben im Café, Harburg",
+   "description": "Lockeres Gespräch in kleiner Runde, montags um 19 Uhr. Jedes Niveau, niemand korrigiert streng.",
+   "who_is_it_for": "alle ab 18",
+   "language": "de"
+  },
+  {
+   "id": "club_03",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "House-Floor im Kraftwerk Winterhude",
+   "description": "Harte Beats auf zwei Floors bis in den Morgen. Drei DJs, Nebel, Laser. Einlass ab 23 Uhr, Garderobe vorhanden.",
+   "who_is_it_for": "Erwachsene ab 18",
+   "language": "de"
+  },
+  {
+   "id": "games_06",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Brettspielabend Harburg",
+   "description": "Offener Spieleabend mit großer Auswahl, donnerstags um 18:30 Uhr. Erklärbären sind da, man kann sich einfach dazusetzen.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "yoga_03",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Pilates am Knust",
+   "description": "Eine ruhige Stunde auf der Wiese, dienstags um 19 Uhr, mit Blick aufs Wasser. Matte mitbringen, bei Regen fällt es aus.",
+   "who_is_it_for": "Erwachsene, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "running_10",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Laufgruppe: 10 km im Tempo, Eppendorf",
+   "description": "Lauf über 10 Kilometer in etwa 55 Minuten, montags 18 Uhr. Kein Einsteigerlauf, wir warten nicht.",
+   "who_is_it_for": "alle, die 5 km schaffen",
+   "language": "de"
+  },
+  {
+   "id": "language_06",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "English Conversation Café, St. Pauli",
+   "description": "Lockeres Gespräch in kleiner Runde, mittwochs um 19 Uhr. Jedes Niveau, niemand korrigiert streng.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "yoga_06",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Abend-Yoga bei Sonnenuntergang, Stadtpark",
+   "description": "Entspannte Stunde für Körper und Kopf, mittwochs 19:30 Uhr in unserem Studio in Eimsbüttel. Matten sind vorhanden.",
+   "who_is_it_for": "Erwachsene, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "dance_05",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Salsa-Schnupperkurs Eimsbüttel",
+   "description": "Eine Stunde Schnupperkurs, danach freies Tanzen bis 23 Uhr, mittwochs ab 18:30 Uhr. Partner nicht nötig, es wird gewechselt.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_02",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Bastelnachmittag in der Bücherhalle Eimsbüttel",
+   "description": "Gemütlicher Nachmittag drinnen, dienstags um 15:30 Uhr. Material ist da, Geschwister willkommen.",
+   "who_is_it_for": "Kinder von 3 bis 8 mit Begleitung",
+   "language": "de"
+  },
+  {
+   "id": "yoga_10",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Abend-Yoga bei Sonnenuntergang, Volkspark",
+   "description": "Entspannte Stunde für Körper und Kopf, dienstags 18:30 Uhr in unserem Studio in St. Pauli. Matten sind vorhanden.",
+   "who_is_it_for": "Erwachsene jeden Levels",
+   "language": "de"
+  },
+  {
+   "id": "club_04",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Late Night Rave Wilhelmsburg",
+   "description": "Laute Nacht mit Gästen aus Berlin, Beginn 23 Uhr, Ende offen. Ohrstöpsel gibt es an der Bar.",
+   "who_is_it_for": "ab 18 Jahren, Nachtschwärmer",
+   "language": "de"
+  },
+  {
+   "id": "cooking_02",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Thai-Kochabend in Blankenese",
+   "description": "Kleiner Kurs mit acht Plätzen, dienstags um 19:30 Uhr. Alle Zutaten vor Ort, Rezepte zum Mitnehmen.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_03",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Lockeres Fußball-Kicken Barmbek",
+   "description": "Lockeres Spielen montags ab 18:30 Uhr, gemischte Teams, niemand muss gut sein. Bälle sind da, danach sitzen wir noch kurz zusammen.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_04",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Rudern für Einsteiger, Fabrik",
+   "description": "Wir paddeln zwei Stunden durch die Kanäle, Start freitags 20 Uhr in St. Pauli. Einweisung vor Ort.",
+   "who_is_it_for": "alle ab 16, die sicher schwimmen",
+   "language": "de"
+  },
+  {
+   "id": "cooking_07",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Sauerteig-Workshop, Sternschanze",
+   "description": "Wir kochen gemeinsam und essen am Ende zusammen, Wein inklusive. sonntags, vier Stunden ab 20 Uhr.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_07",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Singer-Songwriter-Abend, Blankenese",
+   "description": "Ein Trio spielt Standards und eigene Stücke in unserem kleinen Gewölbekeller, mittwochs 19:30 Uhr. Leise Gespräche sind erlaubt, Handys bitte stumm.",
+   "who_is_it_for": "Erwachsene ab 18, Jazzliebhaber und Neugierige",
+   "language": "de"
+  },
+  {
+   "id": "seniors_05",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Tanztee am Nachmittag, St. Pauli",
+   "description": "Gemütlicher Nachmittag mit Musik und Kaffee, donnerstags um 15 Uhr. Alle sind willkommen, die gerne in Ruhe beisammen sind.",
+   "who_is_it_for": "Seniorinnen und Senioren",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_08",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Klavierabend im Salon Eppendorf",
+   "description": "Ruhiger Konzertabend mit Streichern, samstags um 19 Uhr. Sitzplätze, Pause mit Wein.",
+   "who_is_it_for": "alle, die zuhören mögen",
+   "language": "de"
+  },
+  {
+   "id": "games_10",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Brettspielabend St. Pauli",
+   "description": "Offener Spieleabend mit großer Auswahl, dienstags um 18 Uhr. Erklärbären sind da, man kann sich einfach dazusetzen.",
+   "who_is_it_for": "alle ab 18",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_07",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Metal-Nacht im Knust",
+   "description": "Drei Bands, laut und schnell, Beginn 20 Uhr. Stehplätze, Bier vom Fass, Ohrstöpsel empfohlen.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_04",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Metal-Nacht im Alster",
+   "description": "Zwei Stunden Gitarrenwand, donnerstags ab 18 Uhr. Danach Aftershow mit DJ.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_08",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Lockeres Fußball-Kicken Eppendorf",
+   "description": "Wir treffen uns freitags um 18 Uhr am Platz in Eppendorf. Einsteiger werden eingebunden, es geht um Bewegung und Spaß, nicht um Leistung.",
+   "who_is_it_for": "alle ab 16, jedes Niveau",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_02",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Feierabend-Basketball in Eppendorf",
+   "description": "Wir treffen uns freitags um 18:30 Uhr am Platz in Eppendorf. Einsteiger werden eingebunden, es geht um Bewegung und Spaß, nicht um Leistung.",
+   "who_is_it_for": "alle ab 16, jedes Niveau",
+   "language": "de"
+  },
+  {
+   "id": "museum_08",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Architekturspaziergang durch Sternschanze",
+   "description": "Spaziergang mit Erklärungen zu Bauten und Geschichte, montags ab 16 Uhr, etwa zwei Stunden zu Fuß.",
+   "who_is_it_for": "Erwachsene und Jugendliche",
+   "language": "de"
+  },
+  {
+   "id": "climbing_10",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Boulder-Abend für Einsteiger, Hoheluft",
+   "description": "Gemeinsames Klettern in kleiner Gruppe, dienstags ab 20 Uhr. Sicherungsschein hilfreich, aber nicht nötig, wir bouldern auch.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "museum_06",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Abendöffnung im Museum Wilhelmsburg",
+   "description": "Spaziergang mit Erklärungen zu Bauten und Geschichte, freitags ab 16 Uhr, etwa zwei Stunden zu Fuß.",
+   "who_is_it_for": "alle Interessierten",
+   "language": "de"
+  },
+  {
+   "id": "seniors_04",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Kaffee und Kuchen mit Vortrag, Ottensen",
+   "description": "Gemeinsamer Spaziergang in gemütlichem Tempo, montags ab 10 Uhr, anschließend Einkehr.",
+   "who_is_it_for": "Menschen ab 60",
+   "language": "de"
+  },
+  {
+   "id": "cooking_05",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Italienischer Kochkurs: Pasta von Hand, Barmbek",
+   "description": "Wir kochen gemeinsam und essen am Ende zusammen, Wein inklusive. montags, vier Stunden ab 18:30 Uhr.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "networking_09",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Gründerfrühstück Barmbek",
+   "description": "Kurze Vorstellungsrunde, dann freies Netzwerken, donnerstags um 18:30 Uhr. Visitenkarten mitbringen, Namensschilder gibt es vor Ort.",
+   "who_is_it_for": "alle, die beruflich Kontakte suchen",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_10",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Kammerkonzert in der Kirche Blankenese",
+   "description": "Ruhiger Konzertabend mit Streichern, freitags um 18 Uhr. Sitzplätze, Pause mit Wein.",
+   "who_is_it_for": "Erwachsene ab 18, Jazzliebhaber und Neugierige",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_05",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Punk-Konzert: drei Bands, Sternschanze",
+   "description": "Drei Bands, laut und schnell, Beginn 19 Uhr. Stehplätze, Bier vom Fass, Ohrstöpsel empfohlen.",
+   "who_is_it_for": "ab 16 mit Begleitung, sonst ab 18",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_01",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Metal-Nacht im Stadtpark",
+   "description": "Drei Bands, laut und schnell, Beginn 19 Uhr. Stehplätze, Bier vom Fass, Ohrstöpsel empfohlen.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "cooking_06",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Thai-Kochabend in Sternschanze",
+   "description": "Kleiner Kurs mit acht Plätzen, donnerstags um 18:30 Uhr. Alle Zutaten vor Ort, Rezepte zum Mitnehmen.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "games_05",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Pub-Quiz im Alster",
+   "description": "Teams von zwei bis sechs Leuten, acht Runden, donnerstags ab 18 Uhr. Anmeldung am Tresen, Gewinner bekommen die Getränke.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "yoga_02",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Abend-Yoga bei Sonnenuntergang, Fabrik",
+   "description": "Entspannte Stunde für Körper und Kopf, mittwochs 20 Uhr in unserem Studio in Eppendorf. Matten sind vorhanden.",
+   "who_is_it_for": "alle, auch ohne Erfahrung",
+   "language": "de"
+  },
+  {
+   "id": "theatre_07",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Poetry Slam in Ottensen",
+   "description": "Zwei Stunden Programm mit Pause, Beginn 18:30 Uhr. Sitzplätze, Getränke an der Bar.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "language_10",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "English Conversation Café, Eimsbüttel",
+   "description": "Lockeres Gespräch in kleiner Runde, montags um 19:30 Uhr. Jedes Niveau, niemand korrigiert streng.",
+   "who_is_it_for": "alle ab 18",
+   "language": "de"
+  },
+  {
+   "id": "museum_09",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Kuratorenführung in der Kunsthalle",
+   "description": "Einstündige Führung durch die aktuelle Ausstellung, donnerstags um 18 Uhr. Treffpunkt im Foyer, Eintritt inklusive.",
+   "who_is_it_for": "alle Interessierten",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_01",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Tech-Stammtisch Altona",
+   "description": "Lockeres Treffen von Entwicklerinnen, Produktleuten und Gründern. Zwei Lightning Talks, danach Bier und Gespräche. samstags, Beginn 18:30 Uhr.",
+   "who_is_it_for": "alle, die in der Tech-Branche arbeiten oder dort einsteigen wollen",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_03",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Schwimmtreff im Freibad St. Pauli",
+   "description": "Ruhige Tour auf dem Wasser dienstags ab 19:30 Uhr, Boards und Westen werden gestellt. Schwimmen können ist Pflicht.",
+   "who_is_it_for": "alle Niveaus",
+   "language": "de"
+  },
+  {
+   "id": "dance_09",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Salsa-Schnupperkurs Winterhude",
+   "description": "Eine Stunde Schnupperkurs, danach freies Tanzen bis 23 Uhr, sonntags ab 19:30 Uhr. Partner nicht nötig, es wird gewechselt.",
+   "who_is_it_for": "alle, auch ohne Tanzpartner",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_03",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Frontend-Meetup Sternschanze",
+   "description": "Lockeres Treffen von Entwicklerinnen, Produktleuten und Gründern. Zwei Lightning Talks, danach Bier und Gespräche. freitags, Beginn 20 Uhr.",
+   "who_is_it_for": "alle aus der Tech-Szene",
+   "language": "de"
+  },
+  {
+   "id": "museum_02",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Abendöffnung im Museum Sternschanze",
+   "description": "Spaziergang mit Erklärungen zu Bauten und Geschichte, dienstags ab 16 Uhr, etwa zwei Stunden zu Fuß.",
+   "who_is_it_for": "Erwachsene und Jugendliche",
+   "language": "de"
+  },
+  {
+   "id": "networking_10",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Business-Netzwerkabend, Ottensen",
+   "description": "Austausch über Projekte und Aufträge in kleiner Runde, freitags ab 10:30 Uhr, mit Frühstück.",
+   "who_is_it_for": "Selbstständige und Gründerinnen",
+   "language": "de"
+  },
+  {
+   "id": "theatre_01",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Kabarett-Abend im Fabrik",
+   "description": "Zwei Stunden Programm mit Pause, Beginn 19 Uhr. Sitzplätze, Getränke an der Bar.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "club_08",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Late Night Rave Eimsbüttel",
+   "description": "Laute Nacht mit Gästen aus Berlin, Beginn 23 Uhr, Ende offen. Ohrstöpsel gibt es an der Bar.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_03",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Rock-Abend in der Markthalle Ottensen",
+   "description": "Drei Bands, laut und schnell, Beginn 19 Uhr. Stehplätze, Bier vom Fass, Ohrstöpsel empfohlen.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "club_10",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Drum and Bass bis morgens, Eppendorf",
+   "description": "Laute Nacht mit Gästen aus Berlin, Beginn 23 Uhr, Ende offen. Ohrstöpsel gibt es an der Bar.",
+   "who_is_it_for": "ab 18 Jahren, Nachtschwärmer",
+   "language": "de"
+  },
+  {
+   "id": "climbing_05",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Klettern nach Feierabend in der Halle Hoheluft",
+   "description": "Einführung an der Boulderwand donnerstags um 18:30 Uhr, danach freies Klettern. Schuhe können geliehen werden.",
+   "who_is_it_for": "alle ab 14",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_02",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Kinder-Schnitzeljagd Sternschanze",
+   "description": "Draußen unterwegs mit Rätseln und kleinen Aufgaben, samstags ab 10 Uhr. Feste Schuhe und etwas zu trinken mitbringen.",
+   "who_is_it_for": "Familien mit Kindern von 5 bis 12",
+   "language": "de"
+  },
+  {
+   "id": "museum_07",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Galerierundgang Hoheluft",
+   "description": "Einstündige Führung durch die aktuelle Ausstellung, montags um 18 Uhr. Treffpunkt im Foyer, Eintritt inklusive.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_07",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Drachenbauen und Steigenlassen, Elbstrand",
+   "description": "Vormittags mit Förster Thomas durch den Park: Tiere entdecken, Blätter sammeln, ein Lager bauen. donnerstags um 9 Uhr, bei jedem Wetter draußen.",
+   "who_is_it_for": "Kinder von 4 bis 10 Jahren mit ihren Eltern",
+   "language": "de"
+  },
+  {
+   "id": "climbing_08",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Klettern nach Feierabend in der Halle Ottensen",
+   "description": "Gemeinsames Klettern in kleiner Gruppe, sonntags ab 18:30 Uhr. Sicherungsschein hilfreich, aber nicht nötig, wir bouldern auch.",
+   "who_is_it_for": "alle ab 14",
+   "language": "de"
+  },
+  {
+   "id": "dance_08",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Lindy Hop für Einsteiger, Altona",
+   "description": "Einführung für Paare und Einzelne, montags um 19:30 Uhr, danach Tanzen mit Live-Musik.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_09",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Jazz im Keller: Trio-Abend, Blankenese",
+   "description": "Ein Trio spielt Standards und eigene Stücke in unserem kleinen Gewölbekeller, donnerstags 18 Uhr. Leise Gespräche sind erlaubt, Handys bitte stumm.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "tasting_06",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Craft-Beer-Verkostung, Sternschanze",
+   "description": "Acht Sorten im Vergleich, sonntags ab 19 Uhr, mit kurzer Einführung. Kleine Gruppe, lange Tische.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "language_02",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "English Conversation Café, Eimsbüttel",
+   "description": "Lockeres Gespräch in kleiner Runde, donnerstags um 18:30 Uhr. Jedes Niveau, niemand korrigiert streng.",
+   "who_is_it_for": "alle Sprachniveaus",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_02",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Punk-Konzert: drei Bands, Winterhude",
+   "description": "Zwei Stunden Gitarrenwand, sonntags ab 19:30 Uhr. Danach Aftershow mit DJ.",
+   "who_is_it_for": "ab 16 mit Begleitung, sonst ab 18",
+   "language": "de"
+  },
+  {
+   "id": "club_05",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Techno-Nacht im Club Blankenese",
+   "description": "Harte Beats auf zwei Floors bis in den Morgen. Drei DJs, Nebel, Laser. Einlass ab 23 Uhr, Garderobe vorhanden.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "cooking_01",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Italienischer Kochkurs: Pasta von Hand, Altona",
+   "description": "Wir kochen gemeinsam und essen am Ende zusammen, Wein inklusive. montags, vier Stunden ab 18 Uhr.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "networking_05",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Gründerfrühstück Harburg",
+   "description": "Kurze Vorstellungsrunde, dann freies Netzwerken, dienstags um 20 Uhr. Visitenkarten mitbringen, Namensschilder gibt es vor Ort.",
+   "who_is_it_for": "Berufstätige aller Branchen",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_08",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Punk-Konzert: drei Bands, Blankenese",
+   "description": "Zwei Stunden Gitarrenwand, montags ab 18:30 Uhr. Danach Aftershow mit DJ.",
+   "who_is_it_for": "ab 16 mit Begleitung, sonst ab 18",
+   "language": "de"
+  },
+  {
+   "id": "seniors_02",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Spaziergruppe 60+ Blankenese",
+   "description": "Gemeinsamer Spaziergang in gemütlichem Tempo, donnerstags ab 9:30 Uhr, anschließend Einkehr.",
+   "who_is_it_for": "Seniorinnen und Senioren",
+   "language": "de"
+  },
+  {
+   "id": "language_08",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Deutsch üben im Café, Eppendorf",
+   "description": "Lockeres Gespräch in kleiner Runde, samstags um 19 Uhr. Jedes Niveau, niemand korrigiert streng.",
+   "who_is_it_for": "alle Sprachniveaus",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_10",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Metal-Nacht im Fabrik",
+   "description": "Zwei Stunden Gitarrenwand, freitags ab 18:30 Uhr. Danach Aftershow mit DJ.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "games_03",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Schach im Café Winterhude",
+   "description": "Teams von zwei bis sechs Leuten, acht Runden, donnerstags ab 19:30 Uhr. Anmeldung am Tresen, Gewinner bekommen die Getränke.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_06",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Bastelnachmittag in der Bücherhalle Eppendorf",
+   "description": "Gemütlicher Nachmittag drinnen, mittwochs um 14 Uhr. Material ist da, Geschwister willkommen.",
+   "who_is_it_for": "Familien",
+   "language": "de"
+  },
+  {
+   "id": "cooking_10",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Thai-Kochabend in Blankenese",
+   "description": "Kleiner Kurs mit acht Plätzen, dienstags um 18 Uhr. Alle Zutaten vor Ort, Rezepte zum Mitnehmen.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "tasting_08",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Naturwein-Abend Blankenese",
+   "description": "Acht Sorten im Vergleich, sonntags ab 20 Uhr, mit kurzer Einführung. Kleine Gruppe, lange Tische.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "tasting_01",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Weinprobe: Riesling-Abend, Eppendorf",
+   "description": "Sechs Weine von einer Sommelière erklärt, mit Brot und Käse. montags 19 Uhr, entspannte Runde an langen Tischen.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "club_02",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Drum and Bass bis morgens, St. Pauli",
+   "description": "Laute Nacht mit Gästen aus Berlin, Beginn 23 Uhr, Ende offen. Ohrstöpsel gibt es an der Bar.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "seniors_09",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Tanztee am Nachmittag, Wilhelmsburg",
+   "description": "Gemütlicher Nachmittag mit Musik und Kaffee, dienstags um 15 Uhr. Alle sind willkommen, die gerne in Ruhe beisammen sind.",
+   "who_is_it_for": "alle ab 55",
+   "language": "de"
+  },
+  {
+   "id": "running_06",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Laufgruppe: 10 km im Tempo, Barmbek",
+   "description": "Lauf über 10 Kilometer in etwa 55 Minuten, freitags 20 Uhr. Kein Einsteigerlauf, wir warten nicht.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_05",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Badminton offen für alle, Altona",
+   "description": "Lockeres Spielen montags ab 20 Uhr, gemischte Teams, niemand muss gut sein. Bälle sind da, danach sitzen wir noch kurz zusammen.",
+   "who_is_it_for": "alle ab 16, jedes Niveau",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_08",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Rudern für Einsteiger, Alster",
+   "description": "Wir paddeln zwei Stunden durch die Kanäle, Start montags 18:30 Uhr in Ottensen. Einweisung vor Ort.",
+   "who_is_it_for": "Erwachsene, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_04",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Data-Engineering-Abend, Altona",
+   "description": "Zwei Vorträge und viel Zeit zum Reden, donnerstags ab 20 Uhr im Coworking Altona. Getränke gesponsert.",
+   "who_is_it_for": "alle, die in der Tech-Branche arbeiten oder dort einsteigen wollen",
+   "language": "de"
+  },
+  {
+   "id": "dance_07",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Swing-Tanzabend Hoheluft",
+   "description": "Eine Stunde Schnupperkurs, danach freies Tanzen bis 23 Uhr, mittwochs ab 19 Uhr. Partner nicht nötig, es wird gewechselt.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "networking_02",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Business-Netzwerkabend, St. Pauli",
+   "description": "Austausch über Projekte und Aufträge in kleiner Runde, mittwochs ab 9:30 Uhr, mit Frühstück.",
+   "who_is_it_for": "Berufstätige aller Branchen",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_06",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Kinder-Schnitzeljagd Winterhude",
+   "description": "Draußen unterwegs mit Rätseln und kleinen Aufgaben, freitags ab 9:30 Uhr. Feste Schuhe und etwas zu trinken mitbringen.",
+   "who_is_it_for": "Kinder ab 4 in Begleitung",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_08",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Data-Engineering-Abend, Eimsbüttel",
+   "description": "Zwei Vorträge und viel Zeit zum Reden, samstags ab 18:30 Uhr im Coworking Eimsbüttel. Getränke gesponsert.",
+   "who_is_it_for": "Entwicklerinnen und Entwickler jeder Erfahrung",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_06",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Rock-Abend in der Markthalle Eimsbüttel",
+   "description": "Zwei Stunden Gitarrenwand, sonntags ab 18 Uhr. Danach Aftershow mit DJ.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "running_07",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Feierabendlauf an der Elbstrand",
+   "description": "Gemeinsamer Lauf donnerstags ab 20 Uhr, Start am Bahnhof Hoheluft. Wir laufen in zwei Gruppen, langsam und zügig, niemand bleibt allein.",
+   "who_is_it_for": "alle, die 5 km schaffen",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_02",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Kammerkonzert in der Kirche Wilhelmsburg",
+   "description": "Ruhiger Konzertabend mit Streichern, donnerstags um 18 Uhr. Sitzplätze, Pause mit Wein.",
+   "who_is_it_for": "alle, die zuhören mögen",
+   "language": "de"
+  },
+  {
+   "id": "games_01",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Pub-Quiz im Stadtpark",
+   "description": "Teams von zwei bis sechs Leuten, acht Runden, samstags ab 18:30 Uhr. Anmeldung am Tresen, Gewinner bekommen die Getränke.",
+   "who_is_it_for": "alle ab 18",
+   "language": "de"
+  },
+  {
+   "id": "networking_06",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Business-Netzwerkabend, Eimsbüttel",
+   "description": "Austausch über Projekte und Aufträge in kleiner Runde, dienstags ab 10:30 Uhr, mit Frühstück.",
+   "who_is_it_for": "alle, die beruflich Kontakte suchen",
+   "language": "de"
+  },
+  {
+   "id": "yoga_09",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Yoga im Park Eppendorf",
+   "description": "Eine ruhige Stunde auf der Wiese, freitags um 18 Uhr, mit Blick aufs Wasser. Matte mitbringen, bei Regen fällt es aus.",
+   "who_is_it_for": "Erwachsene, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "club_09",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Techno-Nacht im Club Eimsbüttel",
+   "description": "Harte Beats auf zwei Floors bis in den Morgen. Drei DJs, Nebel, Laser. Einlass ab 23 Uhr, Garderobe vorhanden.",
+   "who_is_it_for": "Erwachsene ab 18",
+   "language": "de"
+  },
+  {
+   "id": "climbing_06",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Bouldern und Pizza, St. Pauli",
+   "description": "Gemeinsames Klettern in kleiner Gruppe, dienstags ab 20 Uhr. Sicherungsschein hilfreich, aber nicht nötig, wir bouldern auch.",
+   "who_is_it_for": "alle, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "museum_03",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Galerierundgang Hoheluft",
+   "description": "Einstündige Führung durch die aktuelle Ausstellung, montags um 18 Uhr. Treffpunkt im Foyer, Eintritt inklusive.",
+   "who_is_it_for": "alle Interessierten",
+   "language": "de"
+  },
+  {
+   "id": "games_02",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Brettspielabend Barmbek",
+   "description": "Offener Spieleabend mit großer Auswahl, samstags um 19 Uhr. Erklärbären sind da, man kann sich einfach dazusetzen.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "running_01",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Laufgruppe Wilhelmsburg: 5 km locker",
+   "description": "Gemeinsamer Lauf dienstags ab 19:30 Uhr, Start am Bahnhof Wilhelmsburg. Wir laufen in zwei Gruppen, langsam und zügig, niemand bleibt allein.",
+   "who_is_it_for": "alle, die 5 km schaffen",
+   "language": "de"
+  },
+  {
+   "id": "networking_07",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Freelancer-Stammtisch Barmbek",
+   "description": "Kurze Vorstellungsrunde, dann freies Netzwerken, sonntags um 18 Uhr. Visitenkarten mitbringen, Namensschilder gibt es vor Ort.",
+   "who_is_it_for": "Selbstständige und Gründerinnen",
+   "language": "de"
+  },
+  {
+   "id": "theatre_10",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Improtheater Eimsbüttel",
+   "description": "Offene Bühne donnerstags ab 18 Uhr, sechs Auftritte, das Publikum wählt. Kleiner Saal, laut gelacht wird gern.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_05",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "SUP-Tour auf der Alster bei Abendlicht",
+   "description": "Ruhige Tour auf dem Wasser sonntags ab 18 Uhr, Boards und Westen werden gestellt. Schwimmen können ist Pflicht.",
+   "who_is_it_for": "Erwachsene, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "games_09",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Pub-Quiz im Alster",
+   "description": "Teams von zwei bis sechs Leuten, acht Runden, montags ab 18 Uhr. Anmeldung am Tresen, Gewinner bekommen die Getränke.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "running_09",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Laufgruppe St. Pauli: 5 km locker",
+   "description": "Gemeinsamer Lauf dienstags ab 19:30 Uhr, Start am Bahnhof St. Pauli. Wir laufen in zwei Gruppen, langsam und zügig, niemand bleibt allein.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "games_08",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Kneipen-Dart-Turnier, Hoheluft",
+   "description": "Offener Spieleabend mit großer Auswahl, dienstags um 19 Uhr. Erklärbären sind da, man kann sich einfach dazusetzen.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "cooking_08",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Ramen-Kochkurs Hoheluft",
+   "description": "Kleiner Kurs mit acht Plätzen, montags um 19:30 Uhr. Alle Zutaten vor Ort, Rezepte zum Mitnehmen.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "running_02",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Laufgruppe: 10 km im Tempo, Ottensen",
+   "description": "Lauf über 10 Kilometer in etwa 55 Minuten, sonntags 20 Uhr. Kein Einsteigerlauf, wir warten nicht.",
+   "who_is_it_for": "erfahrene Läuferinnen und Läufer",
+   "language": "de"
+  },
+  {
+   "id": "climbing_07",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Boulder-Abend für Einsteiger, Sternschanze",
+   "description": "Einführung an der Boulderwand samstags um 19 Uhr, danach freies Klettern. Schuhe können geliehen werden.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_03",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Singer-Songwriter-Abend, Eppendorf",
+   "description": "Ein Trio spielt Standards und eigene Stücke in unserem kleinen Gewölbekeller, samstags 18:30 Uhr. Leise Gespräche sind erlaubt, Handys bitte stumm.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "yoga_07",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Pilates am Volkspark",
+   "description": "Eine ruhige Stunde auf der Wiese, samstags um 20 Uhr, mit Blick aufs Wasser. Matte mitbringen, bei Regen fällt es aus.",
+   "who_is_it_for": "Erwachsene jeden Levels",
+   "language": "de"
+  },
+  {
+   "id": "running_05",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Laufgruppe Harburg: 5 km locker",
+   "description": "Gemeinsamer Lauf mittwochs ab 19 Uhr, Start am Bahnhof Harburg. Wir laufen in zwei Gruppen, langsam und zügig, niemand bleibt allein.",
+   "who_is_it_for": "erfahrene Läuferinnen und Läufer",
+   "language": "de"
+  },
+  {
+   "id": "yoga_05",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Yoga im Park Eppendorf",
+   "description": "Eine ruhige Stunde auf der Wiese, freitags um 19:30 Uhr, mit Blick aufs Wasser. Matte mitbringen, bei Regen fällt es aus.",
+   "who_is_it_for": "alle, auch ohne Erfahrung",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_05",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Familien-Waldtag im Park Harburg",
+   "description": "Vormittags mit Förster Thomas durch den Park: Tiere entdecken, Blätter sammeln, ein Lager bauen. montags um 9:30 Uhr, bei jedem Wetter draußen.",
+   "who_is_it_for": "Familien mit Kindern von 5 bis 12",
+   "language": "de"
+  },
+  {
+   "id": "cooking_09",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Italienischer Kochkurs: Pasta von Hand, Winterhude",
+   "description": "Wir kochen gemeinsam und essen am Ende zusammen, Wein inklusive. montags, vier Stunden ab 19 Uhr.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_05",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Tech-Stammtisch Wilhelmsburg",
+   "description": "Lockeres Treffen von Entwicklerinnen, Produktleuten und Gründern. Zwei Lightning Talks, danach Bier und Gespräche. freitags, Beginn 18:30 Uhr.",
+   "who_is_it_for": "Entwicklerinnen und Entwickler jeder Erfahrung",
+   "language": "de"
+  },
+  {
+   "id": "language_09",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Sprachtandem-Abend Eimsbüttel",
+   "description": "Tische nach Sprachen, alle zwanzig Minuten wird gewechselt, montags ab 19:30 Uhr. Getränke auf eigene Rechnung.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_09",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Tischtennis-Runde im Park Harburg",
+   "description": "Lockeres Spielen donnerstags ab 20 Uhr, gemischte Teams, niemand muss gut sein. Bälle sind da, danach sitzen wir noch kurz zusammen.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_10",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Kinder-Schnitzeljagd Winterhude",
+   "description": "Draußen unterwegs mit Rätseln und kleinen Aufgaben, donnerstags ab 10 Uhr. Feste Schuhe und etwas zu trinken mitbringen.",
+   "who_is_it_for": "Kinder von 4 bis 10 Jahren mit ihren Eltern",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_04",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Tischtennis-Runde im Park Altona",
+   "description": "Wir treffen uns dienstags um 20 Uhr am Platz in Altona. Einsteiger werden eingebunden, es geht um Bewegung und Spaß, nicht um Leistung.",
+   "who_is_it_for": "alle, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "networking_08",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Frauen in Führung: Netzwerktreffen, Barmbek",
+   "description": "Austausch über Projekte und Aufträge in kleiner Runde, freitags ab 9 Uhr, mit Frühstück.",
+   "who_is_it_for": "Berufstätige aller Branchen",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_01",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Familien-Waldtag im Park Wilhelmsburg",
+   "description": "Vormittags mit Förster Thomas durch den Park: Tiere entdecken, Blätter sammeln, ein Lager bauen. montags um 9 Uhr, bei jedem Wetter draußen.",
+   "who_is_it_for": "Kinder von 4 bis 10 Jahren mit ihren Eltern",
+   "language": "de"
+  },
+  {
+   "id": "cooking_04",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Ramen-Kochkurs Hoheluft",
+   "description": "Kleiner Kurs mit acht Plätzen, dienstags um 19 Uhr. Alle Zutaten vor Ort, Rezepte zum Mitnehmen.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_09",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "SUP-Tour auf der Alster bei Abendlicht",
+   "description": "Ruhige Tour auf dem Wasser freitags ab 20 Uhr, Boards und Westen werden gestellt. Schwimmen können ist Pflicht.",
+   "who_is_it_for": "alle Niveaus",
+   "language": "de"
+  },
+  {
+   "id": "dance_10",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Tango-Abend mit Einführung, Ottensen",
+   "description": "Einführung für Paare und Einzelne, sonntags um 19 Uhr, danach Tanzen mit Live-Musik.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_05",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Jazz im Keller: Trio-Abend, Ottensen",
+   "description": "Ein Trio spielt Standards und eigene Stücke in unserem kleinen Gewölbekeller, dienstags 19:30 Uhr. Leise Gespräche sind erlaubt, Handys bitte stumm.",
+   "who_is_it_for": "alle, die zuhören mögen",
+   "language": "de"
+  },
+  {
+   "id": "tasting_07",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Gin-Tasting in der Bar Winterhude",
+   "description": "Sechs Weine von einer Sommelière erklärt, mit Brot und Käse. montags 20 Uhr, entspannte Runde an langen Tischen.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_07",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Feierabend-Basketball in Blankenese",
+   "description": "Lockeres Spielen montags ab 20 Uhr, gemischte Teams, niemand muss gut sein. Bälle sind da, danach sitzen wir noch kurz zusammen.",
+   "who_is_it_for": "alle, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_07",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Frontend-Meetup Barmbek",
+   "description": "Lockeres Treffen von Entwicklerinnen, Produktleuten und Gründern. Zwei Lightning Talks, danach Bier und Gespräche. mittwochs, Beginn 19:30 Uhr.",
+   "who_is_it_for": "alle, die in der Tech-Branche arbeiten oder dort einsteigen wollen",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_06",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Kammerkonzert in der Kirche Barmbek",
+   "description": "Ruhiger Konzertabend mit Streichern, dienstags um 18:30 Uhr. Sitzplätze, Pause mit Wein.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "tasting_03",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Gin-Tasting in der Bar Eimsbüttel",
+   "description": "Sechs Weine von einer Sommelière erklärt, mit Brot und Käse. sonntags 18 Uhr, entspannte Runde an langen Tischen.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "theatre_05",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Kabarett-Abend im Alster",
+   "description": "Zwei Stunden Programm mit Pause, Beginn 18 Uhr. Sitzplätze, Getränke an der Bar.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "seniors_08",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Kaffee und Kuchen mit Vortrag, Harburg",
+   "description": "Gemeinsamer Spaziergang in gemütlichem Tempo, mittwochs ab 10 Uhr, anschließend Einkehr.",
+   "who_is_it_for": "Seniorinnen und Senioren",
+   "language": "de"
+  },
+  {
+   "id": "networking_04",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Frauen in Führung: Netzwerktreffen, Barmbek",
+   "description": "Austausch über Projekte und Aufträge in kleiner Runde, mittwochs ab 10:30 Uhr, mit Frühstück.",
+   "who_is_it_for": "Selbstständige und Gründerinnen",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_09",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Kinder-Töpferwerkstatt Eimsbüttel",
+   "description": "Drinnen in unserer Werkstatt, Schürzen gibt es vor Ort. donnerstags ab 15:30 Uhr, Eltern helfen oder machen selbst mit.",
+   "who_is_it_for": "Familien",
+   "language": "de"
+  },
+  {
+   "id": "theatre_02",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Improtheater Wilhelmsburg",
+   "description": "Offene Bühne mittwochs ab 19 Uhr, sechs Auftritte, das Publikum wählt. Kleiner Saal, laut gelacht wird gern.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "climbing_04",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Boulder-Abend für Einsteiger, Wilhelmsburg",
+   "description": "Gemeinsames Klettern in kleiner Gruppe, montags ab 18:30 Uhr. Sicherungsschein hilfreich, aber nicht nötig, wir bouldern auch.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "networking_01",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Gründerfrühstück Eimsbüttel",
+   "description": "Kurze Vorstellungsrunde, dann freies Netzwerken, mittwochs um 20 Uhr. Visitenkarten mitbringen, Namensschilder gibt es vor Ort.",
+   "who_is_it_for": "Selbstständige und Gründerinnen",
+   "language": "de"
+  },
+  {
+   "id": "seniors_01",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Tanztee am Nachmittag, Eppendorf",
+   "description": "Gemütlicher Nachmittag mit Musik und Kaffee, donnerstags um 14 Uhr. Alle sind willkommen, die gerne in Ruhe beisammen sind.",
+   "who_is_it_for": "Menschen ab 60",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_10",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Python User Group Hamburg, Wilhelmsburg",
+   "description": "Zwei Vorträge und viel Zeit zum Reden, dienstags ab 20 Uhr im Coworking Wilhelmsburg. Getränke gesponsert.",
+   "who_is_it_for": "alle, die in der Tech-Branche arbeiten oder dort einsteigen wollen",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_04",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Lego-Bauwerkstatt Wilhelmsburg",
+   "description": "Gemütlicher Nachmittag drinnen, montags um 16 Uhr. Material ist da, Geschwister willkommen.",
+   "who_is_it_for": "Kinder von 4 bis 10 Jahren, je mit einem Elternteil",
+   "language": "de"
+  },
+  {
+   "id": "running_04",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Intervalltraining auf der Bahn Ottensen",
+   "description": "Lauf über 10 Kilometer in etwa 55 Minuten, samstags 18:30 Uhr. Kein Einsteigerlauf, wir warten nicht.",
+   "who_is_it_for": "alle, die 5 km schaffen",
+   "language": "de"
+  },
+  {
+   "id": "tasting_04",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Naturwein-Abend Harburg",
+   "description": "Acht Sorten im Vergleich, donnerstags ab 18 Uhr, mit kurzer Einführung. Kleine Gruppe, lange Tische.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_01",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Kinder-Töpferwerkstatt Eimsbüttel",
+   "description": "Drinnen in unserer Werkstatt, Schürzen gibt es vor Ort. mittwochs ab 15 Uhr, Eltern helfen oder machen selbst mit.",
+   "who_is_it_for": "Kinder von 4 bis 10 Jahren, je mit einem Elternteil",
+   "language": "de"
+  },
+  {
+   "id": "seniors_06",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Spaziergruppe 60+ St. Pauli",
+   "description": "Gemeinsamer Spaziergang in gemütlichem Tempo, donnerstags ab 11 Uhr, anschließend Einkehr.",
+   "who_is_it_for": "alle ab 55",
+   "language": "de"
+  },
+  {
+   "id": "climbing_03",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Bouldern und Pizza, Wilhelmsburg",
+   "description": "Einführung an der Boulderwand montags um 19:30 Uhr, danach freies Klettern. Schuhe können geliehen werden.",
+   "who_is_it_for": "alle, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "yoga_08",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Sanftes Yin-Yoga in Hoheluft",
+   "description": "Entspannte Stunde für Körper und Kopf, samstags 19 Uhr in unserem Studio in Hoheluft. Matten sind vorhanden.",
+   "who_is_it_for": "alle, auch ohne Erfahrung",
+   "language": "de"
+  },
+  {
+   "id": "running_08",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Intervalltraining auf der Bahn Barmbek",
+   "description": "Lauf über 10 Kilometer in etwa 55 Minuten, montags 19:30 Uhr. Kein Einsteigerlauf, wir warten nicht.",
+   "who_is_it_for": "erfahrene Läuferinnen und Läufer",
+   "language": "de"
+  },
+  {
+   "id": "seniors_10",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Spaziergruppe 60+ Winterhude",
+   "description": "Gemeinsamer Spaziergang in gemütlichem Tempo, mittwochs ab 10:30 Uhr, anschließend Einkehr.",
+   "who_is_it_for": "Menschen ab 60",
+   "language": "de"
+  },
+  {
+   "id": "language_05",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Sprachtandem-Abend Wilhelmsburg",
+   "description": "Tische nach Sprachen, alle zwanzig Minuten wird gewechselt, sonntags ab 18 Uhr. Getränke auf eigene Rechnung.",
+   "who_is_it_for": "alle Sprachniveaus",
+   "language": "de"
+  },
+  {
+   "id": "language_07",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Spanisch-Stammtisch St. Pauli",
+   "description": "Tische nach Sprachen, alle zwanzig Minuten wird gewechselt, montags ab 20 Uhr. Getränke auf eigene Rechnung.",
+   "who_is_it_for": "alle ab 18",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_08",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Lego-Bauwerkstatt Hoheluft",
+   "description": "Gemütlicher Nachmittag drinnen, samstags um 15:30 Uhr. Material ist da, Geschwister willkommen.",
+   "who_is_it_for": "Kinder von 3 bis 8 mit Begleitung",
+   "language": "de"
+  },
+  {
+   "id": "theatre_03",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Poetry Slam in Harburg",
+   "description": "Zwei Stunden Programm mit Pause, Beginn 19:30 Uhr. Sitzplätze, Getränke an der Bar.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_01",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Jazz im Keller: Trio-Abend, Blankenese",
+   "description": "Ein Trio spielt Standards und eigene Stücke in unserem kleinen Gewölbekeller, samstags 20 Uhr. Leise Gespräche sind erlaubt, Handys bitte stumm.",
+   "who_is_it_for": "Erwachsene ab 18, Jazzliebhaber und Neugierige",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_10",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Bastelnachmittag in der Bücherhalle Barmbek",
+   "description": "Gemütlicher Nachmittag drinnen, sonntags um 14 Uhr. Material ist da, Geschwister willkommen.",
+   "who_is_it_for": "Kinder von 4 bis 10 Jahren, je mit einem Elternteil",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_06",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Python User Group Hamburg, Barmbek",
+   "description": "Zwei Vorträge und viel Zeit zum Reden, mittwochs ab 19 Uhr im Coworking Barmbek. Getränke gesponsert.",
+   "who_is_it_for": "alle aus der Tech-Szene",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_01",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Beachvolleyball am Alster",
+   "description": "Lockeres Spielen donnerstags ab 18 Uhr, gemischte Teams, niemand muss gut sein. Bälle sind da, danach sitzen wir noch kurz zusammen.",
+   "who_is_it_for": "alle, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_06",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Beachvolleyball am Alster",
+   "description": "Wir treffen uns freitags um 18 Uhr am Platz in Barmbek. Einsteiger werden eingebunden, es geht um Bewegung und Spaß, nicht um Leistung.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_06",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Kajak-Tour durch die Kanäle, Hoheluft",
+   "description": "Wir paddeln zwei Stunden durch die Kanäle, Start donnerstags 18:30 Uhr in Hoheluft. Einweisung vor Ort.",
+   "who_is_it_for": "alle Niveaus",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_03",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Kinderkino am Nachmittag, Ottensen",
+   "description": "Drinnen in unserer Werkstatt, Schürzen gibt es vor Ort. montags ab 16 Uhr, Eltern helfen oder machen selbst mit.",
+   "who_is_it_for": "Familien",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_09",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Tech-Stammtisch Blankenese",
+   "description": "Lockeres Treffen von Entwicklerinnen, Produktleuten und Gründern. Zwei Lightning Talks, danach Bier und Gespräche. freitags, Beginn 18:30 Uhr.",
+   "who_is_it_for": "alle aus der Tech-Szene",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_05",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Kinder-Töpferwerkstatt Sternschanze",
+   "description": "Drinnen in unserer Werkstatt, Schürzen gibt es vor Ort. donnerstags ab 16 Uhr, Eltern helfen oder machen selbst mit.",
+   "who_is_it_for": "Kinder von 3 bis 8 mit Begleitung",
+   "language": "de"
+  },
+  {
+   "id": "tasting_05",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Weinprobe: Riesling-Abend, Sternschanze",
+   "description": "Sechs Weine von einer Sommelière erklärt, mit Brot und Käse. montags 20 Uhr, entspannte Runde an langen Tischen.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "dance_06",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Tango-Abend mit Einführung, Eppendorf",
+   "description": "Einführung für Paare und Einzelne, mittwochs um 20 Uhr, danach Tanzen mit Live-Musik.",
+   "who_is_it_for": "alle, auch ohne Tanzpartner",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_09",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Familien-Waldtag im Park Wilhelmsburg",
+   "description": "Vormittags mit Förster Thomas durch den Park: Tiere entdecken, Blätter sammeln, ein Lager bauen. sonntags um 11 Uhr, bei jedem Wetter draußen.",
+   "who_is_it_for": "Kinder ab 4 in Begleitung",
+   "language": "de"
+  },
+  {
+   "id": "seniors_03",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Erzählcafé Eimsbüttel",
+   "description": "Gemütlicher Nachmittag mit Musik und Kaffee, donnerstags um 15:30 Uhr. Alle sind willkommen, die gerne in Ruhe beisammen sind.",
+   "who_is_it_for": "alle ab 55",
+   "language": "de"
+  },
+  {
+   "id": "museum_10",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Abendöffnung im Museum Eppendorf",
+   "description": "Spaziergang mit Erklärungen zu Bauten und Geschichte, dienstags ab 14 Uhr, etwa zwei Stunden zu Fuß.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "dance_02",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Tango-Abend mit Einführung, Altona",
+   "description": "Einführung für Paare und Einzelne, dienstags um 19 Uhr, danach Tanzen mit Live-Musik.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_08",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Naturerkundung für Familien, Sternschanze",
+   "description": "Draußen unterwegs mit Rätseln und kleinen Aufgaben, mittwochs ab 10 Uhr. Feste Schuhe und etwas zu trinken mitbringen.",
+   "who_is_it_for": "Familien mit Kindern von 5 bis 12",
+   "language": "de"
+  },
+  {
+   "id": "concert_loud_09",
+   "kind": "concert_loud",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Rock-Abend in der Markthalle Ottensen",
+   "description": "Drei Bands, laut und schnell, Beginn 19 Uhr. Stehplätze, Bier vom Fass, Ohrstöpsel empfohlen.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "dance_01",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Salsa-Schnupperkurs Barmbek",
+   "description": "Eine Stunde Schnupperkurs, danach freies Tanzen bis 23 Uhr, sonntags ab 19 Uhr. Partner nicht nötig, es wird gewechselt.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "museum_01",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Kuratorenführung in der Kunsthalle",
+   "description": "Einstündige Führung durch die aktuelle Ausstellung, montags um 18:30 Uhr. Treffpunkt im Foyer, Eintritt inklusive.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "kids_indoor_07",
+   "kind": "kids_indoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Kinderkino am Nachmittag, Eppendorf",
+   "description": "Drinnen in unserer Werkstatt, Schürzen gibt es vor Ort. sonntags ab 15 Uhr, Eltern helfen oder machen selbst mit.",
+   "who_is_it_for": "Kinder von 4 bis 10 Jahren, je mit einem Elternteil",
+   "language": "de"
+  },
+  {
+   "id": "theatre_04",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Lesung mit Gespräch, Harburg",
+   "description": "Offene Bühne donnerstags ab 18 Uhr, sechs Auftritte, das Publikum wählt. Kleiner Saal, laut gelacht wird gern.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "games_07",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Schach im Café Altona",
+   "description": "Teams von zwei bis sechs Leuten, acht Runden, samstags ab 19:30 Uhr. Anmeldung am Tresen, Gewinner bekommen die Getränke.",
+   "who_is_it_for": "alle ab 18",
+   "language": "de"
+  },
+  {
+   "id": "climbing_01",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Boulder-Abend für Einsteiger, Blankenese",
+   "description": "Einführung an der Boulderwand mittwochs um 20 Uhr, danach freies Klettern. Schuhe können geliehen werden.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "cooking_03",
+   "kind": "cooking",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Sauerteig-Workshop, Sternschanze",
+   "description": "Wir kochen gemeinsam und essen am Ende zusammen, Wein inklusive. freitags, vier Stunden ab 19:30 Uhr.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "sport_casual_10",
+   "kind": "sport_casual",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Badminton offen für alle, Wilhelmsburg",
+   "description": "Wir treffen uns mittwochs um 19 Uhr am Platz in Wilhelmsburg. Einsteiger werden eingebunden, es geht um Bewegung und Spaß, nicht um Leistung.",
+   "who_is_it_for": "alle, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "museum_04",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Architekturspaziergang durch Barmbek",
+   "description": "Spaziergang mit Erklärungen zu Bauten und Geschichte, dienstags ab 14 Uhr, etwa zwei Stunden zu Fuß.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "language_01",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Sprachtandem-Abend St. Pauli",
+   "description": "Tische nach Sprachen, alle zwanzig Minuten wird gewechselt, samstags ab 18 Uhr. Getränke auf eigene Rechnung.",
+   "who_is_it_for": "alle ab 18",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_10",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Kajak-Tour durch die Kanäle, Ottensen",
+   "description": "Wir paddeln zwei Stunden durch die Kanäle, Start montags 18 Uhr in Ottensen. Einweisung vor Ort.",
+   "who_is_it_for": "alle ab 16, die sicher schwimmen",
+   "language": "de"
+  },
+  {
+   "id": "concert_quiet_04",
+   "kind": "concert_quiet",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Klavierabend im Salon St. Pauli",
+   "description": "Ruhiger Konzertabend mit Streichern, sonntags um 18 Uhr. Sitzplätze, Pause mit Wein.",
+   "who_is_it_for": "Erwachsene ab 18, Jazzliebhaber und Neugierige",
+   "language": "de"
+  },
+  {
+   "id": "climbing_09",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Bouldern und Pizza, Sternschanze",
+   "description": "Einführung an der Boulderwand freitags um 18:30 Uhr, danach freies Klettern. Schuhe können geliehen werden.",
+   "who_is_it_for": "alle, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "climbing_02",
+   "kind": "climbing",
+   "min_age": 14,
+   "audience": "everybody",
+   "title": "Klettern nach Feierabend in der Halle St. Pauli",
+   "description": "Gemeinsames Klettern in kleiner Gruppe, dienstags ab 19 Uhr. Sicherungsschein hilfreich, aber nicht nötig, wir bouldern auch.",
+   "who_is_it_for": "alle ab 14",
+   "language": "de"
+  },
+  {
+   "id": "tasting_02",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Craft-Beer-Verkostung, Wilhelmsburg",
+   "description": "Acht Sorten im Vergleich, freitags ab 18:30 Uhr, mit kurzer Einführung. Kleine Gruppe, lange Tische.",
+   "who_is_it_for": "ab 18",
+   "language": "de"
+  },
+  {
+   "id": "tasting_09",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Weinprobe: Riesling-Abend, Altona",
+   "description": "Sechs Weine von einer Sommelière erklärt, mit Brot und Käse. dienstags 19 Uhr, entspannte Runde an langen Tischen.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_01",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "SUP-Tour auf der Alster bei Abendlicht",
+   "description": "Ruhige Tour auf dem Wasser montags ab 19 Uhr, Boards und Westen werden gestellt. Schwimmen können ist Pflicht.",
+   "who_is_it_for": "alle ab 16, die sicher schwimmen",
+   "language": "de"
+  },
+  {
+   "id": "networking_03",
+   "kind": "networking",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Freelancer-Stammtisch Hoheluft",
+   "description": "Kurze Vorstellungsrunde, dann freies Netzwerken, donnerstags um 19:30 Uhr. Visitenkarten mitbringen, Namensschilder gibt es vor Ort.",
+   "who_is_it_for": "alle, die beruflich Kontakte suchen",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_03",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Drachenbauen und Steigenlassen, Hafenkante",
+   "description": "Vormittags mit Förster Thomas durch den Park: Tiere entdecken, Blätter sammeln, ein Lager bauen. samstags um 9:30 Uhr, bei jedem Wetter draußen.",
+   "who_is_it_for": "Kinder ab 4 in Begleitung",
+   "language": "de"
+  },
+  {
+   "id": "yoga_01",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Yoga im Park Hoheluft",
+   "description": "Eine ruhige Stunde auf der Wiese, montags um 20 Uhr, mit Blick aufs Wasser. Matte mitbringen, bei Regen fällt es aus.",
+   "who_is_it_for": "Erwachsene jeden Levels",
+   "language": "de"
+  },
+  {
+   "id": "club_06",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Drum and Bass bis morgens, Ottensen",
+   "description": "Laute Nacht mit Gästen aus Berlin, Beginn 23 Uhr, Ende offen. Ohrstöpsel gibt es an der Bar.",
+   "who_is_it_for": "Erwachsene ab 18",
+   "language": "de"
+  },
+  {
+   "id": "museum_05",
+   "kind": "museum",
+   "min_age": 0,
+   "audience": "everybody",
+   "title": "Kuratorenführung in der Kunsthalle",
+   "description": "Einstündige Führung durch die aktuelle Ausstellung, donnerstags um 19 Uhr. Treffpunkt im Foyer, Eintritt inklusive.",
+   "who_is_it_for": "Erwachsene und Jugendliche",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_07",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Schwimmtreff im Freibad Eimsbüttel",
+   "description": "Ruhige Tour auf dem Wasser donnerstags ab 19:30 Uhr, Boards und Westen werden gestellt. Schwimmen können ist Pflicht.",
+   "who_is_it_for": "alle ab 16, die sicher schwimmen",
+   "language": "de"
+  },
+  {
+   "id": "tech_meetup_02",
+   "kind": "tech_meetup",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Python User Group Hamburg, Barmbek",
+   "description": "Zwei Vorträge und viel Zeit zum Reden, dienstags ab 19 Uhr im Coworking Barmbek. Getränke gesponsert.",
+   "who_is_it_for": "Entwicklerinnen und Entwickler jeder Erfahrung",
+   "language": "de"
+  },
+  {
+   "id": "club_01",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Techno-Nacht im Club Barmbek",
+   "description": "Harte Beats auf zwei Floors bis in den Morgen. Drei DJs, Nebel, Laser. Einlass ab 23 Uhr, Garderobe vorhanden.",
+   "who_is_it_for": "ab 18 Jahren, Nachtschwärmer",
+   "language": "de"
+  },
+  {
+   "id": "theatre_08",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Lesung mit Gespräch, Altona",
+   "description": "Offene Bühne samstags ab 19:30 Uhr, sechs Auftritte, das Publikum wählt. Kleiner Saal, laut gelacht wird gern.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "kids_outdoor_04",
+   "kind": "kids_outdoor",
+   "min_age": 0,
+   "audience": "families",
+   "title": "Naturerkundung für Familien, Wilhelmsburg",
+   "description": "Draußen unterwegs mit Rätseln und kleinen Aufgaben, montags ab 10 Uhr. Feste Schuhe und etwas zu trinken mitbringen.",
+   "who_is_it_for": "Kinder von 4 bis 10 Jahren mit ihren Eltern",
+   "language": "de"
+  },
+  {
+   "id": "games_04",
+   "kind": "games",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Kneipen-Dart-Turnier, Sternschanze",
+   "description": "Offener Spieleabend mit großer Auswahl, donnerstags um 19:30 Uhr. Erklärbären sind da, man kann sich einfach dazusetzen.",
+   "who_is_it_for": "alle ab 18",
+   "language": "de"
+  },
+  {
+   "id": "club_07",
+   "kind": "club",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "House-Floor im Kraftwerk Blankenese",
+   "description": "Harte Beats auf zwei Floors bis in den Morgen. Drei DJs, Nebel, Laser. Einlass ab 23 Uhr, Garderobe vorhanden.",
+   "who_is_it_for": "ab 18 Jahren, Nachtschwärmer",
+   "language": "de"
+  },
+  {
+   "id": "dance_04",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Lindy Hop für Einsteiger, St. Pauli",
+   "description": "Einführung für Paare und Einzelne, montags um 19:30 Uhr, danach Tanzen mit Live-Musik.",
+   "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig",
+   "language": "de"
+  },
+  {
+   "id": "water_sport_02",
+   "kind": "water_sport",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Kajak-Tour durch die Kanäle, St. Pauli",
+   "description": "Wir paddeln zwei Stunden durch die Kanäle, Start donnerstags 19 Uhr in St. Pauli. Einweisung vor Ort.",
+   "who_is_it_for": "Erwachsene, Anfänger willkommen",
+   "language": "de"
+  },
+  {
+   "id": "seniors_07",
+   "kind": "seniors",
+   "min_age": 55,
+   "audience": "seniors",
+   "title": "Erzählcafé Hoheluft",
+   "description": "Gemütlicher Nachmittag mit Musik und Kaffee, sonntags um 15:30 Uhr. Alle sind willkommen, die gerne in Ruhe beisammen sind.",
+   "who_is_it_for": "Menschen ab 60",
+   "language": "de"
+  },
+  {
+   "id": "theatre_09",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Kabarett-Abend im Alster",
+   "description": "Zwei Stunden Programm mit Pause, Beginn 18 Uhr. Sitzplätze, Getränke an der Bar.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "language_03",
+   "kind": "language",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Spanisch-Stammtisch Altona",
+   "description": "Tische nach Sprachen, alle zwanzig Minuten wird gewechselt, dienstags ab 18 Uhr. Getränke auf eigene Rechnung.",
+   "who_is_it_for": "Erwachsene",
+   "language": "de"
+  },
+  {
+   "id": "running_03",
+   "kind": "running",
+   "min_age": 16,
+   "audience": "everybody",
+   "title": "Feierabendlauf an der Knust",
+   "description": "Gemeinsamer Lauf dienstags ab 18:30 Uhr, Start am Bahnhof Eppendorf. Wir laufen in zwei Gruppen, langsam und zügig, niemand bleibt allein.",
+   "who_is_it_for": "alle ab 16",
+   "language": "de"
+  },
+  {
+   "id": "tasting_10",
+   "kind": "tasting",
+   "min_age": 18,
+   "audience": "adults",
+   "title": "Craft-Beer-Verkostung, Wilhelmsburg",
+   "description": "Acht Sorten im Vergleich, samstags ab 18 Uhr, mit kurzer Einführung. Kleine Gruppe, lange Tische.",
+   "who_is_it_for": "Erwachsene, auch allein willkommen",
+   "language": "de"
+  },
+  {
+   "id": "dance_03",
+   "kind": "dance",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Swing-Tanzabend St. Pauli",
+   "description": "Eine Stunde Schnupperkurs, danach freies Tanzen bis 23 Uhr, mittwochs ab 19:30 Uhr. Partner nicht nötig, es wird gewechselt.",
+   "who_is_it_for": "alle, auch ohne Tanzpartner",
+   "language": "de"
+  },
+  {
+   "id": "theatre_06",
+   "kind": "theatre",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Improtheater Barmbek",
+   "description": "Offene Bühne samstags ab 19 Uhr, sechs Auftritte, das Publikum wählt. Kleiner Saal, laut gelacht wird gern.",
+   "who_is_it_for": "alle",
+   "language": "de"
+  },
+  {
+   "id": "yoga_04",
+   "kind": "yoga",
+   "min_age": 16,
+   "audience": "adults",
+   "title": "Sanftes Yin-Yoga in Barmbek",
+   "description": "Entspannte Stunde für Körper und Kopf, samstags 18 Uhr in unserem Studio in Barmbek. Matten sind vorhanden.",
+   "who_is_it_for": "Erwachsene jeden Levels",
+   "language": "de"
+  }
+ ]
+}

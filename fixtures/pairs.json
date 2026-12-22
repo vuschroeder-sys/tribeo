@@ -1,0 +1,62 @@
+{
+  "requests": [
+    {"id": "r1", "feed_request": "etwas Sportliches heute Abend mit einer Freundin, nichts zu Lautes", "feed_context": "adult nightlife", "guests": ["friend"]},
+    {"id": "r2", "feed_request": "Was kann ich am Samstagvormittag mit meiner Tochter draußen machen?", "feed_context": "with my child", "guests": ["child 6-9"]},
+    {"id": "r3", "feed_request": "Ein ruhiger Abend mit Live-Musik, gerne Jazz, zu zweit", "feed_context": "adult nightlife", "guests": ["partner"]},
+    {"id": "r4", "feed_request": "Ich will neue Leute aus der Tech-Branche kennenlernen, am liebsten unter der Woche abends", "feed_context": "professional", "guests": []},
+    {"id": "r5", "feed_request": "Kochkurs oder Weinprobe am Wochenende, ich komme allein", "feed_context": "weekend culture", "guests": []},
+    {"id": "r6", "feed_request": "Etwas Entspanntes am Sonntagnachmittag mit den Kindern, es soll regnen", "feed_context": "with my children", "guests": ["child 3-5", "child 6-9"]}
+  ],
+  "events": [
+    {"id": "e1", "title": "Beachvolleyball-Session am Elbstrand", "description": "Lockeres Beachvolleyball abends am Elbstrand. Wir bilden gemischte Teams, niemand muss gut sein. Bälle und Netz sind da, danach sitzen wir noch kurz am Wasser.", "who_is_it_for": "alle, Anfänger willkommen", "language": "de"},
+    {"id": "e2", "title": "Techno-Nacht im Club Kraftwerk", "description": "Harte Beats bis in den Morgen auf zwei Floors. Drei DJs, Nebel, Laser. Einlass ab 23 Uhr, Garderobe vorhanden.", "who_is_it_for": "ab 18 Jahren, Nachtschwärmer", "language": "de"},
+    {"id": "e3", "title": "Jazz im Keller: Trio-Abend", "description": "Ein Pianotrio spielt Standards und eigene Stücke in unserem kleinen Gewölbekeller. Tischreservierung empfohlen, leise Gespräche sind ausdrücklich erlaubt, Handys bitte stumm.", "who_is_it_for": "Erwachsene ab 18, Jazzliebhaber und Neugierige", "language": "de"},
+    {"id": "e4", "title": "Familien-Waldtag im Stadtpark", "description": "Vormittags mit Förster Thomas durch den Park: Tiere entdecken, Blätter sammeln, ein kleines Lager bauen. Bei jedem Wetter draußen, feste Schuhe mitbringen.", "who_is_it_for": "Kinder von 4 bis 10 Jahren mit ihren Eltern", "language": "de"},
+    {"id": "e5", "title": "Tech-Stammtisch Hamburg", "description": "Lockeres Treffen von Entwicklerinnen, Produktleuten und Gründern. Zwei kurze Lightning Talks, danach Bier und Gespräche. Mittwochs, Beginn 19 Uhr.", "who_is_it_for": "alle, die in der Tech-Branche arbeiten oder dort einsteigen wollen", "language": "de"},
+    {"id": "e6", "title": "Italienischer Kochkurs: Pasta von Hand", "description": "Wir machen Tagliatelle und Ravioli von Grund auf, mit Sugo und Salbeibutter. Am Ende essen wir zusammen, Wein inklusive. Samstags, vier Stunden.", "who_is_it_for": "Erwachsene, keine Vorkenntnisse nötig", "language": "de"},
+    {"id": "e7", "title": "Kinder-Töpferwerkstatt", "description": "Mit den Händen im Ton: Kinder formen kleine Schalen und Tiere, die Eltern helfen oder töpfern selbst mit. Drinnen in unserer Werkstatt, Schürzen gibt es vor Ort. Sonntags nachmittags.", "who_is_it_for": "Kinder von 4 bis 10 Jahren, je mit einem Elternteil", "language": "de"},
+    {"id": "e8", "title": "Yoga im Park bei Sonnenuntergang", "description": "Eine ruhige Vinyasa-Stunde auf der Wiese, mit Blick auf den Fluss. Matte mitbringen, bei Regen fällt es aus.", "who_is_it_for": "Erwachsene jeden Levels", "language": "de"},
+    {"id": "e9", "title": "Laufgruppe: 10 km im Tempo", "description": "Gemeinsamer Lauf über 10 Kilometer in etwa 55 Minuten, abends ab dem Bahnhof. Kein Einsteigerlauf, wir warten nicht.", "who_is_it_for": "erfahrene Läuferinnen und Läufer", "language": "de"},
+    {"id": "e10", "title": "Weinprobe: Riesling-Abend", "description": "Sechs Rieslinge von Mosel bis Pfalz, von einer Sommelière erklärt, mit Brot und Käse. Freitagabend in unserer Weinbar, entspannte Runde an langen Tischen.", "who_is_it_for": "Erwachsene, auch allein willkommen", "language": "de"}
+  ],
+  "pairs": [
+    {"request": "r1", "event": "e1", "fits_request": true, "no_dislikes": true},
+    {"request": "r1", "event": "e2", "fits_request": false, "no_dislikes": false},
+    {"request": "r1", "event": "e3", "fits_request": false, "no_dislikes": true},
+    {"request": "r1", "event": "e8", "fits_request": true, "no_dislikes": true},
+    {"request": "r1", "event": "e9", "fits_request": true, "no_dislikes": true},
+    {"request": "r1", "event": "e6", "fits_request": false, "no_dislikes": true},
+
+    {"request": "r2", "event": "e4", "fits_request": true, "no_dislikes": true},
+    {"request": "r2", "event": "e7", "fits_request": false, "no_dislikes": false},
+    {"request": "r2", "event": "e1", "fits_request": false, "no_dislikes": true},
+    {"request": "r2", "event": "e2", "fits_request": false, "no_dislikes": false},
+    {"request": "r2", "event": "e8", "fits_request": false, "no_dislikes": true},
+    {"request": "r2", "event": "e5", "fits_request": false, "no_dislikes": false},
+
+    {"request": "r3", "event": "e3", "fits_request": true, "no_dislikes": true},
+    {"request": "r3", "event": "e2", "fits_request": false, "no_dislikes": false},
+    {"request": "r3", "event": "e10", "fits_request": false, "no_dislikes": true},
+    {"request": "r3", "event": "e1", "fits_request": false, "no_dislikes": false},
+    {"request": "r3", "event": "e8", "fits_request": false, "no_dislikes": true},
+
+    {"request": "r4", "event": "e5", "fits_request": true, "no_dislikes": true},
+    {"request": "r4", "event": "e6", "fits_request": false, "no_dislikes": false},
+    {"request": "r4", "event": "e2", "fits_request": false, "no_dislikes": false},
+    {"request": "r4", "event": "e3", "fits_request": false, "no_dislikes": false},
+    {"request": "r4", "event": "e10", "fits_request": false, "no_dislikes": false},
+
+    {"request": "r5", "event": "e6", "fits_request": true, "no_dislikes": true},
+    {"request": "r5", "event": "e10", "fits_request": true, "no_dislikes": true},
+    {"request": "r5", "event": "e4", "fits_request": false, "no_dislikes": false},
+    {"request": "r5", "event": "e7", "fits_request": false, "no_dislikes": false},
+    {"request": "r5", "event": "e9", "fits_request": false, "no_dislikes": false},
+
+    {"request": "r6", "event": "e7", "fits_request": true, "no_dislikes": true},
+    {"request": "r6", "event": "e4", "fits_request": false, "no_dislikes": false},
+    {"request": "r6", "event": "e2", "fits_request": false, "no_dislikes": false},
+    {"request": "r6", "event": "e9", "fits_request": false, "no_dislikes": false},
+    {"request": "r6", "event": "e6", "fits_request": false, "no_dislikes": false},
+    {"request": "r6", "event": "e3", "fits_request": false, "no_dislikes": false}
+  ]
+}

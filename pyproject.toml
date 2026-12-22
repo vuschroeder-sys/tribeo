@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tribeo"
+version = "0.0.1"
+description = "AI-powered event discovery for real-world connection"
+requires-python = ">=3.12"
+dependencies = [
+    "typesafe-sdk>=0.7.5",
+    "pydantic>=2",
+    "python-dotenv>=1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

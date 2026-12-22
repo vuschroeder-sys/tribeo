@@ -34,7 +34,7 @@ The start screen is a Search, in this order:
 1. **Date range**: a from-date and a to-date in a calendar. No time of day; "abends" is said in the Feed Request and judged by Jev.
 2. **Categories**: at least one of the 8 shared categories (Kultur & Bühne; Ausgehen & Geselliges; Sport, Bewegung & Draußen; Lernen & Kreatives; Business & Networking; Gemeinschaft & Engagement; Kinder & Familie; Sonstiges). Default none; nothing shows until one is picked.
 3. **Category Feeds**: one per picked category, from the SQL hard filter alone: date range, category, Search Area, gender, year of birth, language, capacity. Ordered by start time, Events of Liked Providers lifted to the top. Paged; no maximum range length.
-4. **Feed Request** (optional): when the Category Feeds do not satisfy, the User types free text. Jev answers the two yes/no questions in `matching.md` for the Search's candidates across all picked categories, at most 50 per call, the soonest 50 when SQL returns more. Each Category Feed shrinks to the passing Events, ordered by fit. AI reads Guests, ages and times of day out of the text for this Search only.
+4. **Feed Request** (optional): when the Category Feeds do not satisfy, the User types free text. Jev answers the two yes/no questions in `matching.md` for the Search's candidates across all picked categories, at most 50 per call, the soonest 50 when SQL returns more. Each Category Feed shrinks to the passing Events, ordered by fit. Guests, ages and times of day named in the text are judged by Jev as part of it and never change the SQL filter.
 
 Exception for **Kinder & Familie**: the SQL age filter is skipped there, since a kids' Event would otherwise exclude every adult; ages named in the Feed Request are handled by Jev.
 
@@ -43,7 +43,7 @@ Nothing about a Search is stored once the app is closed. Jev provenance (model i
 ### Like and Accept
 
 - **Like** marks an Event as "I am interested", no commitment. Liked Events live in the **Liked Feed** together with the upcoming Events of Liked Providers. The Liked Feed is not on the start screen. Liking is not a step towards accepting.
-- **Accept** marks an Event as "I am going", from a Category Feed or from the Liked Feed. The User describes their Guests in free text; AI keeps only each Guest's kind and, for a child, an age band. Accepted Events are the only thing in the User's calendar. Accepting reveals the Intent dropdown below the Event.
+- **Accept** marks an Event as "I am going", from a Category Feed or from the Liked Feed. The User taps each Guest's kind (child, partner, friend, other) and, for a child, an age band. Accepted Events are the only thing in the User's calendar. Accepting reveals the Intent dropdown below the Event.
 - There is no Dismiss; a Search has no memory to dismiss from.
 
 ## 3. Matching people
@@ -114,7 +114,7 @@ What was asked, what was chosen, and what was turned down. Round 1 ran against t
 | Age filter | The User's age against the Event's age range, except in Kinder & Familie where SQL skips it and Jev reads ages from the text. | Guests on the profile; an audience tag. |
 | Location | Typed town plus radius on the profile, used for every Search, changed on the profile page. | GPS in v1; a radius chip on the search screen; town without radius. |
 | Like | Goes to the Liked Feed with Liked Providers' Events, never to the calendar. | Like as a step before Accept; Liked Events in the calendar; a Dismiss state. |
-| Accept | "I am going", with Guests in free text; the only thing in the calendar; reveals the Intent dropdown below the Event. | A companions request as a separate step. |
+| Accept | "I am going", with Guests picked by kind (free text until 2026-12-22); the only thing in the calendar; reveals the Intent dropdown below the Event. | A companions request as a separate step. |
 | Intent | Get in touch or Dating, both allowed at one Event. | Friends, Professional and Dating; a default Intent on the profile. |
 | Gender in Get in touch | Used inside Pairing as wished gender, both directions. | Round 1's "never used for Get in touch" (the file contradicted itself). |
 | Event Chat | One group chat per Event for Get in touch, no matching, first name and photo only, leave and rejoin. | A Dating group chat (decided in round 2 after a round-1 "keep it with a notice"); a blurb. |

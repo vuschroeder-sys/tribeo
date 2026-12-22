@@ -4,14 +4,14 @@ What a Provider enters when publishing an Event on the Provider Dashboard, split
 
 ## Principle
 
-A fixed input exists only where the SQL hard filter needs a tag to exclude Events that cannot fit (see `matching.md`). It is sized for exclusion, not for classification: a Provider must be able to pick it in one glance, and a Feed Request must be able to rule it out in one `WHERE` clause. Everything descriptive is free text. The Provider's text is stored untouched and is what Users read; AI enriches it for matching and never replaces it.
+A fixed input exists only where the SQL hard filter needs a tag to exclude Events that cannot fit (see `matching.md`). It is sized for exclusion, not for classification: a Provider must be able to pick it in one glance, and a Feed Request must be able to rule it out in one `WHERE` clause. Everything descriptive is free text. The Provider's text is stored untouched and is what Users read; Jev reads it when judging a Feed Request, and no AI adds to or changes it.
 
 ## Fixed inputs
 
 | Field | Values | Used for |
 |---|---|---|
 | Category (one, required) | the 8 below | SQL filter against the categories a Search picks; Provider Dashboard; statistics |
-| Age range (required) | minimum age and maximum age, each from a list (0, 6, 12, 16, 18, 21, 30, 40, 50, 60, 65, no limit); minimum defaults to 0, maximum to no limit | SQL hard filter against the User's year of birth and, when a Feed Request names them, the Guests' age bands; skipped for Kinder & Familie |
+| Age range (required) | minimum age and maximum age, each from a list (0, 6, 12, 16, 18, 21, 30, 40, 50, 60, 65, no limit); minimum defaults to 0, maximum to no limit | SQL hard filter against the User's year of birth; skipped for Kinder & Familie |
 | Gender (required) | Alle, Frauen, Männer, divers | SQL hard filter against the User's gender; never shown to Users |
 | Location (required) | address, geocoded to coordinates and a town name; alternatively a pin on the map | SQL hard filter against the User's Search Area (town plus radius) |
 | Date and time (required) | one date and time, or a weekly or other rule that generates Occurrences | SQL hard filter against the Search's date range; date and start time also go into the Jev state, since time of day is judged by Jev, not SQL |
@@ -20,11 +20,11 @@ A fixed input exists only where the SQL hard filter needs a tag to exclude Event
 | Capacity (optional) | integer | SQL hard filter, counting Guests |
 | Image (optional) | file, alt text required with it | Display |
 
-Age range and gender are pre-filled by AI from the free text "who is this for" (SPEC story 16) and the Provider confirms or changes them before publishing, so who is excluded stays the Provider's decision. The existing `audience` tag (everybody, adults, families, seniors) in `prefilter.py` is superseded by age range plus Guests: an Event for families is one whose minimum age is low; an Event for seniors one whose minimum age is high.
+The Provider picks age range and gender (SPEC story 16); since 2026-12-22 no AI pre-fills them. The existing `audience` tag (everybody, adults, families, seniors) in `prefilter.py` is superseded by age range: an Event for families is one whose minimum age is low; an Event for seniors one whose minimum age is high.
 
 ### The 8 categories
 
-Shared with the User side. Each entry names the finer topics it absorbs; these appear as help text in the dropdown and as seeds for AI enrichment tags, never as their own entries.
+Shared with the User side. Each entry names the finer topics it absorbs; these appear as help text in the dropdown, never as their own entries.
 
 1. **Kultur & Bühne**: Musik, Konzerte, Theater, Show, Comedy, Film, Kunst, Ausstellungen, Lesungen, Vorträge, Festivals.
 2. **Ausgehen & Geselliges**: Party, Nachtleben, Essen & Trinken, Spiele, Quiz, Stammtisch, Bar-Events.
@@ -43,16 +43,16 @@ One category per Event. Kinder & Familie was added on 2026-10-18; before that a 
 |---|---|---|
 | Title | yes | Users, Jev |
 | Description | yes | Users, Jev; drives the cost of every Jev call, so the form shows a soft length guide |
-| Who is this for | yes, may be "everybody" | Users, Jev; source of the AI pre-fill for age range and gender |
+| Who is this for | yes, may be "everybody" | Users, Jev |
 | Venue name | yes | Users |
 | How to find us | no | Users; an Event Chat or Pair needs a concrete meeting point |
 | Price note | required when not free | Users, Jev |
-| Notes (accessibility, what to bring, Hinweise) | no | Users, Jev enrichment |
+| Notes (accessibility, what to bring, Hinweise) | no | Users |
 | Image alt text | required with an image | Screen readers |
 
-## What AI derives, not on the form
+## What AI derives
 
-Pre-filled age range and gender (confirmed by the Provider) and enrichment tags such as format (workshop, festival, course), indoor or outdoor, loudness, beginner-friendly, accessibility hints. No tags are typed by hand.
+Nothing. Pre-filled fields and enrichment tags were dropped on 2026-12-22: neither the SQL filter nor Jev used the tags, and the Provider had to confirm the pre-fill anyway.
 
 ## Open
 

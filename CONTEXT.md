@@ -25,7 +25,7 @@ _Avoid_: Moderator, operator account
 ### Events
 
 **Event**:
-What a Provider publishes: something to do in the real world with a fixed time and place and a clear service or organized-event character. Always states in free text who it is for, which may be "everybody". AI structures and enriches it for matching; the Provider's own text is what Users read. A change of time or place counts as a cancellation.
+What a Provider publishes: something to do in the real world with a fixed time and place and a clear service or organized-event character. Always states in free text who it is for, which may be "everybody". The Provider's own text is what Users read and what a Feed Request is judged against. A change of time or place counts as a cancellation.
 _Avoid_: Listing, offer
 
 **Recurring Event**:
@@ -78,7 +78,7 @@ The Dating-only part of the Pairing Profile, held only under the dating Consent 
 _Avoid_: Dating preferences
 
 **Guest**:
-A non-User of any kind a User brings along to an Event, such as a child, partner or friend. Recorded only as a kind (child, partner, friend, other) and, for a child, an age band, taken from what the User writes when accepting; nothing else about a Guest is kept. Not matched, counts against Event capacity, and shapes which Events a Search returns when the Feed Request names them (no night party with a child).
+A non-User of any kind a User brings along to an Event, such as a child, partner or friend. Recorded only as a kind (child, partner, friend, other) and, for a child, an age band, picked by the User when accepting; nothing else about a Guest is kept. Not matched, and counts against Event capacity.
 _Avoid_: Plus-one, companion, invitee
 
 **Attendance**:
@@ -98,7 +98,7 @@ The list of a User's Liked Events plus the upcoming Events of the Providers the 
 _Avoid_: Favourites, saved, watchlist
 
 **Feed Request**:
-The optional free text a User adds to a Search when the Category Feeds do not satisfy ("etwas Sportliches mit einer Freundin, nichts zu Lautes"). The only place where a User tells Tribeo in words what they want to do. Jev judges the Search's candidates against it, across all picked categories, at most 50 Events per call. Guests, times of day and ages named in the text are read by AI for that Search only. Never stored.
+The optional free text a User adds to a Search when the Category Feeds do not satisfy ("etwas Sportliches mit einer Freundin, nichts zu Lautes"). The only place where a User tells Tribeo in words what they want to do. Jev judges the Search's candidates against it, across all picked categories, at most 50 Events per call. Guests, times of day and ages named in the text count towards that judgment and nothing else. Never stored.
 _Avoid_: Query, filter, prompt, profile text
 
 ### Time and trust

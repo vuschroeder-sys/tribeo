@@ -10,7 +10,7 @@ This replaces the earlier idea of extracting features from text and embedding th
 
 ## How it works
 
-1. **Hard filter in SQL.** Eligibility is never asked of Jev. The Search's date range and categories, the Search Area (town plus radius), the User's gender, year of birth and languages, Guest age bands named in the Feed Request, and capacity are fixed tags compared in a `WHERE` clause. The age filter is skipped for Kinder & Familie. Time of day is not filtered; it sits in the Jev state. Only Events that pass are candidates.
+1. **Hard filter in SQL.** Eligibility is never asked of Jev. The Search's date range and categories, the Search Area (town plus radius), the User's gender, year of birth and languages, and capacity are fixed tags compared in a `WHERE` clause. The age filter is skipped for Kinder & Familie. Time of day is not filtered; it sits in the Jev state. Only Events that pass are candidates.
 2. **Cap at 50.** A `LIMIT 50` bounds the tokens and the context per call, across all categories the Search picked. `ORDER BY` start time, Events of Liked Providers first, so the soonest 50 go to Jev.
 3. **One Jev call** with the request once, the full text of all candidates, and two question entries per Event. Jev returns one probability per entry.
 4. **Combine in code.** An Event passes when both probabilities are at or above their threshold (0.5 to start). Each Category Feed shrinks to its passing Events, ordered by the fit-to-request probability, ties by the dislike probability.
@@ -32,7 +32,6 @@ What is sent, shown with two Events (`judge_state` and `judge_questions` in `src
   "model": "jev-1.13.0",
   "state": {
     "feed_request": "etwas Sportliches heute Abend mit einer Freundin, nichts zu Lautes",
-    "guests": ["friend"],
     "questions": {
       "fits_request": "Does this activity fit what the User asks for in `feed_request`? ...",
       "no_dislikes": "Does this event mention nothing that the User dislikes? ..."
@@ -55,7 +54,7 @@ The response has one `{"type": "noul", "noul": 0..1}` per entry, plus `model` an
 
 Rules the call follows:
 
-- The state carries only what the judgment needs: request text, Guest kinds with age bands read from the request, and per Event the title, description, "who is this for", language, date and start time. Never User id, name, year of birth, gender, Search Area, Pairing Profile, Provider id or Event id. Events are keyed by position (`e0`, `e1`, ...).
+- The state carries only what the judgment needs: request text, and per Event the title, description, "who is this for", language, date and start time. Never User id, name, year of birth, gender, Search Area, Pairing Profile, Provider id or Event id. Events are keyed by position (`e0`, `e1`, ...).
 - Jev gives exactly one answer per question entry, so 50 Events need 100 entries. The entries are short pointers; the wording sits once in the state.
 - Instructions are English, the content German. English is Jev's primary language.
 - Thresholds instead of raw yes/no. 0.5 to start, tuned on labelled data; 0.3 to 0.7 is treated as uncertain.
@@ -63,7 +62,7 @@ Rules the call follows:
 
 ## Tokens and cost
 
-Price is $0.042 per million input tokens, output free, no per-request fee. One call carries a shared part once (request, Guests, the two question texts, and a fixed per-request overhead of a few hundred tokens) and a per-Event part (Event text plus two entries of about 30 tokens). Batching removes 49 copies of the shared part; the Event text is the floor and cannot be saved.
+Price is $0.042 per million input tokens, output free, no per-request fee. One call carries a shared part once (request, the two question texts, and a fixed per-request overhead of a few hundred tokens) and a per-Event part (Event text plus two entries of about 30 tokens). Batching removes 49 copies of the shared part; the Event text is the floor and cannot be saved.
 
 Measured on 2026-10-17 with the generated fixtures (descriptions of about 240 characters): 50 Events in one call, 7,033 and 7,216 input tokens, 300 to 450 ms, $0.0003 per Feed Request. Real Provider descriptions are longer; at 800 characters a call is about 15,000 tokens, at 3,000 characters about 47,000, close to the 64k context limit. The description length is the whole cost.
 
@@ -96,7 +95,7 @@ Setup: pyenv virtualenv `tribeo` (Python 3.12.7, selected by `.python-version`),
 
 - **TypeSafe paperwork.** Jev is hosted in the United States under EU Standard Contractual Clauses; TypeSafe is not certified under the Data Privacy Framework. Since ADR 0005 (2026-12-22) the US location is acceptable. Checked on 2026-12-22 against TypeSafe's help centre: the DPA applies to every account automatically, Zero Data Retention is available to any organization by support request (request content deleted once the response is returned), an EU endpoint is planned without a timeline, and a US-only endpoint `api.us.typesafe.ai` costs 1.1x. Before real Feed Requests are sent: enable ZDR, read the sub-processor list in a browser, and have the lawyer confirm `docs/compliance/2026-12-22-transfer-impact-assessment-typesafe.md`. The `BatchJudge` boundary allows switching to another judge that answers the same two questions if needed.
 - **Pairing calls.** The same one-call-per-requester shape is planned for Pairing (`user_input_layer.md` section 3) with two questions per candidate and both directions required; not built yet.
-- **Code catch-up.** `prefilter.py` still has the `audience` tag, Feed Context and a Profile dislike list; the state in `batch.py` still sends `feed_context` and `dislikes` and lacks `starts_at`.
+- **Code catch-up.** `prefilter.py` still has the `audience` tag, Feed Context and a Profile dislike list; the state in `batch.py` still sends `feed_context` and `dislikes` and lacks `starts_at`. Since 2026-12-22 the `guests` field also goes: nothing extracts Guests from the request any more, and Jev reads them in its text. The calls measured on 2026-10-17 still carried `guests`, so the effect of dropping it is unmeasured. All of this is done in the port to TypeScript (ADR 0006).
 - **Thresholds.** 0.5 per question until the 33 hand-labelled pairs have been run and more pairs exist.
 - **Description length.** Whether Providers' real texts are short enough to send in full, or a summary is needed.
 - **Pinned model.** `jev-1.13.0` now; `jev-1.14.0` is available and TypeSafe expects better multilingual support from it.

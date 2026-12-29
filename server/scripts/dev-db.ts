@@ -1,12 +1,13 @@
 // Runs the development database until Ctrl+C. Its data stays in server/.pgdata.
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { DEVELOPMENT_DATABASE_PORT } from "../src/local/development-database.ts";
 import { startPostgres } from "./postgres.ts";
 
 const dir = fileURLToPath(new URL("../.pgdata", import.meta.url));
 const database = await startPostgres({
   dir,
-  port: 54329,
+  port: DEVELOPMENT_DATABASE_PORT,
   persistent: true,
   isNew: !existsSync(`${dir}/PG_VERSION`),
 });

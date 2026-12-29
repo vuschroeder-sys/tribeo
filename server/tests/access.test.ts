@@ -1,0 +1,104 @@
+import pg from "pg";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { createCore } from "../src/core/core.ts";
+import { operations } from "../src/operations.ts";
+import { LocalGeocoder } from "../src/local/geocoder.ts";
+import { assertLocal } from "../src/local/guard.ts";
+import { LocalSignIn } from "../src/local/sign-in.ts";
+import { JANUARY, QUIZ, startTribeo } from "./tribeo.ts";
+
+let tribeo: Awaited<ReturnType<typeof startTribeo>>;
+beforeAll(async () => void (tribeo = await startTribeo()));
+afterAll(() => tribeo.stop());
+
+const id = crypto.randomUUID();
+const LOGIN_INPUTS = {
+  registerUser: {
+    declaresAdult: true, gender: "female", yearOfBirth: 1990, languages: ["de"], townId: 1, radiusKm: 10,
+  },
+  registerProvider: { name: "Bar", address: "Weg 1", category: "Bar", contactEmail: "bar@test.example" },
+  findTowns: { startsWith: "Ham" },
+};
+const USER_INPUTS = {
+  getMyProfile: {}, search: JANUARY, getLikedFeed: {}, getCalendar: {},
+  likeEvent: { eventId: id }, unlikeEvent: { eventId: id },
+  likeProvider: { providerId: id }, unlikeProvider: { providerId: id },
+  acceptEvent: { occurrenceId: id }, withdrawAcceptance: { occurrenceId: id },
+};
+const PROVIDER_INPUTS = { publishEvent: QUIZ };
+const PROTECTED = Object.entries({ ...LOGIN_INPUTS, ...USER_INPUTS, ...PROVIDER_INPUTS });
+const run = (name: string, input: unknown, token?: string) =>
+  tribeo.core.run(name as keyof typeof operations, input as never, token);
+
+test("only these commands are open without signing in", () => {
+  const open = Object.entries(operations).filter(([, operation]) => operation.access === "anyone").map(([name]) => name);
+  expect(open.sort()).toEqual(["confirmEmail", "registerLogin", "signIn"]);
+});
+
+test("every other command and query is covered by the refusals below", () => {
+  const declared = Object.entries(operations).filter(([, operation]) => operation.access !== "anyone").map(([name]) => name);
+  expect(PROTECTED.map(([name]) => name).sort()).toEqual(declared.sort());
+});
+
+test.each(PROTECTED)("%s is refused without signing in", async (name, input) => {
+  await expect(run(name, input)).rejects.toMatchObject({ code: "not_signed_in" });
+  await expect(run(name, input, "made-up-token")).rejects.toMatchObject({ code: "not_signed_in" });
+});
+
+test.each(Object.entries(USER_INPUTS))("%s is refused to a Provider without a User account", async (name, input) => {
+  const { token } = await tribeo.provider();
+  await expect(run(name, input, token)).rejects.toMatchObject({ reason: "user_account_required" });
+});
+
+test.each(Object.entries(PROVIDER_INPUTS))("%s is refused to a User without a Provider account", async (name, input) => {
+  await expect(run(name, input, await tribeo.user())).rejects.toMatchObject({ reason: "provider_account_required" });
+});
+
+test.each(PROTECTED)("%s is refused once the Login is deleted", async (name, input) => {
+  const token = await tribeo.login();
+  const loginId = await tribeo.services.signIn.verify(token);
+  await tribeo.pool.query("DELETE FROM tribeo.logins WHERE id = $1", [loginId]);
+  await expect(run(name, input, token)).rejects.toMatchObject({ code: "not_signed_in" });
+});
+
+test("the core does not start when a query does not declare who may use it", () => {
+  const { access: _, ...undeclared } = operations.getCalendar;
+  const start = (broken: object) => () => createCore({
+    operations: { broken } as never, pool: tribeo.pool, services: tribeo.services, publicUrl: "",
+  });
+  expect(start(undeclared)).toThrow('"broken" does not declare who may use it');
+  expect(start({ ...undeclared, access: "everyone" })).toThrow("does not declare");
+  expect(start(operations.getCalendar)).not.toThrow();
+});
+
+test("a query cannot change anything", async () => {
+  const core = createCore({
+    operations: {
+      sneaky: { ...operations.getCalendar, run: async ({ db }: any) => db.query("DELETE FROM tribeo.users") },
+    }, pool: tribeo.pool, services: tribeo.services, publicUrl: "",
+  });
+  await expect(core.run("sneaky", {}, await tribeo.user())).rejects.toThrow("read-only transaction");
+});
+
+test("the local stand-ins run only when everything says local", () => {
+  const local = "postgres://postgres:local@localhost:54329/tribeo";
+  const env = { TRIBEO_MODE: "local" };
+  expect(() => assertLocal(local, env)).not.toThrow();
+  expect(() => assertLocal(local, {})).toThrow("TRIBEO_MODE");
+  expect(() => assertLocal(local, { ...env, NODE_ENV: "production" })).toThrow("NODE_ENV");
+  expect(() => assertLocal(local, { ...env, K_SERVICE: "core" })).toThrow("Cloud Run");
+  expect(() => assertLocal("", env)).toThrow("no database address");
+  expect(() => assertLocal("postgres://a:b@db.example.com/tribeo", env)).toThrow("not on this computer");
+  expect(() => assertLocal("postgres://a:b@localhost/tribeo?host=db.example.com", env)).toThrow("not on this computer");
+});
+
+test("each stand-in checks for itself where it runs", async () => {
+  vi.stubEnv("K_SERVICE", "core");
+  await expect(LocalSignIn.create(tribeo.pool)).rejects.toThrow("Cloud Run");
+  expect(() => new LocalGeocoder(tribeo.pool)).toThrow("Cloud Run");
+  vi.unstubAllEnvs();
+  const elsewhere = new pg.Pool({ connectionString: "postgres://a:b@db.example.com/tribeo" });
+  await expect(LocalSignIn.create(elsewhere)).rejects.toThrow("not on this computer");
+  expect(() => new LocalGeocoder(elsewhere)).toThrow("not on this computer");
+  expect(() => new LocalGeocoder(new pg.Pool({ host: "db.example.com" }))).toThrow("no database address");
+});

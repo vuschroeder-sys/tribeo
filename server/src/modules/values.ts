@@ -1,0 +1,29 @@
+// The fixed lists people pick from, and the checks several modules share.
+// The database holds the same lists; see migrations/.
+import { z } from "zod";
+
+export const CATEGORIES = [
+  "culture_stage", "going_out_social", "sport_outdoors", "learning_creative",
+  "business_networking", "community_engagement", "kids_family", "other",
+] as const;
+export const GENDERS = ["female", "male", "divers"] as const;
+export const RADII_KM = [2, 5, 10, 25, 50] as const;
+export const MIN_AGES = [0, 6, 12, 16, 18, 21, 30, 40, 50, 60, 65] as const;
+export const MAX_AGES = [6, 12, 16, 18, 21, 30, 40, 50, 60, 65] as const;
+export const GUEST_KINDS = ["child", "partner", "friend", "other"] as const;
+export const CHILD_AGE_BANDS = ["0-2", "3-5", "6-9", "10-13", "14-17"] as const;
+
+/** Dates without a time, such as those of a Search, are days in this time zone. */
+export const TIME_ZONE = "Europe/Berlin";
+
+/** Days and moments outside these years are typing mistakes or abuse, and PostgreSQL cannot read all of them. */
+export const FIRST_DAY = "2000-01-01";
+export const LAST_DAY = "2100-12-31";
+export const day = z.iso.date().refine((value) => value >= FIRST_DAY && value <= LAST_DAY, `Must be from ${FIRST_DAY} to ${LAST_DAY}`);
+
+/** Required text. The upper bound only keeps out abuse. */
+export const text = (max: number) =>
+  z.string().trim().min(1).max(max).refine((value) => !value.includes("\0"), "Contains a character that is not allowed");
+export const optionalText = (max: number) => text(max).nullable().default(null);
+export const language = z.string().regex(/^[a-z]{2}$/, "Must be a two-letter language code such as \"de\"");
+export const email = z.string().trim().toLowerCase().pipe(z.email().max(254));

@@ -1,0 +1,119 @@
+import { z } from "zod";
+import { CoreError } from "../core/errors.ts";
+import { command } from "../core/operation.ts";
+import { email, GENDERS, language, optionalText, RADII_KM, text } from "./values.ts";
+
+/**
+ * Starts a Login and sends the confirmation link; calling it again sends a further link. The answer is
+ * the same whether or not the address is known, so that nobody can find out who uses Tribeo; the
+ * difference is in the email. The password is chosen when confirming, see SignInService.
+ */
+export const registerLogin = command({
+  access: "anyone",
+  input: z.strictObject({ email }),
+  async run({ db, services, publicUrl, sendEmail }, input): Promise<{}> {
+    const started = await services.signIn.signUp(input.email);
+    if (started === "taken") {
+      sendEmail({
+        to: input.email,
+        subject: "You already have a Tribeo Login",
+        text: "Someone, probably you, tried to register with this address. It already has a Login, so please sign in instead. If it was not you, you can ignore this email.",
+      });
+      return {};
+    }
+    // Saved before the link goes out. If that fails, registering again repairs it: an address without a
+    // confirmed Login always gets here. A Login deleted after it was confirmed does not, and stays deleted.
+    await db.query("INSERT INTO tribeo.logins (id) VALUES ($1) ON CONFLICT DO NOTHING", [started.loginId]);
+    sendEmail({
+      to: input.email,
+      subject: "Confirm your email address for Tribeo",
+      text: `Please confirm your email address and choose your password:\n${publicUrl}/confirm-email?token=${encodeURIComponent(started.confirmationToken)}\n\nIf you did not register, you can ignore this email.`,
+    });
+    return {};
+  },
+});
+
+/** Confirms the address with the token from the link and sets the password. */
+export const confirmEmail = command({
+  access: "anyone",
+  input: z.strictObject({ token: z.string().min(1).max(500), password: z.string().min(8).max(200) }),
+  async run({ services }, { token, password }): Promise<{}> {
+    if (!(await services.signIn.confirm(token, password))) {
+      throw new CoreError("not_found", "link_not_valid", "This link is no longer valid. Please register again to get a new one.");
+    }
+    return {};
+  },
+});
+
+export const signIn = command({
+  access: "anyone",
+  input: z.strictObject({ email, password: z.string().min(1).max(200) }),
+  async run({ db, services }, input): Promise<{ accessToken: string; expiresAt: string }> {
+    const session = await services.signIn.signIn(input.email, input.password);
+    const known = session && (await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1", [session.loginId])).rowCount;
+    // One refusal for every case, so that it does not reveal who is registered.
+    if (!known) {
+      throw new CoreError("not_signed_in", "wrong_credentials",
+        "Email address or password is wrong, or the address is not confirmed yet.");
+    }
+    return { accessToken: session.accessToken, expiresAt: session.expiresAt.toISOString() };
+  },
+});
+
+/** Adds the User account to the signed-in Login. */
+export const registerUser = command({
+  access: "login",
+  input: z.strictObject({
+    declaresAdult: z.literal(true, "You must be 18 or older"),
+    gender: z.enum(GENDERS),
+    yearOfBirth: z.int().min(1900).max(2100),
+    languages: z.array(language).min(1).max(20).transform((languages) => [...new Set(languages)]),
+    townId: z.int().positive(),
+    radiusKm: z.literal(RADII_KM),
+    /** The version of the consent text shown, when the dating box was ticked; otherwise null. */
+    datingConsentTextVersion: optionalText(50),
+  }),
+  async run({ db, loginId, now }, input): Promise<{}> {
+    if (now.getFullYear() - input.yearOfBirth < 18) {
+      throw new CoreError("invalid_input", "too_young", "Tribeo is for people aged 18 or older.");
+    }
+    const town = await db.query("SELECT 1 FROM tribeo.towns WHERE id = $1", [input.townId]);
+    if (!town.rowCount) throw new CoreError("not_found", "town_not_found", "This town is not in the list.");
+
+    const { rows } = await db.query(
+      `INSERT INTO tribeo.users (login_id, gender, year_of_birth, languages, town_id, radius_km, declared_adult_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (login_id) DO NOTHING RETURNING id`,
+      [loginId, input.gender, input.yearOfBirth, input.languages, input.townId, input.radiusKm, now],
+    );
+    if (!rows[0]) throw new CoreError("conflict", "already_registered", "This Login already has a User account.");
+    if (input.datingConsentTextVersion !== null) {
+      await db.query(
+        "INSERT INTO tribeo.consents (user_id, purpose, text_version, given_at) VALUES ($1, 'dating', $2, $3)",
+        [rows[0].id, input.datingConsentTextVersion, now],
+      );
+    }
+    return {};
+  },
+});
+
+/** Adds the Provider account to the signed-in Login. */
+export const registerProvider = command({
+  access: "login",
+  input: z.strictObject({
+    name: text(200),
+    address: text(500),
+    category: text(100),
+    contactEmail: email,
+    contactPhone: optionalText(50),
+    website: z.url({ protocol: /^https?$/ }).max(500).nullable().default(null),
+  }),
+  async run({ db, loginId }, input): Promise<{ providerId: string }> {
+    const { rows } = await db.query(
+      `INSERT INTO tribeo.providers (login_id, name, address, category, contact_email, contact_phone, website)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (login_id) DO NOTHING RETURNING id`,
+      [loginId, input.name, input.address, input.category, input.contactEmail, input.contactPhone, input.website],
+    );
+    if (!rows[0]) throw new CoreError("conflict", "already_registered", "This Login already has a Provider account.");
+    return { providerId: rows[0].id };
+  },
+});

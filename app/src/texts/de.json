@@ -223,6 +223,7 @@
     "dates": "Termine",
     "datesText": "Du sagst für jeden Termin einzeln zu.",
     "dateGoing": "{{date}}, du bist dabei",
+    "dateFull": "{{date}}, voll",
     "allDates": "Alle {{count}} Termine zeigen",
     "about": "Worum es geht",
     "inLanguage": "Auf {{language}}",

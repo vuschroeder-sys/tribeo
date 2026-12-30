@@ -1,6 +1,6 @@
 import type { Account, AccountState, Api, CategoryFeed, EventCard, JudgedFeeds, Notice } from "./api";
 import { ApiError } from "./api";
-import { t } from "../i18n";
+import { appLanguage, onLanguageChange, t } from "../i18n";
 import type { ChatSummary, Meeting, MeetingProfile, Message, PairState, Person } from "./meeting";
 
 // Talks to the core in server/, over the entry point in server/src/http.ts.
@@ -100,16 +100,22 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
   const query = <Output>(name: string, input: object) => call<Output>("queries", name, input);
   const command = (name: string) => (input: object) => call<{}>("commands", name, input);
 
+  /** The server writes its emails in this language. If it does not hear of it now, it does at the next sign-in. */
+  const tellLanguage = () => void command("setInterfaceLanguage")({ interfaceLanguage: appLanguage() }).catch(() => {});
+  onLanguageChange(() => accessToken && tellLanguage());
+
   const account: Account = {
     getState: () => state,
     onChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    registerLogin: command("registerLogin"),
+    registerLogin: (input) => command("registerLogin")({ ...input, interfaceLanguage: appLanguage() }),
     async signIn(input) {
       accessToken = null;
-      accessToken = (await call<{ accessToken: string }>("commands", "signIn", input)).accessToken;
+      const session = await call<{ accessToken: string; interfaceLanguage: string }>("commands", "signIn", input);
+      accessToken = session.accessToken;
+      if (session.interfaceLanguage !== appLanguage()) tellLanguage();
       try {
         await query("getMyProfile", {});
         become("ready");

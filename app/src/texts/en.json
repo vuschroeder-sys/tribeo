@@ -223,6 +223,7 @@
     "dates": "Dates",
     "datesText": "You accept each date on its own.",
     "dateGoing": "{{date}}, you’re going",
+    "dateFull": "{{date}}, full",
     "allDates": "Show all {{count}} dates",
     "about": "About",
     "inLanguage": "In {{language}}",

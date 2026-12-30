@@ -67,8 +67,10 @@ function split(request: string): { wanted: string; ruledOut: string } {
 }
 
 const wordsOf = (text: string) => text.split(/[^a-z0-9]+/).filter(Boolean);
+/** "Sonntag" is a day, not a "son". */
+const isWeekday = (word: string) => Object.keys(WEEKDAYS).some((day) => word.startsWith(day));
 const topicsIn = (text: string) =>
-  TOPICS.filter(({ asked }) => wordsOf(text).some((word) => asked.some((start) => word.startsWith(start))));
+  TOPICS.filter(({ asked }) => wordsOf(text).some((word) => !isWeekday(word) && asked.some((start) => word.startsWith(start))));
 
 /** The Events that fit, best first, then soonest. */
 export function judge(text: string, events: EventCard[]): EventCard[] {

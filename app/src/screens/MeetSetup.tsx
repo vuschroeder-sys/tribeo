@@ -12,7 +12,7 @@ import { Choice, optionList, StepPage, unless } from "../steps";
 import { color } from "../theme";
 import { Chip, Field, Portrait, T, TextButton, useBackButton } from "../ui";
 import { AiExplanation } from "./AiExplanation";
-import { DATING_CONSENT_VERSION, DatingConsentText } from "./DatingConsentText";
+import { DatingConsentText, datingConsentVersion } from "./DatingConsentText";
 
 const GROUPS = {
   card: ["card"],
@@ -83,7 +83,7 @@ export function MeetSetup({ groups, profile, needsPhoto, onDone, onClose }: {
   const hasHeight = heightCm >= HEIGHTS[0] && heightCm <= HEIGHTS[1];
   const save = () => run((api) => {
     if (group === "card") return api.saveCard({ ...card, firstName: card.firstName.trim() });
-    if (group === "consent") return api.giveDatingConsent({ textVersion: DATING_CONSENT_VERSION });
+    if (group === "consent") return api.giveDatingConsent({ textVersion: datingConsentVersion() });
     if (group === "pairing") return api.savePairingProfile({ ...pairing, wishedAge: toRange(wishedAge) });
     const { intent, physique, wishedPhysiques } = dating;
     return api.saveDatingSection({ intent: intent!, physique: physique!, heightCm, wishedPhysiques, wishedHeightCm: toRange(wishedHeight) });

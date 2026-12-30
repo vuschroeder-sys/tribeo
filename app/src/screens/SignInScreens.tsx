@@ -8,7 +8,7 @@ import { LANGUAGES } from "../languages";
 import { CheckBox, Choice, optionList, StepPage, unless } from "../steps";
 import { color } from "../theme";
 import { Button, Chip, Field, Page, Rich, sidePadding, T, TextButton, TopLine, useBackButton } from "../ui";
-import { DATING_CONSENT_VERSION, DatingConsentText } from "./DatingConsentText";
+import { DatingConsentText, datingConsentVersion } from "./DatingConsentText";
 import { LanguageSwitch } from "./LanguageSwitch";
 
 /** Runs one request at a time. Tells whether it worked; what went wrong is in `problem`. */
@@ -125,7 +125,7 @@ export function NewUserScreen({ account }: { account: Account }) {
   const yearOfBirth = Number(year);
   const register = () => run(() => account.registerUser({
     declaresAdult: true, gender: gender!, yearOfBirth, languages, townId: town!.id, radiusKm: Number(radius) as (typeof RADII_KM)[number],
-    datingConsentTextVersion: agreesToDating ? DATING_CONSENT_VERSION : null,
+    datingConsentTextVersion: agreesToDating ? datingConsentVersion() : null,
   }));
   const page = { index, count: STEPS, back: t(index ? "common.back" : "signIn.action"), onBack: back, problem, action: t("common.next"), onNext: () => setIndex(index + 1) };
 

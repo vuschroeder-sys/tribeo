@@ -59,7 +59,31 @@ export default async (page) => {
     return mine.length === 1 && mine[0].text.includes(day(21, "en-GB", { day: "numeric" })) && !/more date/.test(mine[0].text);
   });
   await tap(`Open ${TABLE}`);
-  await check("no other dates outside of a Search", async () => await facts(21) && !await has(/You accept each date/));
+  await check("no other dates from the calendar", async () => await facts(21) && !await has(/You accept each date/));
+  await goBack();
+
+  // Liked: once there too, and full dates stay
+  const TAFEL = "Lange Tafel für alle";
+  const entry = async () => (await events()).filter(({ title }) => title === TAFEL);
+  await tap("Liked");
+  await check("Liked: every Event once, with its other dates", async () => {
+    const titles = (await events()).map(({ title }) => title);
+    return new Set(titles).size === titles.length && (await entry())[0]?.text.includes("and 1 more date");
+  });
+  await tap(`Open ${TAFEL}`);
+  await check("its dates are there", async () => await hasButton(chip(3)) && await hasButton(chip(17)));
+  await tap("Add Friend");
+  await tap("Add Friend");
+  await tap("I’m going");
+  await check("accepted, and the last places with it", () => has(/with 2 friends/));
+  await goBack();
+  await check("one date is full, the other is not: the line does not say full", async () => (await entry()).length === 1 && !/^Full| Full /.test((await entry())[0].text));
+  await tap(`Open ${TAFEL}`);
+  await check("the full date is marked", async () => await hasButton(`${chip(3)}, full, you’re going`) && await hasButton(chip(17)));
+  await evaluate((label) => window.checks.buttons(label)[0].scrollIntoView({ block: "center" }), chip(17));
+  await look("recurring one date full");
+  await tap(chip(17));
+  await check("the other can still be accepted", () => hasButton("I’m going"));
   await goBack();
 
   // Only the dates that fit the words

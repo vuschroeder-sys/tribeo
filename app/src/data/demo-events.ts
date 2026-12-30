@@ -60,7 +60,7 @@ export const demoEvents: DemoEvent[] = [
   {
     id: "lange-tafel", provider: "kochloeffelei", category: "going_out_social", title: "Lange Tafel für alle",
     description: "Ein großer Tisch, viele Teller, alles zum Teilen. Wir setzen alle bunt gemischt.",
-    whoIsItFor: "Für Nachbarn und Neuzugezogene", inDays: [3], from: "11:00", to: "14:00", distanceKm: 1.9, price: "8 €",
+    whoIsItFor: "Für Nachbarn und Neuzugezogene", inDays: [3, 17], from: "11:00", to: "14:00", distanceKm: 1.9, price: "8 €",
     notes: "Mehrere Gerichte sind vegan.", places: 3,
     image: { source: require("../../assets/photos/shared-table.jpg"), alt: "Hände greifen über einen gedeckten Tisch voller Teller" },
   },

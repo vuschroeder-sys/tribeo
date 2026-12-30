@@ -266,8 +266,9 @@ function Dates({ event, isGoingTo, onPick }: { event: EventCard; isGoingTo: (occ
       <Heading>{t("event.dates")}</Heading>
       <T style={[onOrange, { marginBottom: 10 }]}>{t("event.datesText")}</T>
       <View style={styles.chips}>
-        {shown.map(({ occurrenceId, startsAt }) => {
-          const label = sameTime ? dayOfMoment(startsAt) : dayAndTime(startsAt);
+        {shown.map(({ occurrenceId, startsAt, isFull }) => {
+          const date = sameTime ? dayOfMoment(startsAt) : dayAndTime(startsAt);
+          const label = isFull ? t("event.dateFull", { date }) : date;
           const isMine = isGoingTo(occurrenceId);
           return (
             <Chip key={occurrenceId} label={label} spoken={isMine ? t("event.dateGoing", { date: label }) : label} icon={isMine ? "tick" : undefined}

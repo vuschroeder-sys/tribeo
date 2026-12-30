@@ -120,7 +120,7 @@ try {
   const isLast = (name) => name === "server-away";
   const chosen = wanted.length ? wanted : known;
   // The longest ones first, so that none is left over at the end.
-  const LONG = ["feed-request", "feed-request-examples", "block", "event-chat-and-pairing"];
+  const LONG = ["feed-request", "recurring", "tour-people-german", "tour-people-english", "feed-request-examples", "block", "event-chat-and-pairing"];
   const order = (name) => (LONG.includes(name) ? LONG.indexOf(name) : LONG.length);
   await runAll(chosen.filter((name) => !isLast(name)).sort((a, b) => order(a) - order(b)), AT_ONCE);
   await runAll(chosen.filter(isLast), 1);

@@ -145,7 +145,7 @@ export const demoApi: Api = {
   async getLikedFeed({ pageSize, after }) {
     const cards = occurrences.filter((o) => isUpcoming(o) && isEligible(o) && !blockedProviders.has(o.event.provider)).map(toCard)
       .filter((card) => card.likedByMe || card.provider.likedByMe).sort(soonest);
-    return toPage(cards, pageSize, after);
+    return toPage(oncePerEvent(cards), pageSize, after);
   },
   async getCalendar() {
     const now = new Date().toISOString();

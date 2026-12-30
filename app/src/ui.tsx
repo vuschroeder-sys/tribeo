@@ -11,6 +11,7 @@ import type { EventCard } from "./data/api";
 import { useStore } from "./data/hooks";
 import { clock, shortMonth, weekday } from "./dateTexts";
 import { dayNumber, dayOf } from "./dates";
+import { datesOf } from "./eventDates";
 import { listed, t, type TextKey } from "./i18n";
 import { categoryColor, color, font, gutter, noBrowserFrame, page, radius } from "./theme";
 
@@ -247,7 +248,7 @@ export function EventRow({ event, onOpen, extra, isBlocked = false }: {
   event: EventCard; onOpen: (event: EventCard) => void; extra?: string; /** The User blocked its Provider, so it cannot be liked. */ isBlocked?: boolean;
 }) {
   const { width } = useWindowDimensions();
-  const state = event.isCancelled ? t("event.cancelled") : event.isFull ? t("event.full") : null;
+  const state = event.isCancelled ? t("event.cancelled") : datesOf(event).every(({ isFull }) => isFull) ? t("event.full") : null;
   return (
     <View style={styles.eventRow}>
       <Pressable accessibilityRole="button" accessibilityLabel={t("event.open", { title: event.title })} onPress={() => onOpen(event)}>

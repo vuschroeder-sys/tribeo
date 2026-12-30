@@ -1,9 +1,10 @@
-import { t } from "../i18n";
+import { type AppLanguage, appLanguage, t } from "../i18n";
 import { Rich, T } from "../ui";
 
 /** The server stores which wording someone agreed to. A changed text needs a new name, there and here. */
-// TODO: "draft-1-de" for the German wording, as soon as the server accepts it (agreed with Tribeo_core).
-export const DATING_CONSENT_VERSION = "draft-1";
+const VERSIONS: Record<AppLanguage, string> = { en: "draft-1", de: "draft-1-de" };
+/** The wording that is on the screen now. */
+export const datingConsentVersion = () => VERSIONS[appLanguage()];
 
 /** What someone agrees to for dating. A draft: a lawyer has to check it before real Users see it. */
 export function DatingConsentText() {

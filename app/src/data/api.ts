@@ -28,6 +28,7 @@ export interface EventDate {
   longitude: number;
   howToFindUs: string | null;
   distanceKm: number;
+  isFull: boolean;
   acceptedByMe: boolean;
 }
 
@@ -44,7 +45,6 @@ export interface EventCard extends EventDate {
   isFree: boolean;
   priceNote: string | null;
   notes: string | null;
-  isFull: boolean;
   isCancelled: boolean;
   likedByMe: boolean;
   provider: {
@@ -54,7 +54,7 @@ export interface EventCard extends EventDate {
   };
   /** null: the Provider added no photo. */
   image: { source: ImageSourcePropType; alt: string } | null;
-  /** From a Search: the other dates that fit it too, soonest first. Missing elsewhere. */
+  /** The other dates, soonest first: in a Search those that fit it too, in the Liked Feed all to come. Missing elsewhere. */
   moreDates?: EventDate[];
 }
 

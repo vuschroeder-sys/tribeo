@@ -181,6 +181,8 @@ export const serverTour = (language) => async (page) => {
   const inOther = sayIn(other);
   const isIn = (say) => check("the whole page is in one language", () => hasButton(say("signIn.newHere")));
   const email = `tour-${language}@checks.example`;
+  const keptLanguage = async (email) =>
+    (await backend.sql("SELECT l.interface_language FROM tribeo.logins l JOIN local_stand_in.accounts a ON a.login_id = l.id WHERE a.email = $1", [email]))[0].interface_language;
   await size(360, 640);
 
   await setLanguages("fr-FR,tr");
@@ -205,6 +207,7 @@ export const serverTour = (language) => async (page) => {
   await write(say("signIn.email"), email);
   await tap(say("signIn.sendLink"));
   await look("check email", "signIn.goToSignIn");
+  await check("the email is in the same language", async () => new RegExp(`language=${language}&`).test(backend.linkFor(email)));
   await backend.confirm(email);
   await tap(say("signIn.goToSignIn"));
   await write(say("signIn.password"), backend.password);
@@ -224,11 +227,21 @@ export const serverTour = (language) => async (page) => {
   await tap("Deutsch");
   await tap(say("common.next"));
   await look("what tribeo keeps", "newUser.create");
+  await tap(say("newUser.agree"));
   await tap(say("newUser.create"));
   await check("in the app", () => hasButton(say("tabs.you")));
   await tap(say("tabs.you"));
   await check("the Profile is there", () => has(/1990/));
   await look("you", "you.signOut");
+  await check("the wording of the dating consent is stored", async () => {
+    const consents = await backend.sql("SELECT c.text_version FROM tribeo.consents c JOIN tribeo.users u ON u.id = c.user_id JOIN local_stand_in.accounts a ON a.login_id = u.login_id WHERE a.email = $1", [email]);
+    return consents.length === 1 && consents[0].text_version === { de: "draft-1-de", en: "draft-1" }[language];
+  });
+  await check("the server knows the language", async () => await keptLanguage(email) === language);
+  await tap(`${say("common.appLanguage")}: ${nameOf[other]}`);
+  await check("and learns of a change", async () => await keptLanguage(email) === other);
+  await tap(`${inOther("common.appLanguage")}: ${nameOf[language]}`);
+  await check("and back", async () => await keptLanguage(email) === language);
   await tap(say("you.blocked"));
   await look("blocked list");
   await goBack();
@@ -245,6 +258,7 @@ export const serverTour = (language) => async (page) => {
   await tap(say("signIn.action"));
   await check("told of both", () => hasButton(say("notices.answerFor", { title: moved.title })));
   await look("notices");
+  await check("signing in tells the language of this phone", async () => await keptLanguage(ruth.email) === language);
   await tap(say("notices.answerFor", { title: moved.title }));
   await check("the Event is there", () => hasButton(say("event.imGoing")));
   await look("event to accept", "event.imGoing");

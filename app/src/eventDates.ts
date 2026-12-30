@@ -1,7 +1,7 @@
 import type { EventCard, EventDate } from "./data/api";
 
-const dateOf = ({ occurrenceId, startsAt, endsAt, venueName, address, townName, latitude, longitude, howToFindUs, distanceKm, acceptedByMe }: EventDate): EventDate =>
-  ({ occurrenceId, startsAt, endsAt, venueName, address, townName, latitude, longitude, howToFindUs, distanceKm, acceptedByMe });
+const dateOf = ({ occurrenceId, startsAt, endsAt, venueName, address, townName, latitude, longitude, howToFindUs, distanceKm, isFull, acceptedByMe }: EventDate): EventDate =>
+  ({ occurrenceId, startsAt, endsAt, venueName, address, townName, latitude, longitude, howToFindUs, distanceKm, isFull, acceptedByMe });
 
 /** All dates a card knows, soonest first. */
 export const datesOf = (card: EventCard): EventDate[] =>

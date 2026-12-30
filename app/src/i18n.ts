@@ -23,6 +23,7 @@ void i18next.use(initReactI18next).init({
 
 export const t = i18next.t;
 export const appLanguage = () => i18next.language as AppLanguage;
+export const onLanguageChange = (listener: () => void) => i18next.on("languageChanged", listener);
 export const locale = () => APP_LANGUAGES[appLanguage()].locale;
 
 export const isAppLanguage = (code: string | null | undefined): code is AppLanguage => !!code && Object.hasOwn(APP_LANGUAGES, code);

@@ -1,6 +1,5 @@
 // What the Provider Dashboard needs from the server. Names, inputs and outputs follow `Api` in
-// server/src/operations.ts where the command exists there; the others are marked "not on the server yet" and were
-// agreed with the server on 2026-12-30.
+// server/src/operations.ts.
 // The screens know only this file, so the made-up data can be exchanged for the server in data/index.ts.
 
 export const CATEGORIES = [
@@ -52,7 +51,7 @@ export interface TimeAndPlace {
 
 export interface NewEvent extends EventFacts, TimeAndPlace {
   image: NewImage | null;
-  /** Not on the server yet. null: happens once. */
+  /** null: happens once. */
   recurrence: { rhythm: Rhythm; lastDay: string } | null;
 }
 
@@ -131,7 +130,6 @@ export interface Api {
   /** `occurrenceId` is the first one of a Recurring Event. */
   publishEvent(input: NewEvent): Promise<{ eventId: string; occurrenceId: string; townName: string; latitude: number; longitude: number }>;
 
-  // Not on the server yet.
   /** null: the Login has no Provider account. Works for every Login. */
   getMyProvider(input: {}): Promise<MyProvider | null>;
   updateProvider(input: ProviderDetails): Promise<{}>;

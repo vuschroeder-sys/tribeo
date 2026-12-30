@@ -95,7 +95,7 @@ async function seed() {
       const image = photo && {
         data: await readFile(new URL(`photos/${photo.file}`, import.meta.url), "base64"), alt: photo.alt,
       };
-      // Each idea takes place several times, as separate Events: Recurring Events do not exist yet.
+      // Each idea takes place several times, as separate Events, because the days are irregular.
       for (let day = 1 + Math.floor(random() * 10); day <= DAYS_AHEAD; day += 7 + Math.floor(random() * 10)) {
         const startsAt = inGermany(day, at);
         const { eventId, occurrenceId } = await core.run("publishEvent", {

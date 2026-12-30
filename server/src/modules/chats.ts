@@ -1,10 +1,10 @@
 import type { ClientBase } from "pg";
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
+import { oneAtATime } from "../core/one-at-a-time.ts";
 import { command, type Context, query } from "../core/operation.ts";
 import { photoVersion } from "../core/photo-links.ts";
 import { INTENTS, type Intent } from "../matching/judge.ts";
-import { oneAtATime } from "./deletion.ts";
 import { requireMembership } from "./memberships.ts";
 import { pageSize } from "./paging.ts";
 import { lockUser, requireDatingConsent } from "./pairing-profile.ts";

@@ -22,8 +22,10 @@ export const timeOf = (iso: string) => inBerlin(new Date(iso)).time;
 /** The moment when clocks in Berlin show this day and time. */
 export function berlinMoment(day: string, time: string): Date {
   const asUtc = Date.parse(`${day}T${time}:00Z`);
-  const shown = inBerlin(new Date(asUtc));
-  return new Date(asUtc - (Date.parse(`${shown.day}T${shown.time}:00Z`) - asUtc));
+  /** How far clocks in Berlin are ahead of UTC at a moment. */
+  const ahead = (time: number) => { const shown = inBerlin(new Date(time)); return Date.parse(`${shown.day}T${shown.time}:00Z`) - time; };
+  // Looked up twice, because the first look is up to two hours off, and the clocks may change in between.
+  return new Date(asUtc - ahead(asUtc - ahead(asUtc)));
 }
 
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);

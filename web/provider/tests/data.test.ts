@@ -4,7 +4,7 @@ import { DEMO_LOGIN } from "../src/data/demo-data.ts";
 import { createDemoApi } from "../src/data/demo.ts";
 import { checkPlace, checkRepeat, checkTexts, lateChanges,  checkTime, emptyDraft, type EventDraft, textsDraftOf, timeAndPlaceDraftOf, toNewEvent, toTexts, toTimeAndPlace } from "../src/data/draft.ts";
 import { daysOf } from "../src/data/recurrence.ts";
-import { addDays, dayOf, timeOf, today } from "../src/dates.ts";
+import { addDays, berlinMoment, dayOf, timeOf, today } from "../src/dates.ts";
 
 const signedIn = async () => {
   const api = createDemoApi(0);
@@ -32,6 +32,23 @@ test("a Recurring Event keeps its local time across the clock change", async () 
   const { occurrences } = await eventNamed(api, eventId);
   assert.deepEqual(occurrences.map(({ startsAt }) => timeOf(startsAt)), ["19:00", "19:00"]);
   assert.equal(occurrences[1]!.startsAt, "2027-03-30T17:00:00.000Z");
+});
+
+test("clock times are right in the nights when the clocks change", () => {
+  const cases = [["2027-10-31", "01:30", "2027-10-30T23:30"], ["2027-10-31", "03:30", "2027-10-31T02:30"], ["2027-03-28", "01:30", "2027-03-28T00:30"], ["2027-03-28", "03:30", "2027-03-28T01:30"], ["2027-07-01", "19:00", "2027-07-01T17:00"], ["2027-01-01", "00:30", "2026-12-31T23:30"]] as const;
+  for (const [day, time, utc] of cases) assert.equal(berlinMoment(day, time).toISOString(), `${utc}:00.000Z`);
+});
+
+test("a night Event keeps its hours when the clocks change during it", async () => {
+  const api = await signedIn();
+  for (const [startsAt, endsAt, lastDay, second] of [
+    ["2027-10-23T18:00:00.000Z", "2027-10-23T23:30:00.000Z", "2027-10-30", ["2027-10-30T18:00:00.000Z", "2027-10-30T23:30:00.000Z"]],
+    ["2027-03-20T19:00:00.000Z", "2027-03-21T00:30:00.000Z", "2027-03-27", ["2027-03-27T19:00:00.000Z", "2027-03-28T00:30:00.000Z"]],
+  ] as const) {
+    const { eventId } = await api.publishEvent({ ...toNewEvent(draft()), startsAt, endsAt, recurrence: { rhythm: "weekly", lastDay } });
+    const date = (await eventNamed(api, eventId)).occurrences[1]!;
+    assert.deepEqual([date.startsAt, date.endsAt], second);
+  }
 });
 
 test("the form refuses what the server would refuse", () => {

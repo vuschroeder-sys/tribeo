@@ -57,6 +57,8 @@ export interface Operation<A extends Access = Access, I extends z.ZodType = z.Zo
   input: I;
   /** Not offered to clients by its name; http.ts uses it for something else. */
   internal?: boolean;
+  /** Its transactions wait for everything else that deletes or cancels; see oneAtATime. */
+  alone?: boolean;
   /** How large a request over HTTP may be, when the usual limit is too low. */
   maxBodyBytes?: number;
   run(context: Context<A>, input: z.output<I>): Promise<O>;

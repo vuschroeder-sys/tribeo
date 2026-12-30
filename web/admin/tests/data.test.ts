@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { DEMO_ADMIN } from "../src/data/demo-data.ts";
 import { createDemoApi } from "../src/data/demo.ts";
-import { sixMonthsAfter } from "../src/dates.ts";
+import { berlinMoment, sixMonthsAfter } from "../src/dates.ts";
 import { CONTEST } from "../src/lists.ts";
 
 /** The first step of the demo always asks for the second. */
@@ -67,7 +67,7 @@ test("nothing is deleted without a complete Statement of Reasons", async () => {
 
 test("deleting a Login takes its Events along, keeps the Statement for six months and closes no Report", async () => {
   const api = await signedIn();
-  await api.deleteLogin({ loginId: "login-kofi", ground: "criminal_conduct", statement });
+  assert.deepEqual(await api.deleteLogin({ loginId: "login-kofi", ground: "criminal_conduct", statement }), { hasAddress: true });
   await assert.rejects(api.getLogin({ loginId: "login-kofi" }), { reason: "not_found" });
   await assert.rejects(api.getEvent({ eventId: "kickerabend" }), { reason: "not_found" });
   const [latest] = (await api.getSanctions({})).sanctions;
@@ -181,6 +181,11 @@ test("Reports: open ones oldest first; Events: newest first; search needs two le
 test("six months later is the same day, or the last one of a shorter month", () => {
   assert.equal(sixMonthsAfter("2026-12-30T10:00:00.000Z").slice(0, 10), "2027-06-30");
   assert.equal(sixMonthsAfter("2026-08-31T10:00:00.000Z").slice(0, 10), "2027-02-28");
+});
+
+test("clock times are right in the nights when the clocks change", () => {
+  const cases = [["2027-10-31", "01:30", "2027-10-30T23:30"], ["2027-10-31", "03:30", "2027-10-31T02:30"], ["2027-03-28", "01:30", "2027-03-28T00:30"], ["2027-03-28", "03:30", "2027-03-28T01:30"], ["2027-07-01", "19:00", "2027-07-01T17:00"], ["2027-01-01", "00:30", "2026-12-31T23:30"]] as const;
+  for (const [day, time, utc] of cases) assert.equal(berlinMoment(day, time).toISOString(), `${utc}:00.000Z`);
 });
 
 test("this site and the Provider Dashboard share no code", () => {

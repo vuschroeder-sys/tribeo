@@ -1,7 +1,8 @@
 import type { ClientBase } from "pg";
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
-import { command } from "../core/operation.ts";
+import { command, query } from "../core/operation.ts";
+import { eraseLogin, eraseProvider } from "./deletion.ts";
 import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_KM, text } from "./values.ts";
 
 /**
@@ -100,17 +101,19 @@ export const registerUser = command({
   }),
 });
 
+const ProviderDetails = z.strictObject({
+  name: text(200),
+  address: text(500),
+  category: text(100),
+  contactEmail: email,
+  contactPhone: optionalText(50),
+  website: z.url({ protocol: /^https?$/ }).max(500).nullable().default(null),
+});
+
 /** Adds the Provider account to the signed-in Login. */
 export const registerProvider = command({
   access: "login",
-  input: z.strictObject({
-    name: text(200),
-    address: text(500),
-    category: text(100),
-    contactEmail: email,
-    contactPhone: optionalText(50),
-    website: z.url({ protocol: /^https?$/ }).max(500).nullable().default(null),
-  }),
+  input: ProviderDetails,
   run: ({ transaction, loginId }, input): Promise<{ providerId: string }> => transaction(async (db) => {
     await refuseAdmin(db, loginId);
     const { rows } = await db.query(
@@ -120,6 +123,57 @@ export const registerProvider = command({
     );
     if (!rows[0]) throw new CoreError("conflict", "already_registered", "This Login already has a Provider account.");
     return { providerId: rows[0].id };
+  }),
+});
+
+export interface MyProvider extends z.output<typeof ProviderDetails> {
+  providerId: string;
+  /** How many Users like the Provider. Never who. */
+  likeCount: number;
+  /** The Provider Rating. Always null until Users can rate. */
+  rating: { average: number; count: number } | null;
+}
+/** The Provider account of the signed-in Login. null: it has none, so the page offers to register. */
+export const getMyProvider = query({
+  access: "login",
+  input: z.strictObject({}),
+  run: ({ transaction, loginId }): Promise<MyProvider | null> => transaction(async (db) => {
+    const { rows: [provider] } = await db.query(
+      `SELECT id AS "providerId", name, address, category, contact_email AS "contactEmail", contact_phone AS "contactPhone", website,
+              (SELECT count(*)::int FROM tribeo.liked_providers lp WHERE lp.provider_id = p.id) AS "likeCount"
+       FROM tribeo.providers p WHERE login_id = $1`,
+      [loginId],
+    );
+    return provider ? { ...provider, rating: null } : null;
+  }),
+});
+
+export const updateProvider = command({
+  access: "provider",
+  input: ProviderDetails,
+  run: ({ transaction, providerId }, input): Promise<{}> => transaction(async (db) => {
+    await db.query(
+      `UPDATE tribeo.providers SET name = $2, address = $3, category = $4, contact_email = $5, contact_phone = $6, website = $7 WHERE id = $1`,
+      [providerId, input.name, input.address, input.category, input.contactEmail, input.contactPhone, input.website],
+    );
+    return {};
+  }),
+});
+
+/**
+ * Deletes the Provider account with all its Events; everyone who accepted one still to come is told. A User
+ * account at the same Login stays. Without one the Login goes too, because nothing is left to keep the address for.
+ */
+export const deleteProvider = command({
+  access: "provider",
+  alone: true,
+  input: z.strictObject({}),
+  run: ({ transaction, loginId, now }): Promise<{}> => transaction(async (db) => {
+    // Waits for whatever else this Login is doing.
+    await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR UPDATE", [loginId]);
+    const { rowCount: hasUser } = await db.query("SELECT 1 FROM tribeo.users WHERE login_id = $1", [loginId]);
+    await (hasUser ? eraseProvider : eraseLogin)(db, loginId, now);
+    return {};
   }),
 });
 

@@ -1,7 +1,13 @@
 import type { Api } from "./api.ts";
 import { createDemoApi } from "./demo.ts";
+import { createServerApi } from "./server.ts";
 
-/** Exchange this one line to use the server instead of the made-up data. */
-export const api: Api = createDemoApi();
-/** Shows the demo line and the prefilled sign-in. */
-export const IS_DEMO = true;
+/** Set by `npm run dev:server`. Without it the page is the demo. */
+const SERVER: string | undefined = import.meta.env.VITE_TRIBEO_SERVER;
+const server = SERVER ? createServerApi(SERVER) : null;
+
+export const api: Api = server?.api ?? createDemoApi();
+/** Forgets the access token. */
+export const forget = () => server?.forget();
+/** Shows the demo line, the prefilled sign-in and the drawn map. */
+export const IS_DEMO = !server;

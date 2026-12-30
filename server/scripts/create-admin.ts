@@ -7,7 +7,7 @@ import pg from "pg";
 import { DEVELOPMENT_DATABASE_URL } from "../src/local/development-database.ts";
 import { createLocalServices } from "../src/local/services.ts";
 
-const [email, name] = process.argv.slice(2);
+const [email, name] = process.argv.slice(2).map((word) => word.trim());
 if (!email?.includes("@") || !name) {
   console.error('Please give an email address and a name: npm run create-admin -- ada@example.com "Ada Admin"');
   process.exit(1);

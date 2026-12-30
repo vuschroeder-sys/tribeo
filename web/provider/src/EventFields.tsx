@@ -1,6 +1,7 @@
 import { type ChangeEvent, useId, useRef, useState } from "react";
 import { CATEGORIES, MAX_AGES, MIN_AGES, OPEN_TO, RHYTHMS, type Rhythm } from "./data/api.ts";
 import { TOWN } from "./data/demo-geocoder.ts";
+import { IS_DEMO } from "./data/index.ts";
 import { datesOf, endDay, type EventDraft, MAX_ALT, MAX_DESCRIPTION, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, MAX_WHO_IS_IT_FOR, type PlaceDraft, type Problems, type TextsDraft, type TimeDraft } from "./data/draft.ts";
 import { berlinMoment, shortDay, today, whenText } from "./dates.ts";
 import { categoryLook, count, drawingOf, LANGUAGES, openToName, rhythmText } from "./lists.ts";
@@ -66,14 +67,18 @@ export function AudienceFields({ draft, problems, change }: FieldsProps<TextsDra
 }
 
 export function PlaceFields({ draft, problems, change }: FieldsProps<PlaceDraft>) {
+  const [hadPin] = useState(draft.pin !== null);
   return (
     <>
       <TextField label="Name of the venue" problem={problems.venueName} value={draft.venueName} onText={(venueName) => change({ venueName })} />
-      <Choices legend="Where is it?" value={draft.placeBy} onPick={(placeBy) => change({ placeBy })}
-        options={[{ value: "address", label: "Address" }, { value: "pin", label: "Pin on the map" }]} />
+      {/* The drawn map would put a pin at a wrong place in the real world. Until there is a real one, a pin can only stay. */}
+      {(IS_DEMO || hadPin) && (
+        <Choices legend="Where is it?" value={draft.placeBy} onPick={(placeBy) => change({ placeBy })}
+          options={[{ value: "address", label: "Address" }, { value: "pin", label: IS_DEMO ? "Pin on the map" : "The pin as it is" }]} />
+      )}
       {draft.placeBy === "address"
-        ? <TextField label="Address" hint="Street, number and town" problem={problems.address} value={draft.address} onText={(address) => change({ address })} />
-        : <PinMap pin={draft.pin} problem={problems.pin} onPin={(pin) => change({ pin })} />}
+        ? <TextField label="Address" hint={IS_DEMO ? "Street, number and town" : "Street, number, postcode and town, such as “Musterweg 1, 20095 Hamburg”"} problem={problems.address} value={draft.address} onText={(address) => change({ address })} />
+        : IS_DEMO && <PinMap pin={draft.pin} problem={problems.pin} onPin={(pin) => change({ pin })} />}
       <TextField label="How to find you" optional hint="For example the entrance or the meeting point" problem={problems.howToFindUs}
         value={draft.howToFindUs} onText={(howToFindUs) => change({ howToFindUs })} />
     </>

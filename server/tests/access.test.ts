@@ -18,7 +18,7 @@ const LOGIN_INPUTS = {
     declaresAdult: true, gender: "female", yearOfBirth: 1990, languages: ["de"], townId: 1, radiusKm: 10,
   },
   registerProvider: { name: "Bar", address: "Weg 1", category: "Bar", contactEmail: "bar@test.example" },
-  findTowns: { startsWith: "Ham" },
+  findTowns: { startsWith: "Ham" }, getMyProvider: {},
 };
 const USER_INPUTS = {
   getMyProfile: {}, search: JANUARY, judgeFeedRequest: { ...JANUARY, text: "ein ruhiger Abend" }, getLikedFeed: {}, getCalendar: {},
@@ -35,7 +35,13 @@ const USER_INPUTS = {
   reportUser: { chatId: id, personId: id, reason: "other", description: "x", inGoodFaith: true },
   getNotices: {}, dismissNotice: { noticeId: id },
 };
-const PROVIDER_INPUTS = { publishEvent: QUIZ, getStatementsOfReasons: {} };
+const { startsAt, endsAt, venueName, location, ...FACTS } = QUIZ;
+const changes = [{ occurrenceId: id, startsAt, endsAt, venueName, location }];
+const PROVIDER_INPUTS = {
+  publishEvent: QUIZ, getStatementsOfReasons: {}, updateProvider: LOGIN_INPUTS.registerProvider, deleteProvider: {}, getMyEvents: {},
+  updateEvent: { eventId: id, ...FACTS, image: null }, checkOccurrenceChanges: { changes }, updateOccurrences: { changes, movedIds: [] },
+  cancelEvent: { eventId: id }, cancelOccurrence: { occurrenceId: id },
+};
 const report = { reason: "other", description: "x", inGoodFaith: true };
 const ADMIN_INPUTS = {
   getAdmin: {}, getReports: {}, getReport: { reportId: id }, getEvents: {}, getEvent: { eventId: id }, getLogin: { loginId: id },

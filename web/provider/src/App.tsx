@@ -46,7 +46,9 @@ function Site() {
   return (
     <>
       <a className="skip" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the content</a>
-      {IS_DEMO && <aside className="demo-line" aria-label="Demo">Demo with made-up data. Nothing is sent or stored, and reloading the page resets everything.</aside>}
+      <aside className="demo-line" aria-label={IS_DEMO ? "Demo" : "Test server"}>
+        {IS_DEMO ? "Demo with made-up data. Nothing is sent or stored, and reloading the page resets everything." : "Test server with made-up data. What you do here is stored."}
+      </aside>
       {isInside && (
         <header className="top">
           <a className="logo" href={to("events")}>Tribeo <span>for Providers</span></a>

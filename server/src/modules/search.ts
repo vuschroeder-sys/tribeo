@@ -224,7 +224,7 @@ export const acceptEvent = command({
   run: ({ transaction, userId, now }, { occurrenceId, guests }): Promise<{}> => transaction(async (db) => {
     // The lock makes two people wait for each other when they want the last place.
     const { rows } = await db.query(
-      `SELECT o.starts_at > $3 AS open, ${IS_ELIGIBLE} AS eligible, e.capacity
+      `SELECT o.starts_at > $3 AS open, ${IS_ELIGIBLE} AS eligible
        FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.users u ON u.id = $1
        WHERE o.id = $2 AND o.cancelled_at IS NULL FOR NO KEY UPDATE OF o`,
       [userId, occurrenceId, now],
@@ -247,14 +247,13 @@ export const acceptEvent = command({
         [accepted[0].id, guest.kind, guest.kind === "child" ? guest.ageBand : null],
       );
     }
-    if (occurrence.capacity !== null) {
-      const { rows: counted } = await db.query(
-        `SELECT ${HEADCOUNT} > $2 AS "tooMany" FROM tribeo.occurrences o WHERE o.id = $1`,
-        [occurrenceId, occurrence.capacity],
-      );
-      // The refusal undoes everything above.
-      if (counted[0].tooMany) throw new CoreError("conflict", "event_full", "There are not enough places left.");
-    }
+    // The capacity is read only now: the Provider may have changed it while this waited for the lock.
+    const { rows: counted } = await db.query(
+      `SELECT e.capacity < ${HEADCOUNT} AS "tooMany" FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id WHERE o.id = $1`,
+      [occurrenceId],
+    );
+    // The refusal undoes everything above.
+    if (counted[0].tooMany) throw new CoreError("conflict", "event_full", "There are not enough places left.");
     return {};
   }),
 });

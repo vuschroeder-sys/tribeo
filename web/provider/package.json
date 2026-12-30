@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:server": "VITE_TRIBEO_SERVER=${VITE_TRIBEO_SERVER:-http://localhost:3000} vite --port 5181 --bypass-lock",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/*.test.ts\""

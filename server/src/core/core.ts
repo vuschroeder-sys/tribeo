@@ -3,6 +3,7 @@ import type { ClientBase, Pool } from "pg";
 import { z } from "zod";
 import { JudgeError, type Provenance } from "../matching/judge.ts";
 import { CoreError, describeError } from "./errors.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
 import { ACCESS, type Access, type Context, type Operation } from "./operation.ts";
 import { PhotoLinks } from "./photo-links.ts";
 import type { Email, Services } from "./services.ts";
@@ -85,6 +86,7 @@ export function createCore<Ops extends Operations>(options: {
       sendEmail: (email: Email) => emails.push(email),
       transaction: <T>(action: (db: ClientBase) => Promise<T>) =>
         inTransaction(operation.kind === "query" ? "BEGIN READ ONLY" : "BEGIN", async (db) => {
+          if (operation.alone) await oneAtATime(db);
           // Again, because an outside service may have taken seconds and the account may be gone. A command also
           // holds on to its Login: deleting that waits until the command is done, and the next one is refused.
           await check(db, operation.kind === "command");

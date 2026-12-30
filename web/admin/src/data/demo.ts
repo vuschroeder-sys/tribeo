@@ -172,7 +172,7 @@ export function createDemoApi(pause = 120): Api {
       events = events.filter((event) => event.loginId !== loginId);
       // Reports against this Login stay open: each reporter is still owed an outcome.
       reports = reports.map((report) => (report.reporterLogin === loginId ? { ...report, reporterLogin: null } : report));
-      return {};
+      return { hasAddress: login.email !== null };
     },
     async deleteEvent({ eventId, statement }) {
       const event = must(eventWith(eventId), "Event");

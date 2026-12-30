@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, use, useCallback, useMemo, useState } from "react";
 import { type Api, ApiError, type MyEvent, type MyProvider, type StatementOfReasons } from "./data/api.ts";
 import type { EventDraft } from "./data/draft.ts";
-import { api } from "./data/index.ts";
+import { api, forget } from "./data/index.ts";
 import { go } from "./router.ts";
 
 interface Data { provider: MyProvider | null; events: MyEvent[]; statements: StatementOfReasons[] }
@@ -12,6 +12,8 @@ interface Store {
   /** Runs a command and reads everything again. Returns the refusal as a text, or null. */
   run: (action: (api: Api) => Promise<unknown>) => Promise<string | null>;
   signOut: () => void;
+  /** The server ended the sign-in. */
+  hasEnded: boolean;
   /** One line about what just happened, for one page only. */
   notice: { text: string; route: string } | null;
   /** Opens a page and says there what just happened. */
@@ -29,27 +31,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<Store["notice"]>(null);
   const [unfinished, keep] = useState<EventDraft | null>(null);
 
+  const [hasEnded, setHasEnded] = useState(false);
+
   const run = useCallback(async (action: (api: Api) => Promise<unknown>) => {
+    setNotice(null); // It is about the action before this one.
     try {
       await action(api);
       const provider = await api.getMyProvider({});
-      const [{ events }, { statements }] = await Promise.all([api.getMyEvents({}), api.getStatementsOfReasons({})]);
+      // Without a Provider account the server refuses both.
+      const [{ events }, { statements }] = provider ? await Promise.all([api.getMyEvents({}), api.getStatementsOfReasons({})]) : [{ events: [] }, { statements: [] }];
+      setHasEnded(false);
       setData({ provider, events, statements });
       return null;
     } catch (error) {
-      if (error instanceof ApiError) return error.message;
+      if (error instanceof ApiError) {
+        // Keeps the address and the unfinished Event, so that signing in again leads back to them.
+        if (error.reason === "not_signed_in") { forget(); setData(null); setHasEnded(true); }
+        return error.message;
+      }
       console.error(error);
       return "Something went wrong. Please try again.";
     }
   }, []);
-  const signOut = useCallback(() => { setData(null); keep(null); setNotice(null); }, []);
+  const signOut = useCallback(() => { forget(); setHasEnded(false); setData(null); keep(null); setNotice(null); }, []);
   const clearNotice = useCallback(() => setNotice(null), []);
   const goAndTell = useCallback((text: string, ...route: string[]) => {
     go(...route); // First, so that the notice is never seen with the page it leaves.
     setNotice({ text, route: route.join("/") });
   }, []);
 
-  const store = useMemo(() => ({ data, run, signOut, notice, goAndTell, clearNotice, unfinished, keep }), [data, run, signOut, notice, goAndTell, clearNotice, unfinished]);
+  const store = useMemo(() => ({ data, run, signOut, hasEnded, notice, goAndTell, clearNotice, unfinished, keep }), [data, run, signOut, hasEnded, notice, goAndTell, clearNotice, unfinished]);
   return <StoreContext value={store}>{children}</StoreContext>;
 }
 

@@ -64,14 +64,22 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 
 ## Reports and Admins
 
-- Users report an Event, or a person from a chat they share. Nothing happens until an Admin decides, and nobody but Admins learns of a Report. The reporter reads the outcome in `getNotices`, where Users also learn that an Admin deleted an Event they had accepted. Two people of whom one reported the other are never paired again.
-- A Report from an Event Chat is also possible after leaving it. Before an Admin deletes something, `getEvent` and `getLogin` say how many open Reports name a chat that would be gone with it (`openChatReports`).
+- Users report an Event, or a person from a chat they share. Nothing happens until an Admin decides, and nobody but Admins learns of a Report. The reporter reads the outcome in `getNotices`, where Users also learn that an Event they had accepted is off. Two people of whom one reported the other are never paired again.
+- A Report from an Event Chat is also possible after leaving it. Before an Admin deletes something, `getEvent` and `getLogin` say how many open Reports name a chat that would be gone with it (`openChatReports`). When `getLogin` gives no email address, the person cannot be sent the Statement; `deleteLogin` answers that with `hasAddress`.
 - An Admin sees the chat a Report names only while it exists, and only what the two people concerned wrote. Whether a Report keeps a copy is not decided; `readNamedChat` in `src/modules/moderation.ts` is the one place where it would be added.
 - A Warning needs an open Report of harassment and goes out by email. Deleting a Login needs one of four grounds; continued harassment needs a Report filed after a Warning.
 - Deleting a Login, an Event or a date needs a Statement of Reasons, saved in the same step. For a Login it goes out by email; for the rest the Provider reads it with `getStatementsOfReasons`.
 - `src/modules/deletion.ts` holds what a deletion takes along. What outside services must delete, sign-in accounts and pictures, is noted in `leftovers` first, and only the clock passes it on, so a deleted sign-in account is gone within about a minute.
 - Resolved Reports, Warnings and Statements about Logins are deleted after six months (`KEPT` in `src/modules/values.ts`). For Warnings that is an assumption, and the lawyer has to confirm all three.
 - An Admin Login has no other account. `npm run create-admin -- ada@example.com "Ada Admin"` makes one and prints its password; there is no other way. The made-up data has `admin@made-up.example`.
+
+## Provider Dashboard
+
+- A Provider reads and changes the account and the Events with `getMyProvider`, `getMyEvents` and the commands beside them in `src/modules/accounts.ts` and `src/modules/events.ts`. Of Users they see only how many accepted and how many like. Events of other Providers answer like unknown ones.
+- A Recurring Event is one Event with an Occurrence for every date, all made when it is published. Days and times are German ones, so 19:00 stays 19:00 across the clock change. The Provider Dashboard shows the dates before publishing, so `src/modules/recurrence.ts` and its own copy of these rules must reckon the same.
+- Texts, picture, price and capacity can change at any time; whoever accepted stays in. A new time or position cancels the Occurrence and puts a new one in its place, which everyone has to accept again. `checkOccurrenceChanges` says beforehand which dates that would be, and `updateOccurrences` changes nothing unless it finds the same ones.
+- Deleting the Provider account takes all its Events along. A User account at the same Login stays; without one the Login goes too.
+- What Admins, Providers and the clock delete or cancel runs one after another (`src/core/one-at-a-time.ts`).
 
 ## Before real Users
 
@@ -98,7 +106,9 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Someone who opens small slow uploads again and again can still take the five places for large ones. A limit per Login over time must end that.
 - The questions put to the judge for Pairing are a proposal and have not been tried on Jev. The privacy notice must name the Pairing Profile as something it reads.
 - Memberships from the launch phase have no end. Before a price is switched on, they need one.
-- People cannot delete their own account yet. `eraseLogin` in `src/modules/deletion.ts` does most of it; open Reports against them must be closed as well.
+- Users cannot delete their own account yet, only Providers can. `eraseLogin` in `src/modules/deletion.ts` does most of it. `SPEC.md` wants open Reports against them to be closed; now they stay open, also when a Provider goes.
+- A Provider who cancels, moves or deletes takes the Event Chat away, also when an open Report names it.
+- Every new Occurrence is a new row for Search, so a weekly Event shows up once for each date in the range.
 - Images and photos that nothing uses can be left over, when the server stops in the middle of saving or the database does not answer. Delete them regularly.
 - Limit how many requests one copy of the server handles at once on Cloud Run (its "concurrency" setting). Requests of up to 100 kB are read before the access token is checked, and the limit of five uploads counts per copy.
 - Images are stored as large as they were sent, and only their structure is checked, not the pixels or the inside of a colour profile, where a text could still hide. Making them smaller and writing them anew needs a package such as `sharp`.

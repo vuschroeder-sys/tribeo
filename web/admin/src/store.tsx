@@ -43,6 +43,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return "Something went wrong. Please try again.";
   }, [adminName]);
   const run = useCallback(async (action: (api: Api) => Promise<unknown>) => {
+    setNotice(null); // It is about the action before this one.
     try {
       await action(api);
       setVersion((old) => old + 1);

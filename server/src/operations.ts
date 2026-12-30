@@ -3,7 +3,7 @@ import * as accounts from "./modules/accounts.ts";
 import { getCalendar } from "./modules/calendar.ts";
 import * as chats from "./modules/chats.ts";
 import * as deletion from "./modules/deletion.ts";
-import { publishEvent } from "./modules/events.ts";
+import * as events from "./modules/events.ts";
 import * as meetingProfile from "./modules/meeting-profile.ts";
 import * as moderation from "./modules/moderation.ts";
 import * as pairing from "./modules/pairing.ts";
@@ -21,7 +21,16 @@ export const operations = {
   registerProvider: accounts.registerProvider,
   findTowns,
   getMyProfile,
-  publishEvent,
+  getMyProvider: accounts.getMyProvider,
+  updateProvider: accounts.updateProvider,
+  deleteProvider: accounts.deleteProvider,
+  publishEvent: events.publishEvent,
+  getMyEvents: events.getMyEvents,
+  updateEvent: events.updateEvent,
+  checkOccurrenceChanges: events.checkOccurrenceChanges,
+  updateOccurrences: events.updateOccurrences,
+  cancelEvent: events.cancelEvent,
+  cancelOccurrence: events.cancelOccurrence,
   search: search.search,
   judgeFeedRequest: search.judgeFeedRequest,
   getLikedFeed: search.getLikedFeed,

@@ -3,9 +3,10 @@
 import type { ClientBase } from "pg";
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
+import { oneAtATime } from "../core/one-at-a-time.ts";
 import { command, type Context, query } from "../core/operation.ts";
 import { photoVersion } from "../core/photo-links.ts";
-import { eraseEvent, eraseLogin, eraseOccurrence, oneAtATime } from "./deletion.ts";
+import { eraseEvent, eraseLogin, eraseOccurrence } from "./deletion.ts";
 import { hasRunningMembership } from "./memberships.ts";
 import { pageSize } from "./paging.ts";
 import { isOpen, pairLasts } from "./pairs.ts";
@@ -563,11 +564,14 @@ async function saveStatement(
   );
 }
 
-/** The only sanction against a person. Nothing is restored, and nothing stops them from registering again. */
+/**
+ * The only sanction against a person. Nothing is restored, and nothing stops them from registering again.
+ * `hasAddress` false: no email address was known, so the person was not sent the statement. `getLogin` says so before.
+ */
 export const deleteLogin = command({
   access: "admin",
   input: z.strictObject({ loginId: z.uuid(), ground: z.enum(GROUNDS), statement: Statement }),
-  async run(context, { loginId, ground, statement }): Promise<{}> {
+  async run(context, { loginId, ground, statement }): Promise<{ hasAddress: boolean }> {
     const { transaction, now, sendEmail } = context;
     // Asked first: afterwards the sign-in service does not know the address any more.
     const email = (await emailsOf(context, loginId)).get(loginId) ?? null;
@@ -583,7 +587,7 @@ export const deleteLogin = command({
       await eraseLogin(db, loginId, now);
     });
     if (email) sendEmail({ to: email, subject: "Your Tribeo Login has been deleted", text: deletionEmail(ground, statement) });
-    return {};
+    return { hasAddress: email !== null };
   },
 });
 /** "Continues after a Warning": the Report that led to the Warning is not enough, there must be a later one. */

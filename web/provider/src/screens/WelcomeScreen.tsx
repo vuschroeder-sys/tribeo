@@ -1,6 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { checkProvider, isEmail, ProviderFields, providerDraftOf, type ProviderProblems, toProviderDetails } from "../ProviderFields.tsx";
 import { DEMO_LOGIN, NEW_PROVIDER_LOGIN } from "../data/demo-data.ts";
+import { ApiError } from "../data/api.ts";
 import { api, IS_DEMO } from "../data/index.ts";
 import { go, to, useRoute } from "../router.ts";
 import { useStore } from "../store.tsx";
@@ -38,11 +39,13 @@ function useCommand() {
 
 function SignIn() {
   const { busy, refusal, start } = useCommand();
+  const { hasEnded } = useStore();
   const [email, setEmail] = useState(IS_DEMO ? DEMO_LOGIN.email : "");
   const [password, setPassword] = useState(IS_DEMO ? DEMO_LOGIN.password : "");
   return (
     <>
       <PageTitle>Sign in</PageTitle>
+      {hasEnded && <p>Your sign-in has ended. Sign in again to go back to the page you were on.</p>}
       <form noValidate onSubmit={(event) => { event.preventDefault(); void start((api) => api.signIn({ email, password })); }}>
         <TextField label="Email" type="email" autoComplete="username" value={email} onText={setEmail} />
         <TextField label="Password" type="password" autoComplete="current-password" value={password} onText={setPassword} />
@@ -69,7 +72,10 @@ function Register() {
     if (!isEmail(email)) return refuse("Enter an email address such as name@example.com.");
     setProblem(undefined);
     setBusy(true);
-    await api.registerLogin({ email });
+    try { await api.registerLogin({ email }); } catch (error) {
+      setBusy(false);
+      return refuse(error instanceof ApiError ? error.message : "Something went wrong. Please try again.");
+    }
     setBusy(false);
     setStep("sent");
   };
@@ -89,6 +95,7 @@ function Register() {
       <>
         <PageTitle>Look into your email</PageTitle>
         <p>We sent a link to <strong>{email.trim()}</strong>. Open it within 24 hours to choose your password.</p>
+        {!IS_DEMO && <p>Then come back here and <a href={to("")}>sign in</a>.</p>}
         {IS_DEMO && <p>No email is sent in the demo. <Button look="plain" className="inline" onClick={() => setStep("password")}>Open the link</Button></p>}
         <p>Nothing arrived? <Button look="plain" className="inline" onClick={() => setStep("email")}>Send it again</Button></p>
       </>

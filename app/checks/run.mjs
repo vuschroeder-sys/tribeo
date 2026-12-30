@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { openApp } from "./browser.mjs";
+import { checkClockChange } from "./clock-change.mjs";
 import { startServer } from "./local-server.mjs";
 import { serve } from "./server.mjs";
 
@@ -101,7 +102,9 @@ try {
   ]);
   console.log("ok   types and build");
 
-  const results = [];
+  const wrong = checkClockChange();
+  console.log([`${wrong.length ? "FAIL" : "ok  "} the nights of the clock change`, ...wrong].join("\n     "));
+  const results = [{ passed: wrong.length ? 0 : 1, failed: wrong.length ? 1 : 0 }];
   const runAll = async (names, atOnce) => {
     const worker = async () => {
       for (let name = names.shift(); name && !isStopping; name = names.shift()) results.push(await runFlow(name, { flows, chrome, build, pictures, backend }));

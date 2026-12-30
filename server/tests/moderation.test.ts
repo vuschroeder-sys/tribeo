@@ -281,6 +281,47 @@ test("the person learns why, even while an outside service hangs, and the clock 
   log.mockRestore();
 });
 
+test("the Admin is told when the person could not be sent the statement", async () => {
+  const erase = async () => run("deleteLogin", { loginId: await loginOf(await tribeo.user()), ground: "under_18", statement: STATEMENT });
+  expect(await erase()).toEqual({ hasAddress: true });
+  const loginId = await loginOf(await tribeo.user());
+  const emailsOf = vi.spyOn(tribeo.services.signIn, "emailsOf").mockResolvedValue(new Map());
+  expect((await run("getLogin", { loginId })).email).toBeNull();
+  expect(await run("deleteLogin", { loginId, ground: "under_18", statement: STATEMENT })).toEqual({ hasAddress: false });
+  emailsOf.mockRestore();
+});
+
+test("someone who registers again before the clock comes round keeps the new account", async () => {
+  const { core, emails, tokenFrom } = tribeo;
+  const email = tribeo.newAddress();
+  await core.run("registerLogin", { email }); // never confirmed
+  const { loginId } = (await tribeo.pool.query("SELECT login_id AS \"loginId\" FROM local_stand_in.accounts WHERE email = $1", [email])).rows[0];
+  await run("deleteLogin", { loginId, ground: "false_identity", statement: STATEMENT });
+  const token = await tribeo.login(email);
+  expect(await loginOf(token)).toBe(loginId);
+  await core.runScheduled("removeLeftovers");
+  expect(await count("tribeo.leftovers")).toBe(0);
+  await core.run("signIn", { email, password: PASSWORD });
+  expect(tokenFrom(emails.at(-1)!.text)).toBeTruthy();
+});
+
+test("one round of outside deletions has an end, however slow a service is", async () => {
+  for (let i = 0; i < 20; i++) await tribeo.pool.query("INSERT INTO tribeo.leftovers VALUES ('photo', $1)", [`p${i}`]);
+  const slow = vi.spyOn(tribeo.services.photos, "remove").mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const clock = createCore({
+    operations: { clean: command({ access: "schedule", input: z.strictObject({}), run: (context) => clearLeftovers(context, 1_000, 450) }) },
+    pool: tribeo.pool, services: tribeo.services, publicUrl: "",
+  });
+  const start = performance.now();
+  await clock.runScheduled("clean");
+  expect(performance.now() - start).toBeLessThan(1_000);
+  expect(slow.mock.calls.length).toBeLessThan(6);
+  expect(await count("tribeo.leftovers")).toBeGreaterThan(14);
+  slow.mockRestore();
+  log.mockRestore();
+});
+
 test("only an open Report of harassment against an existing Login allows a Warning", async () => {
   const { kim, bo, eventId, reportId } = await harassment();
   const warn = (id: string) => run("warnLogin", { reportId: id, conduct: "x" });
@@ -428,7 +469,7 @@ test("a command that is just running finishes before its Login is deleted", asyn
   const deleting = run("deleteLogin", { loginId: await loginOf(token), ground: "under_18", statement: STATEMENT });
   await new Promise((resolve) => setTimeout(resolve, 150));
   go();
-  expect(await Promise.all([running, deleting])).toEqual([1, {}]);
+  expect(await Promise.all([running, deleting])).toEqual([1, { hasAddress: true }]);
   await expect(core.run("slow", {}, token)).rejects.toMatchObject({ code: "not_signed_in" });
 });
 

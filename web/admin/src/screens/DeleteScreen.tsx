@@ -25,7 +25,7 @@ interface Plan {
   back: { href: string; label: string };
   done: string;
   /** `ground` is only null when no Login is deleted. */
-  run: (api: Api, statement: Statement, ground: Ground | null) => Promise<unknown>;
+  run: (api: Api, statement: Statement, ground: Ground | null) => Promise<{ hasAddress?: boolean }>;
 }
 
 const told = (accepted: number) => (accepted ? `${count(accepted, "acceptance")} will be cancelled, and the Users are told as for any cancellation.` : "Nobody has accepted, so no User is told.");
@@ -108,10 +108,12 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
   };
   const remove = async () => {
     if (plan.email && typedEmail.trim().toLowerCase() !== plan.email) return "Type the email address exactly as shown.";
-    const refusal = await run((api) => plan.run(api, statement, ground));
+    let wasSent = true;
+    const refusal = await run(async (api) => { wasSent = (await plan.run(api, statement, ground)).hasAddress !== false; });
+    const done = wasSent ? plan.done : `${plan.done} The Statement of Reasons could not be sent, because no email address is known.`;
     if (!refusal) {
-      if (reportId) goAndTell(`${plan.done} The Report it came from is still open: close it below.`, "report", reportId);
-      else goAndTell(plan.done, "sanctions");
+      if (reportId) goAndTell(`${done} The Report it came from is still open: close it below.`, "report", reportId);
+      else goAndTell(done, "sanctions");
     }
     return refusal;
   };
@@ -130,6 +132,7 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
           {reportId && ` The Report you came from may be ${plan.openChatReports === 1 ? "this one" : "one of them"}.`} You find open Reports under <a href={to("reports")}>Reports</a>.
         </p>
       )}
+      {plan.isLogin && !plan.email && <p className="note"><strong>The person cannot be told.</strong> No email address is known for this Login, so the Statement of Reasons cannot be sent.</p>}
       <div className="two">
         <form ref={form} noValidate onSubmit={(event) => { event.preventDefault(); check(); }}>
           {plan.isLogin && <GroundField ground={ground} warnings={plan.warnings} later={plan.later} problem={problems.ground} onGround={(value) => { setGround(value); setProblems({ ...problems, ground: undefined }); }} />}

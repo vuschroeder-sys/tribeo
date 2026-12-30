@@ -1,13 +1,12 @@
 import { useRef, useState } from "react";
 import { PlaceFields, TimeFields } from "../EventFields.tsx";
-import { ApiError, type MyEvent, type Occurrence } from "../data/api.ts";
+import type { MyEvent, Occurrence } from "../data/api.ts";
 import { checkPlace, checkTime, type PlaceDraft, type Problems, type TimeDraft, timeAndPlaceDraftOf, toTimeAndPlace } from "../data/draft.ts";
 import { dayOf, shortDay, whenText } from "../dates.ts";
 import { acceptedIn, isUpcoming, placeOf, upcomingOf } from "../events.ts";
 import { count } from "../lists.ts";
 import { to } from "../router.ts";
 import { useStore } from "../store.tsx";
-import { api } from "../data/index.ts";
 import { Alert, Button, Confirm, focusFirstProblem, Icon, PageTitle } from "../ui.tsx";
 
 type Draft = TimeDraft & PlaceDraft;
@@ -59,13 +58,11 @@ function ChangeForm({ event, targets, isAll, back }: { event: MyEvent; targets: 
     const changes = changesNow();
     if (!changes.length) return setNothing(true);
     setBusy(true);
-    try {
-      const { movedIds } = await api.checkOccurrenceChanges(inputOf(changes));
-      if (movedIds.length) setMoving(changes.map(({ old }) => old).filter((old) => movedIds.includes(old.occurrenceId)));
-      else setRefusal(await save([]));
-    } catch (error) {
-      setRefusal(error instanceof ApiError ? error.message : "Something went wrong. Please try again.");
-    }
+    let movedIds: string[] = [];
+    const refused = await run(async (open) => { ({ movedIds } = await open.checkOccurrenceChanges(inputOf(changes))); });
+    if (refused) setRefusal(refused);
+    else if (movedIds.length) setMoving(changes.map(({ old }) => old).filter((old) => movedIds.includes(old.occurrenceId)));
+    else setRefusal(await save([]));
     setBusy(false);
   };
   const save = async (movedIds: string[]) => {

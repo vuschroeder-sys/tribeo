@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { EventFacts, EventImage, MyProvider, TimeAndPlace } from "./data/api.ts";
 import { TOWN } from "./data/demo-geocoder.ts";
+import { IS_DEMO } from "./data/index.ts";
 import { endDay, type EventDraft, type TextsDraft } from "./data/draft.ts";
 import { addDays, berlinMoment, timeOf, today, whenText } from "./dates.ts";
 import { agesText, categoryLook, drawingOf, languageName } from "./lists.ts";
@@ -47,7 +48,8 @@ export function Preview({ event, provider }: { event: Shown; provider: MyProvide
 }
 
 const priceOf = (event: Shown) => (event.isFree ? "Free" : event.priceNote ?? "Price");
-const placeLine = (address: string | null) => (!address ? TOWN.name : address.includes(TOWN.name) ? address : `${address}, ${TOWN.name}`);
+/** Only the demo knows the town before the server has looked the address up. */
+const placeLine = (address: string | null) => (!IS_DEMO ? address ?? "Place set with a pin" : !address ? TOWN.name : address.includes(TOWN.name) ? address : `${address}, ${TOWN.name}`);
 
 function EventPage({ event, provider }: { event: Shown; provider: MyProvider }) {
   const price = priceOf(event);

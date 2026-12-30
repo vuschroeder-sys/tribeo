@@ -20,9 +20,13 @@ export const timeOf = (iso: string) => inBerlin(new Date(iso)).time;
 
 /** The moment when clocks in Berlin show this day and time. */
 export function berlinMoment(day: string, time: string): Date {
-  const asUtc = Date.parse(`${day}T${time}:00Z`);
-  const shown = inBerlin(new Date(asUtc));
-  return new Date(asUtc - (Date.parse(`${shown.day}T${shown.time}:00Z`) - asUtc));
+  const wanted = Date.parse(`${day}T${time}:00Z`);
+  const ahead = (moment: number) => {
+    const shown = inBerlin(new Date(moment));
+    return Date.parse(`${shown.day}T${shown.time}:00Z`) - moment;
+  };
+  // Twice, because in the night of a clock change the first guess may lie on the other side of it.
+  return new Date(wanted - ahead(wanted - ahead(wanted)));
 }
 
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);

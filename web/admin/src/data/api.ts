@@ -172,8 +172,8 @@ export interface Api {
   /** By part of an email address, a first name or an Event title. At most 50 of each. */
   find(input: { text: string }): Promise<{ logins: LoginLine[]; events: EventLine[] }>;
 
-  /** "continued_harassment" is refused with warning_missing when no Warning is kept, and with report_missing when no harassment was reported after it. */
-  deleteLogin(input: { loginId: string; ground: Ground; statement: Statement }): Promise<{}>;
+  /** "continued_harassment" is refused with warning_missing when no Warning is kept, and with report_missing when no harassment was reported after it. `hasAddress` false: the Statement could not be sent. */
+  deleteLogin(input: { loginId: string; ground: Ground; statement: Statement }): Promise<{ hasAddress: boolean }>;
   deleteEvent(input: { eventId: string; statement: Statement }): Promise<{}>;
   deleteOccurrence(input: { occurrenceId: string; statement: Statement }): Promise<{}>;
   /** Newest first. */

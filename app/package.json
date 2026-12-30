@@ -27,8 +27,8 @@
     "web": "expo start --web",
     "web:server": "EXPO_PUBLIC_TRIBEO_SERVER=http://localhost:3000 expo start --web --port 8082",
     "typecheck": "tsc --noEmit",
-    "check": "node checks/run.mjs",
-    "check:server": "node checks/run.mjs --server"
+    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON checks/run.mjs",
+    "check:server": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON checks/run.mjs --server"
   },
   "private": true
 }

@@ -5,10 +5,10 @@ import type { MyEvent, Occurrence } from "../data/api.ts";
 import { checkPlace, checkTexts, lateChanges, type Problems, textsDraftOf, timeAndPlaceDraftOf, toTexts, toTimeAndPlace } from "../data/draft.ts";
 import { dayOf, shortDay } from "../dates.ts";
 import { acceptedIn, placeOf, upcomingOf } from "../events.ts";
-import { count } from "../lists.ts";
+import { type Message, message, say, t } from "../i18n.ts";
 import { to } from "../router.ts";
 import { useData, useStore } from "../store.tsx";
-import { Alert, Button, Confirm, focusFirstProblem, PageTitle, TextField } from "../ui.tsx";
+import { Alert, Button, Confirm, focusFirstProblem, PageTitle, Rich, TextField } from "../ui.tsx";
 
 interface Venue { occurrences: Occurrence[]; venueName: string; howToFindUs: string; problems: Problems }
 
@@ -24,7 +24,7 @@ export function EditScreen({ event }: { event: MyEvent }) {
   const [draft, setDraft] = useState(() => textsDraftOf(event));
   const [venues, setVenues] = useState(() => venuesOf(event));
   const [problems, setProblems] = useState<Problems>({});
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -33,13 +33,13 @@ export function EditScreen({ event }: { event: MyEvent }) {
   const accepted = acceptedIn(upcomingOf(event));
   const late = lateChanges(event, toTexts(draft));
 
-  if (!venues[0]) return <><PageTitle back={back}>Edit</PageTitle><p>This Event is over or cancelled, so it can no longer be edited.</p></>;
+  if (!venues[0]) return <><PageTitle back={back}>{t("edit.title")}</PageTitle><p>{t("edit.tooLate")}</p></>;
 
   const fullest = upcomingOf(event).reduce((most, occurrence) => (occurrence.placesTaken > most.placesTaken ? occurrence : most));
   const check = (texts: typeof draft): Problems => {
     const found = checkTexts(texts);
     if (!found.capacity && texts.capacity.trim() && Number(texts.capacity) < fullest.placesTaken) {
-      found.capacity = `${count(fullest.placesTaken, "place is", "places are")} already taken${event.rhythm ? ` on ${shortDay(dayOf(fullest.startsAt))}` : ""}. Enter at least that many.`;
+      found.capacity = message(event.rhythm ? "problem.capacityTakenOn" : "problem.capacityTaken", { count: fullest.placesTaken, day: () => shortDay(dayOf(fullest.startsAt)) });
     }
     return found;
   };
@@ -76,7 +76,7 @@ export function EditScreen({ event }: { event: MyEvent }) {
     });
     setBusy(false);
     setRefusal(problem);
-    if (!problem) goAndTell("Your changes are saved.", "event", event.eventId);
+    if (!problem) goAndTell(message("edit.saved"), "event", event.eventId);
     return problem;
   };
 
@@ -84,32 +84,32 @@ export function EditScreen({ event }: { event: MyEvent }) {
   const { startsAt, endsAt, address } = first.occurrences[0]!;
   return (
     <>
-      <PageTitle back={back}>Edit</PageTitle>
-      <p className="lead">{accepted ? "The people who accepted stay in, whatever you change here." : "Users see your changes at once."}{event.rhythm && " The changes apply to all dates."}</p>
+      <PageTitle back={back}>{t("edit.title")}</PageTitle>
+      <p className="lead">{t(accepted ? "edit.leadAccepted" : "edit.leadNobody")}{event.rhythm && ` ${t("edit.allDates")}`}</p>
       <div className="with-preview">
         <form ref={form} noValidate onSubmit={(submitted) => { submitted.preventDefault(); submit(); }}>
-          <h2>Your Event</h2><AboutFields {...{ draft, problems, change }} />
-          <h2>For whom</h2><AudienceFields {...{ draft, problems, change }} />
-          <h2>Price and picture</h2><ExtrasFields {...{ draft, problems, change }} />
-          <h2>Venue</h2>
+          <h2>{t("publish.about")}</h2><AboutFields {...{ draft, problems, change }} />
+          <h2>{t("publish.audience")}</h2><AudienceFields {...{ draft, problems, change }} />
+          <h2>{t("publish.extras")}</h2><ExtrasFields {...{ draft, problems, change }} />
+          <h2>{t("edit.venue")}</h2>
           {venues.map((venue, index) => (
             <div key={venue.occurrences[0]!.occurrenceId}>
-              {venues.length > 1 && <p><strong>{venue.occurrences.length > 3 ? count(venue.occurrences.length, "date") : venue.occurrences.map((occurrence) => shortDay(dayOf(occurrence.startsAt))).join(", ")}</strong><br />{placeOf(venue.occurrences[0]!)}</p>}
-              <TextField label="Name of the venue" problem={venue.problems.venueName} value={venue.venueName} onText={(venueName) => changeVenue(index, { venueName })} />
-              <TextField label="How to find you" optional problem={venue.problems.howToFindUs} value={venue.howToFindUs} onText={(howToFindUs) => changeVenue(index, { howToFindUs })} />
+              {venues.length > 1 && <p><strong>{venue.occurrences.length > 3 ? t("date.count", { count: venue.occurrences.length }) : venue.occurrences.map((occurrence) => shortDay(dayOf(occurrence.startsAt))).join(" · ")}</strong><br />{placeOf(venue.occurrences[0]!)}</p>}
+              <TextField label={t("form.venueName")} problem={venue.problems.venueName} value={venue.venueName} onText={(venueName) => changeVenue(index, { venueName })} />
+              <TextField label={t("fact.howToFindYou")} optional problem={venue.problems.howToFindUs} value={venue.howToFindUs} onText={(howToFindUs) => changeVenue(index, { howToFindUs })} />
             </div>
           ))}
-          <p className="pointer"><span>Date, time and address are not on this page, because changing them cancels what people accepted. <a href={to("event", event.eventId, "change", event.rhythm ? "all" : first.occurrences[0]!.occurrenceId)}>Change time or place</a></span></p>
-          <Alert>{refusal}</Alert>
-          <div className="actions"><a className="button line" href={page}>Discard</a><Button type="submit" busy={busy}>Save</Button></div>
+          <p className="pointer"><span><Rich text="edit.notHere" parts={{ change: <a href={to("event", event.eventId, "change", event.rhythm ? "all" : first.occurrences[0]!.occurrenceId)} /> }} /></span></p>
+          <Alert message={refusal} />
+          <div className="actions"><a className="button line" href={page}>{t("edit.discard")}</a><Button type="submit" busy={busy}>{t("edit.save")}</Button></div>
         </form>
         <Preview event={shownFrom(draft, { startsAt, endsAt, address, venueName: first.venueName, howToFindUs: first.howToFindUs || null })} provider={provider} />
       </div>
       {asking && (
-        <Confirm title="People have already accepted" action="Save anyway" keep="Go back" onConfirm={save} onClose={() => setAsking(false)}>
-          <p>They said yes to the Event as it was. You are changing:</p>
-          <ul>{late.map((line) => <li key={line}>{line}</li>)}</ul>
-          <p>They stay in, even if they no longer fit, and Tribeo does not tell them about it. If this matters to them, cancel the Event and publish it anew.</p>
+        <Confirm title={t("edit.lateTitle")} action={t("edit.saveAnyway")} keep={t("edit.goBack")} onConfirm={save} onClose={() => setAsking(false)}>
+          <p>{t("edit.lateLead")}</p>
+          <ul>{late.map((line) => <li key={line.key}>{say(line)}</li>)}</ul>
+          <p>{t("edit.lateEnd")}</p>
         </Confirm>
       )}
     </>

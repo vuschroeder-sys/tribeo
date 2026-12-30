@@ -50,6 +50,9 @@ h3 { color: var(--ink); font: 700 20px/1.25 Bricolage, sans-serif; }
 .top { display: flex; align-items: center; gap: 34px; width: 100%; max-width: 1180px; margin: 0 auto; padding: 18px 28px 0; }
 .logo { color: var(--ink); font: 800 27px/1 Bricolage, sans-serif; text-decoration: none; letter-spacing: -0.5px; }
 .logo span { font: 600 16px/1 Figtree, sans-serif; letter-spacing: 0; color: var(--soft); }
+.top.alone { justify-content: flex-end; }
+.language { min-height: 44px; padding: 8px 38px 8px 16px; color: var(--soft); font: 600 16px/1.2 Figtree, sans-serif; border: 1.5px solid var(--edge); border-radius: 22px; appearance: none; cursor: pointer;
+  background: #fffdf8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239c3a22' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 18px; }
 .top nav { display: flex; gap: 6px; flex: 1; }
 .top nav a { padding: 10px 14px; color: var(--soft); font-weight: 600; text-decoration: none; border-radius: 22px; transition: background 0.2s; }
 .top nav a:hover { background: #ffecc8; }
@@ -110,7 +113,7 @@ h1 + form { margin-top: 26px; }
 dialog ul { margin: 12px 0; padding-left: 22px; list-style: disc; }
 .event-head .numbers { margin: 22px 0 8px; }
 .dates { border-top: 1.5px solid var(--line); }
-.dates li { display: grid; grid-template-columns: 1fr 120px 210px; align-items: center; gap: 16px; padding: 13px 0; border-bottom: 1.5px solid var(--line); }
+.dates li { display: grid; grid-template-columns: 1fr 145px 210px; align-items: center; gap: 16px; padding: 13px 0; border-bottom: 1.5px solid var(--line); }
 .dates .quiet .accepted, .dates .quiet strong { font-weight: 500; }
 .row-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 9px 26px; max-width: 760px; }
@@ -245,8 +248,10 @@ main.outside { padding-top: 60px; }
   main { padding: 0 18px 48px; }
   main.inside { padding-top: 22px; }
   .top { flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; padding: 12px 18px 0; }
+  .top .logo { flex: 1; }
+  .top .logo span { display: none; }
   .top nav { order: 3; flex: 1 0 100%; justify-content: space-between; gap: 0; }
-  .top nav a { padding: 10px 12px; font-size: 16px; }
+  .top nav a { padding: 10px 8px; font-size: 16px; }
   .event { grid-template-columns: 64px minmax(0, 1fr); gap: 10px 14px; padding: 16px 0; }
   .thumb { display: none; }
   .event .numbers { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.25fr 0.6fr; gap: 12px; }

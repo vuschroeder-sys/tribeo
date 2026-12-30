@@ -1,4 +1,5 @@
 import { addDays, berlinMoment, dayOf, daysBetween, timeOf, today } from "../dates.ts";
+import { type Message, message, number } from "../i18n.ts";
 import type { Category, EventChanges, EventFacts, MyEvent, NewEvent, NewImage, Occurrence, OpenTo, Rhythm, TimeAndPlace } from "./api.ts";
 import { daysOf, MOST_DATES } from "./recurrence.ts";
 
@@ -65,31 +66,31 @@ export const emptyDraft = (venue: { name: string; address: string } | null): Eve
 });
 
 export type Field = keyof EventDraft | "imageAlt";
-export type Problems = Partial<Record<Field, string>>;
+export type Problems = Partial<Record<Field, Message>>;
 
-const tooLong = (text: string, max: number) => (text.trim().length > max ? `Please use at most ${max.toLocaleString("en")} characters.` : undefined);
-const required = (text: string, max: number, message: string) => (text.trim() ? tooLong(text, max) : message);
+const tooLong = (text: string, max: number) => (text.trim().length > max ? message("problem.tooLong", { max: () => number(max) }) : undefined);
+const required = (text: string, max: number, missing: Message) => (text.trim() ? tooLong(text, max) : missing);
 
 /** Drops the fields without a problem. */
-const only = (problems: { [F in Field]?: string | undefined }): Problems =>
+const only = (problems: { [F in Field]?: Message | undefined }): Problems =>
   Object.fromEntries(Object.entries(problems).filter(([, problem]) => problem)) as Problems;
 
 export const checkAbout = (draft: TextsDraft) => only({
-  title: required(draft.title, 200, "Give your Event a title."),
-  category: draft.category ? undefined : "Pick the category that fits best.",
-  description: required(draft.description, MAX_DESCRIPTION, "Describe what will happen."),
+  title: required(draft.title, 200, message("problem.title")),
+  category: draft.category ? undefined : message("problem.category"),
+  description: required(draft.description, MAX_DESCRIPTION, message("problem.description")),
 });
 
 export const checkAudience = (draft: TextsDraft) => only({
-  whoIsItFor: required(draft.whoIsItFor, MAX_WHO_IS_IT_FOR, "Say who it is for. “Für alle” is fine."),
-  maxAge: draft.maxAge !== null && draft.maxAge < draft.minAge ? "The highest age must not be below the lowest." : undefined,
+  whoIsItFor: required(draft.whoIsItFor, MAX_WHO_IS_IT_FOR, message("problem.whoIsItFor")),
+  maxAge: draft.maxAge !== null && draft.maxAge < draft.minAge ? message("problem.ages") : undefined,
 });
 
 export const checkPlace = (draft: PlaceDraft) => only({
-  venueName: required(draft.venueName, 200, "Name the place, as people know it."),
+  venueName: required(draft.venueName, 200, message("problem.venueName")),
   howToFindUs: tooLong(draft.howToFindUs, 1_000),
-  address: draft.placeBy === "address" ? required(draft.address, 500, "Enter street, number and town.") : undefined,
-  pin: draft.placeBy === "pin" && !draft.pin ? "Set the pin on the map." : undefined,
+  address: draft.placeBy === "address" ? required(draft.address, 500, message("problem.address")) : undefined,
+  pin: draft.placeBy === "pin" && !draft.pin ? message("problem.pin") : undefined,
 });
 
 /** The day the Event ends: the picked one, or the night after its start when it ends before the hour it began. */
@@ -98,18 +99,18 @@ export const endDay = (draft: TimeDraft) =>
 
 export function checkTime(draft: TimeDraft, now = new Date()): Problems {
   const problems = only({
-    day: draft.day ? undefined : "Pick a date.",
-    from: draft.from ? undefined : "Enter when it starts.",
-    to: draft.to ? undefined : "Enter when it ends.",
-    lastDay: draft.severalDays && !draft.lastDay ? "Pick the last day." : undefined,
+    day: draft.day ? undefined : message("problem.day"),
+    from: draft.from ? undefined : message("problem.from"),
+    to: draft.to ? undefined : message("problem.to"),
+    lastDay: draft.severalDays && !draft.lastDay ? message("problem.lastDay") : undefined,
   });
   if (Object.keys(problems).length) return problems;
   const starts = berlinMoment(draft.day, draft.from);
   const ends = berlinMoment(endDay(draft), draft.to);
-  if (starts <= now) return { [draft.day < today() ? "day" : "from"]: "The Event must start in the future." };
-  if (daysBetween(today(), draft.day) > MAX_DAYS_AHEAD) return { day: "The Event must start within the next two years." };
-  if (ends <= starts) return { lastDay: "The end must be after the start." };
-  if (ends.getTime() - starts.getTime() > MAX_DAYS_LONG * 86_400_000) return { lastDay: `One Event can last ${MAX_DAYS_LONG} days at most.` };
+  if (starts <= now) return { [draft.day < today() ? "day" : "from"]: message("problem.inThePast") };
+  if (daysBetween(today(), draft.day) > MAX_DAYS_AHEAD) return { day: message("problem.tooFarAhead") };
+  if (ends <= starts) return { lastDay: message("problem.endBeforeStart") };
+  if (ends.getTime() - starts.getTime() > MAX_DAYS_LONG * 86_400_000) return { lastDay: message("problem.tooManyDays", { days: MAX_DAYS_LONG }) };
   return {};
 }
 
@@ -118,22 +119,22 @@ export const datesOf = (draft: EventDraft) =>
 
 export function checkRepeat(draft: EventDraft): Problems {
   if (!draft.repeats) return {};
-  if (!draft.repeatUntil) return { repeatUntil: "Pick the day until which it repeats." };
-  if (draft.repeatUntil <= draft.day) return { repeatUntil: "This must be after the first date." };
-  if (daysBetween(today(), draft.repeatUntil) > MAX_DAYS_AHEAD) return { repeatUntil: "Dates can be at most two years ahead." };
+  if (!draft.repeatUntil) return { repeatUntil: message("problem.repeatUntil") };
+  if (draft.repeatUntil <= draft.day) return { repeatUntil: message("problem.repeatTooEarly") };
+  if (daysBetween(today(), draft.repeatUntil) > MAX_DAYS_AHEAD) return { repeatUntil: message("problem.repeatTooFar") };
   const dates = datesOf(draft);
-  if (dates.length < 2) return { repeatUntil: "Only the first date fits. Pick a later day, or let it happen once." };
-  if (dates.length >= MOST_DATES) return { repeatUntil: "These are too many dates. Pick an earlier day." };
-  if (berlinMoment(endDay(draft), draft.to) > berlinMoment(dates[1]!, draft.from)) return { lastDay: "One date must end before the next one starts." };
+  if (dates.length < 2) return { repeatUntil: message("problem.repeatOnce") };
+  if (dates.length >= MOST_DATES) return { repeatUntil: message("problem.repeatTooOften") };
+  if (berlinMoment(endDay(draft), draft.to) > berlinMoment(dates[1]!, draft.from)) return { lastDay: message("problem.datesOverlap") };
   return {};
 }
 
 export const checkExtras = (draft: TextsDraft) => only({
-  isFree: draft.isFree === null ? "Choose whether it costs something." : undefined,
-  priceNote: draft.isFree === false ? required(draft.priceNote, 500, "Enter the price, for example “8 €”.") : undefined,
-  capacity: draft.capacity.trim() && !/^[1-9]\d{0,5}$/.test(draft.capacity.trim()) ? "Enter a whole number from 1, or leave it empty." : undefined,
+  isFree: draft.isFree === null ? message("problem.isFree") : undefined,
+  priceNote: draft.isFree === false ? required(draft.priceNote, 500, message("problem.priceNote")) : undefined,
+  capacity: draft.capacity.trim() && !/^[1-9]\d{0,5}$/.test(draft.capacity.trim()) ? message("problem.capacity") : undefined,
   notes: tooLong(draft.notes, 5_000),
-  imageAlt: draft.image ? required(draft.image.alt, MAX_ALT, "Describe the picture for people who cannot see it.") : undefined,
+  imageAlt: draft.image ? required(draft.image.alt, MAX_ALT, message("problem.imageAlt")) : undefined,
 });
 
 export const checkTexts = (draft: TextsDraft) => ({ ...checkAbout(draft), ...checkAudience(draft), ...checkExtras(draft) });
@@ -158,12 +159,12 @@ export const toTimeAndPlace = (draft: TimeDraft & PlaceDraft): TimeAndPlace => (
 });
 
 /** What people who already accepted did not agree to: a possibly higher price, or an Event they may no longer be meant for. */
-export function lateChanges(old: MyEvent, next: EventFacts): string[] {
-  const changes: string[] = [];
+export function lateChanges(old: MyEvent, next: EventFacts): Message[] {
+  const changes: Message[] = [];
   // The price is free text, so any new wording may mean more money.
-  if (!next.isFree && (old.isFree || old.priceNote !== next.priceNote)) changes.push(`The price: ${old.isFree ? "free" : old.priceNote} becomes ${next.priceNote}`);
-  if (next.minAge > old.minAge || (next.maxAge ?? Infinity) < (old.maxAge ?? Infinity)) changes.push("The age range becomes narrower");
-  if (next.openToGender !== "all" && next.openToGender !== old.openToGender) changes.push("Fewer people are meant by “Open to”");
+  if (!next.isFree && (old.isFree || old.priceNote !== next.priceNote)) changes.push(old.isFree ? message("edit.latePriceFree", { next: next.priceNote ?? "" }) : message("edit.latePrice", { old: old.priceNote ?? "", next: next.priceNote ?? "" }));
+  if (next.minAge > old.minAge || (next.maxAge ?? Infinity) < (old.maxAge ?? Infinity)) changes.push(message("edit.lateAges"));
+  if (next.openToGender !== "all" && next.openToGender !== old.openToGender) changes.push(message("edit.lateOpenTo"));
   return changes;
 }
 

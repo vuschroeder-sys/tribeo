@@ -4,7 +4,8 @@ import { TOWN } from "./data/demo-geocoder.ts";
 import { IS_DEMO } from "./data/index.ts";
 import { endDay, type EventDraft, type TextsDraft } from "./data/draft.ts";
 import { addDays, berlinMoment, timeOf, today, whenText } from "./dates.ts";
-import { agesText, categoryLook, drawingOf, languageName } from "./lists.ts";
+import { languageName, t } from "./i18n.ts";
+import { agesText, categoryName, drawingOf } from "./lists.ts";
 import { DateTile, Icon, useWide } from "./ui.tsx";
 
 type Shown = Omit<EventFacts, "category" | "capacity" | "openToGender"> & Omit<TimeAndPlace, "location"> & { category: EventFacts["category"] | null; image: EventImage | null; address: string | null };
@@ -14,14 +15,14 @@ export function shownFrom(draft: TextsDraft & Partial<EventDraft>, known?: Omit<
   const day = draft.day || addDays(today(), 14);
   const from = draft.from || "19:00";
   const time = { day, from, to: draft.to || (draft.from ? draft.from : "22:00"), severalDays: draft.severalDays ?? false, lastDay: draft.lastDay || day };
-  const address = draft.placeBy === "pin" ? null : draft.address || "Address";
+  const address = draft.placeBy === "pin" ? null : draft.address || t("preview.noAddress");
   return {
-    title: draft.title || "Title of your Event", description: draft.description || "Your description appears here.",
-    whoIsItFor: draft.whoIsItFor || "Who it is for", category: draft.category, minAge: draft.minAge, maxAge: draft.maxAge, language: draft.language,
+    title: draft.title || t("preview.noTitle"), description: draft.description || t("preview.noDescription"),
+    whoIsItFor: draft.whoIsItFor || t("fact.whoItIsFor"), category: draft.category, minAge: draft.minAge, maxAge: draft.maxAge, language: draft.language,
     isFree: draft.isFree ?? true, priceNote: draft.priceNote || null, notes: draft.notes || null, image: draft.image,
     ...(known ?? {
       startsAt: berlinMoment(day, from).toISOString(), endsAt: berlinMoment(endDay(time), time.to).toISOString(),
-      venueName: draft.venueName || "Venue", address, howToFindUs: draft.howToFindUs || null,
+      venueName: draft.venueName || t("preview.noVenue"), address, howToFindUs: draft.howToFindUs || null,
     }),
   };
 }
@@ -32,24 +33,24 @@ export function Preview({ event, provider }: { event: Shown; provider: MyProvide
   const [view, setView] = useState<"page" | "list">("page");
   const body = (
     <>
-      <div className="preview-switch" role="group" aria-label="Preview">
-        <button type="button" aria-pressed={view === "page"} onClick={() => setView("page")}>Event page</button>
-        <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>In the list</button>
+      <div className="preview-switch" role="group" aria-label={t("preview.label")}>
+        <button type="button" aria-pressed={view === "page"} onClick={() => setView("page")}>{t("preview.page")}</button>
+        <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>{t("preview.list")}</button>
       </div>
       {/* Focusable, because it scrolls. */}
-      <div className="phone" role="region" aria-label="Preview in the app" tabIndex={0}>
+      <div className="phone" role="region" aria-label={t("preview.region")} tabIndex={0}>
         {view === "page" ? <EventPage event={event} provider={provider} /> : <ListEntry event={event} />}
       </div>
     </>
   );
   return isWide
-    ? <aside className="preview" aria-label="How it looks in the app"><p className="preview-title">In the app</p>{body}</aside>
-    : <details className="preview"><summary>See it in the app</summary>{body}</details>;
+    ? <aside className="preview" aria-label={t("preview.aside")}><p className="preview-title">{t("preview.title")}</p>{body}</aside>
+    : <details className="preview"><summary>{t("preview.open")}</summary>{body}</details>;
 }
 
-const priceOf = (event: Shown) => (event.isFree ? "Free" : event.priceNote ?? "Price");
+const priceOf = (event: Shown) => (event.isFree ? t("fact.free") : event.priceNote ?? t("fact.price"));
 /** Only the demo knows the town before the server has looked the address up. */
-const placeLine = (address: string | null) => (!IS_DEMO ? address ?? "Place set with a pin" : !address ? TOWN.name : address.includes(TOWN.name) ? address : `${address}, ${TOWN.name}`);
+const placeLine = (address: string | null) => (!IS_DEMO ? address ?? t("preview.pinPlace") : !address ? TOWN.name : address.includes(TOWN.name) ? address : `${address}, ${TOWN.name}`);
 
 function EventPage({ event, provider }: { event: Shown; provider: MyProvider }) {
   const price = priceOf(event);
@@ -66,13 +67,13 @@ function EventPage({ event, provider }: { event: Shown; provider: MyProvider }) 
         <p className={price.length > 8 ? "app-price long" : "app-price"}>{price}</p>
       </div>
       <div className="app-sheet">
-        <p className="app-heading">About</p>
+        <p className="app-heading">{t("preview.about")}</p>
         <p className="as-typed">{event.description}</p>
         <p><strong>{event.whoIsItFor}</strong></p>
-        <p>{[`In ${languageName(event.language)}`, agesText(event)].filter(Boolean).join(" · ")}</p>
+        <p>{[t("preview.inLanguage", { language: languageName(event.language) }), agesText(event)].filter(Boolean).join(" · ")}</p>
         {event.howToFindUs && <p className="as-typed">{event.howToFindUs}</p>}
         {event.notes && <p className="as-typed">{event.notes}</p>}
-        <p className="app-provider"><strong>{provider.name}</strong><br />Liked by {provider.likeCount} Users</p>
+        <p className="app-provider"><strong>{provider.name}</strong><br />{t("preview.likedBy", { count: provider.likeCount })}</p>
       </div>
     </div>
   );
@@ -81,7 +82,7 @@ function EventPage({ event, provider }: { event: Shown; provider: MyProvider }) 
 function ListEntry({ event }: { event: Shown }) {
   return (
     <div className="app-list">
-      <p className="app-list-title">{event.category ? categoryLook[event.category].name : "Category"}</p>
+      <p className="app-list-title">{event.category ? categoryName(event.category) : t("fact.category")}</p>
       <div className="app-entry">
         {event.image && <img className="app-entry-picture" src={event.image.url} alt={event.image.alt} />}
         <DateTile category={event.category ?? "other"} startsAt={event.startsAt} />

@@ -36,11 +36,11 @@ test("a refused sign-in leaves no earlier token behind", async () => {
   assert.equal(asked.at(-1)!.token, null);
 });
 
-test("passes refusals on, but not the words meant for programmers", async () => {
+test("passes the reason of a refusal on", async () => {
   const { api } = serverWith({ cancelOccurrence: [409, "not_upcoming"], cancelEvent: [400, "invalid_input"], getMyEvents: [500, "internal"] });
-  await assert.rejects(api.cancelOccurrence({ occurrenceId: "o" }), { reason: "not_upcoming", message: "about not_upcoming" });
-  await assert.rejects(api.cancelEvent({ eventId: "" }), { message: /missing or too long/ });
-  await assert.rejects(api.getMyEvents({}), { message: /try again/ });
+  await assert.rejects(api.cancelOccurrence({ occurrenceId: "o" }), { reason: "not_upcoming" });
+  await assert.rejects(api.cancelEvent({ eventId: "" }), { reason: "invalid_input" });
+  await assert.rejects(api.getMyEvents({}), { reason: "internal" });
   const silent = createServerApi("http://server", (async () => { throw new TypeError("fetch failed"); }) as typeof fetch);
   await assert.rejects(silent.api.getMyEvents({}), { reason: "no_answer" });
 });

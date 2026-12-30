@@ -1,6 +1,9 @@
-import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ComponentProps, type ReactElement, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Trans } from "react-i18next";
+import type { ParseKeys } from "i18next";
 import type { Category } from "./data/api.ts";
 import { dayNumber, dayOf, monthShort, weekday } from "./dates.ts";
+import { type Message, number, say, t } from "./i18n.ts";
 import { categoryLook } from "./lists.ts";
 
 const PATHS = {
@@ -17,14 +20,21 @@ export function Icon({ name, size = 20 }: { name: keyof typeof PATHS; size?: num
   );
 }
 
+/** A text with links, buttons or bold words inside: `parts` are the tags named in the text. */
+export const Rich = ({ text, values = {}, parts }: { text: ParseKeys; values?: Record<string, string | number>; parts: Record<string, ReactElement> }) => (
+  // What a Provider typed may contain "<", so it is escaped for the search for tags, and back again.
+  <Trans i18nKey={text as never} count={values.count as number} values={values} components={parts} shouldUnescape tOptions={{ interpolation: { escapeValue: true } }} />
+);
+
 /** The title of a page. It takes the focus when the page opens, so that keyboard and screen reader start there. */
 export function PageTitle({ children, back }: { children: string; back?: { href: string; label: string } }) {
   const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { document.title = t("site.pageTitle", { page: children }); }, [children]);
+  // Not when only the language changes.
   useEffect(() => {
-    document.title = `${children} · Tribeo for Providers`;
     window.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
-  }, [children]);
+  }, []);
   return (
     <>
       {back && <a className="back" href={back.href}><Icon name="back" />{back.label}</a>}
@@ -38,7 +48,7 @@ export function Button({ look = "main", busy = false, className = "", children, 
   // Stays focusable while busy; a disabled button would lose the focus.
   return (
     <button type="button" {...rest} className={`button ${look} ${className}`} aria-disabled={busy || undefined} onClick={busy ? (event) => event.preventDefault() : onClick}>
-      {busy ? "One moment …" : children}
+      {busy ? t("site.oneMoment") : children}
     </button>
   );
 }
@@ -53,7 +63,7 @@ export function DateTile({ category, startsAt, isQuiet = false }: { category: Ca
   );
 }
 
-export const Alert = ({ children }: { children: ReactNode }) => (children ? <p className="refusal" role="alert"><Icon name="alert" />{children}</p> : null);
+export const Alert = ({ message }: { message: Message | null }) => (message ? <p className="refusal" role="alert"><Icon name="alert" />{say(message)}</p> : null);
 
 interface FieldParts { id: string; "aria-describedby": string | undefined; "aria-invalid": true | undefined; "aria-required": true | undefined }
 
@@ -61,22 +71,22 @@ interface FieldParts { id: string; "aria-describedby": string | undefined; "aria
 export function Field({ label, hint, problem, counter, optional = false, className = "", children }: {
   /** How much of a limited text is used. */
   counter?: { used: number; max: number } | undefined;
-  label: string; hint?: ReactNode; problem?: string | undefined; optional?: boolean; className?: string; children: (parts: FieldParts) => ReactNode;
+  label: string; hint?: ReactNode; problem?: Message | undefined; optional?: boolean; className?: string; children: (parts: FieldParts) => ReactNode;
 }) {
   const id = useId();
   const described = [hint && `${id}-hint`, counter && `${id}-counter`, problem && `${id}-problem`].filter(Boolean).join(" ") || undefined;
   const over = counter ? counter.used - counter.max : 0;
   return (
     <div className={`field ${className}`}>
-      <label htmlFor={id}>{label}{optional && <span className="optional"> optional</span>}</label>
+      <label htmlFor={id}>{label}{optional && <span className="optional"> {t("site.optional")}</span>}</label>
       {hint && <p className="hint" id={`${id}-hint`}>{hint}</p>}
       {children({ id, "aria-describedby": described, "aria-invalid": problem ? true : undefined, "aria-required": optional ? undefined : true })}
       {counter && (
         <p className={over > 0 ? "counter over" : "counter"} id={`${id}-counter`}>
-          {over > 0 ? `${over.toLocaleString("en")} characters too many, at most ${counter.max.toLocaleString("en")}` : `${counter.used.toLocaleString("en")} of ${counter.max.toLocaleString("en")} characters`}
+          {over > 0 ? t("counter.over", { over: number(over), max: number(counter.max) }) : t("counter.used", { used: number(counter.used), max: number(counter.max) })}
         </p>
       )}
-      {problem && <p className="problem" id={`${id}-problem`}>{problem}</p>}
+      {problem && <p className="problem" id={`${id}-problem`}>{say(problem)}</p>}
     </div>
   );
 }
@@ -95,7 +105,7 @@ export function TextField({ label, hint, problem, optional, className, value, on
 
 /** A group of choices of which one is picked. */
 export function Choices<V extends string>({ legend, hint, problem, options, value, onPick, look = "pills" }: {
-  legend: string; hint?: ReactNode; problem?: string | undefined; value: V | null; onPick: (value: V) => void; look?: "pills" | "drawings";
+  legend: string; hint?: ReactNode; problem?: Message | undefined; value: V | null; onPick: (value: V) => void; look?: "pills" | "drawings";
   options: { value: V; label: ReactNode; note?: string }[];
 }) {
   const id = useId();
@@ -113,7 +123,7 @@ export function Choices<V extends string>({ legend, hint, problem, options, valu
           </label>
         ))}
       </div>
-      {problem && <p className="problem" id={`${id}-problem`}>{problem}</p>}
+      {problem && <p className="problem" id={`${id}-problem`}>{say(problem)}</p>}
     </fieldset>
   );
 }
@@ -122,12 +132,12 @@ export function Choices<V extends string>({ legend, hint, problem, options, valu
 export function Confirm({ title, children, action, keep, onConfirm, onClose }: {
   title: string; children: ReactNode; action: string; keep: string;
   /** Returns a refusal, or null when it is done. */
-  onConfirm: () => Promise<string | null>; onClose: () => void;
+  onConfirm: () => Promise<Message | null>; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Message | null>(null);
   useEffect(() => {
     const element = dialog.current;
     const opener = document.activeElement;
@@ -150,7 +160,7 @@ export function Confirm({ title, children, action, keep, onConfirm, onClose }: {
     <dialog ref={dialog} aria-labelledby={id} onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
       <h2 id={id}>{title}</h2>
       {children}
-      <Alert>{refusal}</Alert>
+      <Alert message={refusal} />
       <div className="actions">
         <Button look="line" onClick={busy ? undefined : onClose}>{keep}</Button>
         <Button busy={busy} onClick={confirm}>{action}</Button>

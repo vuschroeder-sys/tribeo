@@ -1,9 +1,8 @@
+import { dayAs, t } from "./i18n.ts";
+
 // Days are texts such as "2027-01-31", times such as "19:30". Events take place in this time zone,
 // wherever the Provider's computer is. Same rules as app/src/dates.ts.
 const TIME_ZONE = "Europe/Berlin";
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const berlinClock = new Intl.DateTimeFormat("en-GB", {
   timeZone: TIME_ZONE, hourCycle: "h23",
@@ -33,14 +32,16 @@ export const addDays = (day: string, count: number) => new Date(utc(day).getTime
 export const daysBetween = (from: string, to: string) => Math.round((utc(to).getTime() - utc(from).getTime()) / 86_400_000);
 export const dayNumber = (day: string) => utc(day).getUTCDate();
 export const weekdayIndex = (day: string) => utc(day).getUTCDay();
-export const weekday = (day: string) => WEEKDAYS[weekdayIndex(day)]!;
-export const monthShort = (day: string) => MONTHS[utc(day).getUTCMonth()]!;
+export const weekday = (day: string) => dayAs(day, { weekday: "short" });
+export const weekdayLong = (day: string) => dayAs(day, { weekday: "long" });
+export const monthShort = (day: string) => dayAs(day, { month: "short" });
 /** "Tue 12 Jan", with the year only when the day could be mistaken for one of another year. */
 export const shortDay = (day: string) =>
-  `${weekday(day)} ${dayNumber(day)} ${monthShort(day)}${Math.abs(daysBetween(today(), day)) < 300 ? "" : ` ${day.slice(0, 4)}`}`;
+  dayAs(day, { weekday: "short", day: "numeric", month: "short", ...(Math.abs(daysBetween(today(), day)) >= 300 && { year: "numeric" }) });
 /** "Tue 12 Jan, 19:00 – 22:00", as in the app; the end names its day when the Event runs longer than a night. */
 export function whenText(startsAt: string, endsAt: string): string {
   const [first, last] = [dayOf(startsAt), dayOf(endsAt)];
   const isNight = last === first || (last === addDays(first, 1) && timeOf(endsAt) <= timeOf(startsAt));
-  return `${shortDay(first)}, ${timeOf(startsAt)} – ${isNight ? "" : `${shortDay(last)}, `}${timeOf(endsAt)}`;
+  const parts = { day: shortDay(first), from: timeOf(startsAt), to: timeOf(endsAt) };
+  return isNight ? t("date.when", parts) : t("date.whenOverDays", { ...parts, lastDay: shortDay(last) });
 }

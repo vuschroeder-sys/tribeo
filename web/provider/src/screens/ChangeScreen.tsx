@@ -4,7 +4,7 @@ import type { MyEvent, Occurrence } from "../data/api.ts";
 import { checkPlace, checkTime, type PlaceDraft, type Problems, type TimeDraft, timeAndPlaceDraftOf, toTimeAndPlace } from "../data/draft.ts";
 import { dayOf, shortDay, whenText } from "../dates.ts";
 import { acceptedIn, isUpcoming, placeOf, upcomingOf } from "../events.ts";
-import { count } from "../lists.ts";
+import { type Message, message, t } from "../i18n.ts";
 import { to } from "../router.ts";
 import { useStore } from "../store.tsx";
 import { Alert, Button, Confirm, focusFirstProblem, Icon, PageTitle } from "../ui.tsx";
@@ -15,7 +15,7 @@ type Draft = TimeDraft & PlaceDraft;
 export function ChangeScreen({ event, occurrenceId }: { event: MyEvent; occurrenceId: string | undefined }) {
   const back = { href: to("event", event.eventId), label: event.title };
   const targets = occurrenceId === "all" ? upcomingOf(event) : event.occurrences.filter((occurrence) => occurrence.occurrenceId === occurrenceId && isUpcoming(occurrence));
-  if (!targets.length) return <><PageTitle back={back}>Change time or place</PageTitle><p>This date is over or cancelled, so it can no longer be changed.</p></>;
+  if (!targets.length) return <><PageTitle back={back}>{t("event.change")}</PageTitle><p>{t("change.tooLate")}</p></>;
   return <ChangeForm event={event} targets={targets} isAll={occurrenceId === "all" && event.rhythm !== null} back={back} />;
 }
 
@@ -28,7 +28,7 @@ function ChangeForm({ event, targets, isAll, back }: { event: MyEvent; targets: 
   const [nothing, setNothing] = useState(false);
   /** The Occurrences that this change cancels, once the server has said so. */
   const [moving, setMoving] = useState<Occurrence[]>([]);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
@@ -67,7 +67,7 @@ function ChangeForm({ event, targets, isAll, back }: { event: MyEvent; targets: 
   };
   const save = async (movedIds: string[]) => {
     const problem = await run((open) => open.updateOccurrences({ ...inputOf(changesNow()), movedIds }));
-    if (!problem) goAndTell(movedIds.length ? "The new time and place are published. Everyone has to accept again." : "Your changes are saved. Nobody has to accept again.", "event", event.eventId);
+    if (!problem) goAndTell(message(movedIds.length ? "change.moved" : "change.corrected"), "event", event.eventId);
     return problem;
   };
 
@@ -76,36 +76,34 @@ function ChangeForm({ event, targets, isAll, back }: { event: MyEvent; targets: 
   const next = moving[0] && toTimeAndPlace(draftFor(moving[0]));
   return (
     <>
-      <PageTitle back={back}>{isAll ? "Change all dates" : "Change time or place"}</PageTitle>
-      <p className="lead">{isAll ? `${count(targets.length, "upcoming date")}, ${shortDay(dayOf(first.startsAt))} to ${shortDay(dayOf(targets.at(-1)!.startsAt))}` : `${whenText(first.startsAt, first.endsAt)}, ${placeOf(first)}`}</p>
+      <PageTitle back={back}>{t(isAll ? "change.titleAll" : "event.change")}</PageTitle>
+      <p className="lead">{isAll ? t("change.upcoming", { count: targets.length, first: shortDay(dayOf(first.startsAt)), last: shortDay(dayOf(targets.at(-1)!.startsAt)) }) : `${whenText(first.startsAt, first.endsAt)}, ${placeOf(first)}`}</p>
       <div className="warning">
         <Icon name="alert" size={28} />
         <div>
-          <h2>This counts as a cancellation</h2>
-          <p>A new start, end or place cancels {isAll ? "each old date" : "the old date"} and publishes a new one.{" "}
-            {accepted ? `${isAll ? `There are ${count(accepted, "acceptance")} so far` : `${count(accepted, "User")} accepted so far`}. They are told that it is cancelled and have to accept again.` : "Nobody has accepted yet, so nobody is affected."}</p>
-          <p>Correcting the name of the venue, a typo in the address or how to find you changes nothing for them.</p>
+          <h2>{t("change.warning")}</h2>
+          <p>{t(isAll ? "change.cancelsAll" : "change.cancels")}{" "}
+            {!accepted ? t("change.nobody") : isAll ? t("change.acceptedAll", { count: accepted }) : t("change.accepted", { count: accepted })}</p>
+          <p>{t("change.corrections")}</p>
         </div>
       </div>
       <form ref={form} className="narrow" noValidate onSubmit={(event_) => { event_.preventDefault(); void submit(); }}>
-        <h2>Time</h2><TimeFields {...{ draft, problems, change }} everyDate={isAll} />
-        {isAll && <p className="hint">The days stay the same. To change a day, change that date on its own.</p>}
-        <h2>Place</h2><PlaceFields {...{ draft, problems, change }} />
-        <Alert>{refusal ?? (nothing ? "You have not changed anything yet." : null)}</Alert>
-        <div className="actions"><a className="button line" href={back.href}>Leave as it is</a><Button type="submit" busy={busy}>Continue</Button></div>
+        <h2>{t("change.time")}</h2><TimeFields {...{ draft, problems, change }} everyDate={isAll} />
+        {isAll && <p className="hint">{t("change.daysStay")}</p>}
+        <h2>{t("fact.place")}</h2><PlaceFields {...{ draft, problems, change }} />
+        <Alert message={refusal ?? (nothing ? message("change.nothing") : null)} />
+        <div className="actions"><a className="button line" href={back.href}>{t("change.leave")}</a><Button type="submit" busy={busy}>{t("change.continue")}</Button></div>
       </form>
       {next && (
-        <Confirm title={moving.length > 1 ? `Cancel ${count(moving.length, "date")} and publish new ones?` : "Cancel the old date and publish the new one?"}
-          action={moving.length > 1 ? "Publish the new dates" : "Publish the new date"} keep="Go back" onConfirm={() => save(moving.map(({ occurrenceId }) => occurrenceId))} onClose={() => setMoving([])}>
+        <Confirm title={moving.length > 1 ? t("change.askAll", { count: moving.length }) : t("change.ask")}
+          action={t(moving.length > 1 ? "change.publishAll" : "change.publish")} keep={t("edit.goBack")} onConfirm={() => save(moving.map(({ occurrenceId }) => occurrenceId))} onClose={() => setMoving([])}>
           {moving.length === 1 && (
             <dl className="facts">
-              <dt>Old</dt><dd>{whenText(moving[0]!.startsAt, moving[0]!.endsAt)}<br />{placeOf(moving[0]!)}</dd>
-              <dt>New</dt><dd>{whenText(next.startsAt, next.endsAt)}<br />{draft.placeBy === "pin" ? "Pin on the map" : draft.address}</dd>
+              <dt>{t("change.old")}</dt><dd>{whenText(moving[0]!.startsAt, moving[0]!.endsAt)}<br />{placeOf(moving[0]!)}</dd>
+              <dt>{t("change.new")}</dt><dd>{whenText(next.startsAt, next.endsAt)}<br />{draft.placeBy === "pin" ? t("fact.pinOnMap") : draft.address}</dd>
             </dl>
           )}
-          <p>{!lost ? "Nobody has accepted yet." : moving.length > 1
-            ? `${count(lost, "acceptance")} will be lost. People are told and have to accept again.`
-            : `${count(lost, "User")} accepted. They are told and have to accept again.`} You cannot undo this.</p>
+          <p>{!lost ? t("change.lostNobody") : moving.length > 1 ? t("change.lostAll", { count: lost }) : t("change.lost", { count: lost })} {t("event.forGood")}</p>
         </Confirm>
       )}
     </>

@@ -2,10 +2,11 @@ import { useState } from "react";
 import type { MyEvent, Occurrence } from "../data/api.ts";
 import { dayOf, shortDay, whenText } from "../dates.ts";
 import { acceptedIn, isUpcoming, mainOccurrence, placeOf, stateOf, upcomingOf } from "../events.ts";
-import { agesText, categoryLook, count, drawingOf, languageName, openToName, rhythmText } from "../lists.ts";
+import { languageName, message, t } from "../i18n.ts";
+import { audienceText, categoryName, drawingOf, rhythmText } from "../lists.ts";
 import { to } from "../router.ts";
 import { useStore } from "../store.tsx";
-import { Button, Confirm, PageTitle } from "../ui.tsx";
+import { Button, Confirm, PageTitle, Rich } from "../ui.tsx";
 import { Numbers } from "./EventsScreen.tsx";
 
 export function EventScreen({ event }: { event: MyEvent }) {
@@ -22,7 +23,7 @@ export function EventScreen({ event }: { event: MyEvent }) {
       ? api.cancelOccurrence({ occurrenceId: (cancelling as Occurrence).occurrenceId }) : api.cancelEvent({ eventId: event.eventId })));
     if (!refusal) {
       setCancelling(null);
-      goAndTell(isAll ? `“${event.title}” is cancelled.` : `${shortDay(dayOf((cancelling as Occurrence).startsAt))} is cancelled.`, "event", event.eventId);
+      goAndTell(isAll ? message("event.isCancelled", { title: event.title }) : message("event.dayIsCancelled", { day: () => shortDay(dayOf((cancelling as Occurrence).startsAt)) }), "event", event.eventId);
     }
     return refusal;
   };
@@ -30,39 +31,39 @@ export function EventScreen({ event }: { event: MyEvent }) {
 
   return (
     <>
-      <PageTitle back={{ href: to("events"), label: "Your Events" }}>{event.title}</PageTitle>
+      <PageTitle back={{ href: to("events"), label: t("events.title") }}>{event.title}</PageTitle>
       <div className="event-head">
         <img className={event.image ? "event-photo" : "event-photo drawn"} src={event.image?.url ?? drawingOf(event.category)} alt={event.image?.alt ?? ""} />
         <div>
-          <p className="when">{isSeries ? rhythmText(event.rhythm!, dayOf(main.startsAt)) : whenText(main.startsAt, main.endsAt)}{state && !isSeries && <>{" "}<span className="state">{state}</span></>}</p>
+          <p className="when">{isSeries ? rhythmText(event.rhythm!, dayOf(main.startsAt)) : whenText(main.startsAt, main.endsAt)}{state && !isSeries && <>{" "}<span className="state">{t(`state.${state}`)}</span></>}</p>
           <p>{main.venueName}<br />{placeOf(main)}</p>
-          <Numbers accepted={main.acceptedCount} taken={main.placesTaken} capacity={event.capacity} liked={event.likeCount} acceptedNote={isSeries ? `for ${shortDay(dayOf(main.startsAt))}` : undefined} />
-          <p className="hint">These numbers are all we show about Users, never who they are.</p>
+          <Numbers accepted={main.acceptedCount} taken={main.placesTaken} capacity={event.capacity} liked={event.likeCount} acceptedNote={isSeries ? t("events.forDay", { day: shortDay(dayOf(main.startsAt)) }) : undefined} />
+          <p className="hint">{t("event.numbersHint")}</p>
         </div>
       </div>
       {upcoming.length > 0 && (
         <div className="actions start">
-          <a className="button main" href={to("event", event.eventId, "edit")}>Edit texts and details</a>
-          <a className="button line" href={to("event", event.eventId, "change", isSeries ? "all" : main.occurrenceId)}>{isSeries ? "Change time or place of all dates" : "Change time or place"}</a>
-          <Button look="line" onClick={() => setCancelling("all")}>{isSeries ? "Cancel all dates" : "Cancel Event"}</Button>
+          <a className="button main" href={to("event", event.eventId, "edit")}>{t("event.edit")}</a>
+          <a className="button line" href={to("event", event.eventId, "change", isSeries ? "all" : main.occurrenceId)}>{t(isSeries ? "event.changeAll" : "event.change")}</a>
+          <Button look="line" onClick={() => setCancelling("all")}>{t(isSeries ? "event.cancelAll" : "event.cancel")}</Button>
         </div>
       )}
 
       {(isSeries || event.occurrences.length > 1) && (
         <>
-          <h2>Dates</h2>
+          <h2>{t("event.dates")}</h2>
           <ul className="dates">
             {[...upcoming, ...event.occurrences.filter((occurrence) => !isUpcoming(occurrence)).reverse()].map((occurrence) => {
               const day = shortDay(dayOf(occurrence.startsAt));
               const label = stateOf(occurrence);
               return (
                 <li key={occurrence.occurrenceId} className={isUpcoming(occurrence) ? "" : "quiet"}>
-                  <p><strong>{whenText(occurrence.startsAt, occurrence.endsAt)}</strong>{label && <>{" "}<span className="state">{label}</span></>}<br />{occurrence.venueName}, {placeOf(occurrence)}</p>
-                  <p className="accepted"><strong>{occurrence.acceptedCount}</strong> accepted<br />{occurrence.placesTaken} places taken</p>
+                  <p><strong>{whenText(occurrence.startsAt, occurrence.endsAt)}</strong>{label && <>{" "}<span className="state">{t(`state.${label}`)}</span></>}<br />{occurrence.venueName}, {placeOf(occurrence)}</p>
+                  <p className="accepted"><Rich text="event.acceptedCount" values={{ count: occurrence.acceptedCount }} parts={{ strong: <strong /> }} /><br />{t("event.takenCount", { count: occurrence.placesTaken })}</p>
                   {isUpcoming(occurrence) && isSeries && (
                     <p className="row-actions">
-                      <a className="button line small" href={to("event", event.eventId, "change", occurrence.occurrenceId)} aria-label={`Change time or place of ${day}`}>Change</a>
-                      <Button look="line" className="small" aria-label={`Cancel ${day}`} onClick={() => setCancelling(occurrence)}>Cancel</Button>
+                      <a className="button line small" href={to("event", event.eventId, "change", occurrence.occurrenceId)} aria-label={t("event.changeDay", { day })}>{t("event.changeShort")}</a>
+                      <Button look="line" className="small" aria-label={t("event.cancelDay", { day })} onClick={() => setCancelling(occurrence)}>{t("event.cancelShort")}</Button>
                     </p>
                   )}
                 </li>
@@ -72,24 +73,24 @@ export function EventScreen({ event }: { event: MyEvent }) {
         </>
       )}
 
-      <h2>Details</h2>
+      <h2>{t("event.details")}</h2>
       <dl className="facts">
-        <dt>Category</dt><dd>{categoryLook[event.category].name}</dd>
-        <dt>Description</dt><dd className="as-typed">{event.description}</dd>
-        <dt>Who it is for</dt><dd>{event.whoIsItFor}</dd>
-        <dt>Open to</dt><dd>{openToName[event.openToGender]} · {agesText(event) ?? "every age"}</dd>
-        <dt>Language</dt><dd>{languageName(event.language)}</dd>
-        <dt>Price</dt><dd>{event.isFree ? "Free" : event.priceNote}</dd>
-        <dt>Places</dt><dd>{event.capacity ?? "No limit"}</dd>
-        {main.howToFindUs && <><dt>How to find you</dt><dd className="as-typed">{main.howToFindUs}</dd></>}
-        {event.notes && <><dt>Good to know</dt><dd className="as-typed">{event.notes}</dd></>}
+        <dt>{t("fact.category")}</dt><dd>{categoryName(event.category)}</dd>
+        <dt>{t("fact.description")}</dt><dd className="as-typed">{event.description}</dd>
+        <dt>{t("fact.whoItIsFor")}</dt><dd>{event.whoIsItFor}</dd>
+        <dt>{t("fact.openTo")}</dt><dd>{audienceText(event)}</dd>
+        <dt>{t("fact.language")}</dt><dd>{languageName(event.language)}</dd>
+        <dt>{t("fact.price")}</dt><dd>{event.isFree ? t("fact.free") : event.priceNote}</dd>
+        <dt>{t("fact.places")}</dt><dd>{event.capacity ?? t("fact.noLimit")}</dd>
+        {main.howToFindUs && <><dt>{t("fact.howToFindYou")}</dt><dd className="as-typed">{main.howToFindUs}</dd></>}
+        {event.notes && <><dt>{t("fact.goodToKnow")}</dt><dd className="as-typed">{event.notes}</dd></>}
       </dl>
 
       {cancelling && (
-        <Confirm title={cancelling === "all" ? (isSeries ? "Cancel all dates?" : "Cancel this Event?") : `Cancel ${shortDay(dayOf(cancelling.startsAt))}?`}
-          action={cancelling === "all" ? (isSeries ? `Cancel ${count(upcoming.length, "date")}` : "Cancel Event") : "Cancel this date"} keep="Keep it" onConfirm={cancel} onClose={() => setCancelling(null)}>
-          <p><strong>{event.title}</strong><br />{affected.length > 1 ? `${count(affected.length, "date")}, ${shortDay(dayOf(affected[0]!.startsAt))} to ${shortDay(dayOf(affected.at(-1)!.startsAt))}` : affected[0] && whenText(affected[0].startsAt, affected[0].endsAt)}</p>
-          <p>{told(affected)} You cannot undo this.{cancelling !== "all" && " The other dates stay as they are."}</p>
+        <Confirm title={cancelling === "all" ? t(isSeries ? "event.askCancelAll" : "event.askCancel") : t("event.askCancelDay", { day: shortDay(dayOf(cancelling.startsAt)) })}
+          action={cancelling !== "all" ? t("event.doCancelDate") : isSeries ? t("event.doCancelDates", { count: upcoming.length }) : t("event.cancel")} keep={t("event.keep")} onConfirm={cancel} onClose={() => setCancelling(null)}>
+          <p><strong>{event.title}</strong><br />{affected.length > 1 ? t("date.countAndSpan", { count: affected.length, first: shortDay(dayOf(affected[0]!.startsAt)), last: shortDay(dayOf(affected.at(-1)!.startsAt)) }) : affected[0] && whenText(affected[0].startsAt, affected[0].endsAt)}</p>
+          <p>{told(affected)} {t("event.forGood")}{cancelling !== "all" && ` ${t("event.othersStay")}`}</p>
         </Confirm>
       )}
     </>
@@ -98,7 +99,7 @@ export function EventScreen({ event }: { event: MyEvent }) {
 
 const told = (occurrences: Occurrence[]) => {
   const accepted = acceptedIn(occurrences);
-  if (!accepted) return "Nobody has accepted yet, so nobody is told.";
+  if (!accepted) return t("event.toldNobody");
   // Someone who accepted several dates is counted for each.
-  return occurrences.length > 1 ? `Everyone who accepted is told, ${count(accepted, "acceptance")} in all.` : `${count(accepted, "User")} accepted and will be told.`;
+  return occurrences.length > 1 ? t("event.toldAll", { count: accepted }) : t("event.told", { count: accepted });
 };

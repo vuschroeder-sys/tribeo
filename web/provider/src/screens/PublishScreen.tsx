@@ -3,7 +3,8 @@ import { AboutFields, AudienceFields, ExtrasFields, PlaceFields, RepeatFields, T
 import { Preview, shownFrom } from "../Preview.tsx";
 import { checkAbout, checkAudience, checkExtras, checkPlace, checkRepeat, checkTime, datesOf, emptyDraft, type EventDraft, type Problems, toNewEvent, toTimeAndPlace } from "../data/draft.ts";
 import { dayOf, whenText } from "../dates.ts";
-import { agesText, categoryLook, count, languageName, openToName, rhythmText } from "../lists.ts";
+import { languageName, type Message, message, t } from "../i18n.ts";
+import { audienceText, categoryName, rhythmText } from "../lists.ts";
 import { to } from "../router.ts";
 import { useData, useStore } from "../store.tsx";
 import { Alert, Button, focusFirstProblem, PageTitle } from "../ui.tsx";
@@ -12,12 +13,12 @@ const checkWhen = (draft: EventDraft): Problems => {
   const time = checkTime(draft);
   return { ...checkPlace(draft), ...time, ...(Object.keys(time).length ? {} : checkRepeat(draft)) };
 };
-const STEPS: { name: string; check: (draft: EventDraft) => Problems }[] = [
-  { name: "Your Event", check: checkAbout },
-  { name: "For whom", check: checkAudience },
-  { name: "Place and time", check: checkWhen },
-  { name: "Price and picture", check: checkExtras },
-  { name: "Check", check: () => ({}) },
+const STEPS: { name: "about" | "audience" | "when" | "extras" | "check"; check: (draft: EventDraft) => Problems }[] = [
+  { name: "about", check: checkAbout },
+  { name: "audience", check: checkAudience },
+  { name: "when", check: checkWhen },
+  { name: "extras", check: checkExtras },
+  { name: "check", check: () => ({}) },
 ];
 const LAST = STEPS.length - 1;
 
@@ -28,7 +29,7 @@ export function PublishScreen() {
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(0);
   const [problems, setProblems] = useState<Problems>({});
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -76,19 +77,19 @@ export function PublishScreen() {
     setBusy(false);
     if (problem) return setRefusal(problem);
     keep(null);
-    goAndTell(`“${draft.title.trim()}” is published. It appears in searches around ${result.townName}.`, "event", result.eventId);
+    goAndTell(message("publish.isPublished", { title: draft.title.trim(), town: result.townName }), "event", result.eventId);
   };
 
   const fields = { draft, problems, change };
   return (
     <>
-      <PageTitle back={{ href: to("events"), label: "Your Events" }}>Publish an Event</PageTitle>
-      <nav aria-label="Steps">
+      <PageTitle back={{ href: to("events"), label: t("events.title") }}>{t("events.publish")}</PageTitle>
+      <nav aria-label={t("publish.steps")}>
         <ol className="steps">
           {STEPS.map(({ name }, index) => (
             <li key={name}>
               <button type="button" disabled={index > reached} aria-current={index === step ? "step" : undefined} onClick={() => open(index)}>
-                <span className="step-number">{index + 1}</span> <span className="step-name">{name}</span>
+                <span className="step-number">{index + 1}</span> <span className="step-name">{t(`publish.${name}`)}</span>
               </button>
             </li>
           ))}
@@ -96,7 +97,7 @@ export function PublishScreen() {
       </nav>
       <div className="with-preview">
         <form ref={form} noValidate onSubmit={(event) => { event.preventDefault(); if (step === LAST) void publish(); else open(step + 1); }}>
-          <h2 ref={heading} tabIndex={-1}>{STEPS[step]!.name}<span className="unseen">, step {step + 1} of {STEPS.length}</span></h2>
+          <h2 ref={heading} tabIndex={-1}>{t(`publish.${STEPS[step]!.name}`)}<span className="unseen">{t("publish.stepOf", { step: step + 1, steps: STEPS.length })}</span></h2>
           <div className="step" key={step}>
             {step === 0 && <AboutFields {...fields} />}
             {step === 1 && <AudienceFields {...fields} />}
@@ -104,10 +105,10 @@ export function PublishScreen() {
             {step === 3 && <ExtrasFields {...fields} />}
             {step === LAST && <Summary draft={draft} onEdit={open} />}
           </div>
-          <Alert>{refusal}</Alert>
+          <Alert message={refusal} />
           <div className="actions">
-            {step > 0 && <Button look="line" onClick={() => open(step - 1)}>Back</Button>}
-            <Button type="submit" busy={busy}>{step === LAST ? "Publish" : "Next"}</Button>
+            {step > 0 && <Button look="line" onClick={() => open(step - 1)}>{t("publish.back")}</Button>}
+            <Button type="submit" busy={busy}>{t(step === LAST ? "publish.publish" : "publish.next")}</Button>
           </div>
         </form>
         <Preview event={shownFrom(draft)} provider={provider} />
@@ -119,29 +120,29 @@ export function PublishScreen() {
 function Summary({ draft, onEdit }: { draft: EventDraft; onEdit: (step: number) => void }) {
   const { startsAt, endsAt } = toTimeAndPlace(draft);
   const parts: [step: number, facts: [string, string][]][] = [
-    [0, [["Title", draft.title], ["Category", draft.category ? categoryLook[draft.category].name : ""], ["Description", draft.description]]],
-    [1, [["Who it is for", draft.whoIsItFor], ["Open to", `${openToName[draft.openToGender]} · ${agesText(draft) ?? "every age"}`], ["Language", languageName(draft.language)]]],
+    [0, [[t("fact.title"), draft.title], [t("fact.category"), draft.category ? categoryName(draft.category) : ""], [t("fact.description"), draft.description]]],
+    [1, [[t("fact.whoItIsFor"), draft.whoIsItFor], [t("fact.openTo"), audienceText(draft)], [t("fact.language"), languageName(draft.language)]]],
     [2, [
-      ["Place", `${draft.venueName}, ${draft.placeBy === "pin" ? "pin on the map" : draft.address}`],
-      ...(draft.howToFindUs ? [["How to find you", draft.howToFindUs] as [string, string]] : []),
-      [draft.repeats ? "First date" : "Date", whenText(startsAt, endsAt)],
-      ...(draft.repeats ? [["Repeats", `${rhythmText(draft.rhythm, dayOf(startsAt))}, ${count(datesOf(draft).length, "date")} in all`] as [string, string]] : []),
+      [t("fact.place"), `${draft.venueName}, ${draft.placeBy === "pin" ? t("fact.pinOnMap") : draft.address}`],
+      ...(draft.howToFindUs ? [[t("fact.howToFindYou"), draft.howToFindUs] as [string, string]] : []),
+      [t(draft.repeats ? "fact.firstDate" : "fact.date"), whenText(startsAt, endsAt)],
+      ...(draft.repeats ? [[t("fact.repeats"), t("fact.repeatsAll", { rhythm: rhythmText(draft.rhythm, dayOf(startsAt)), count: datesOf(draft).length })] as [string, string]] : []),
     ]],
     [3, [
-      ["Price", draft.isFree ? "Free" : draft.priceNote], ["Places", draft.capacity || "No limit"],
-      ...(draft.notes ? [["Good to know", draft.notes] as [string, string]] : []),
-      ["Picture", draft.image ? draft.image.alt : "None, the app shows the drawing of the category"],
+      [t("fact.price"), draft.isFree ? t("fact.free") : draft.priceNote], [t("fact.places"), draft.capacity || t("fact.noLimit")],
+      ...(draft.notes ? [[t("fact.goodToKnow"), draft.notes] as [string, string]] : []),
+      [t("fact.picture"), draft.image ? draft.image.alt : t("fact.noPicture")],
     ]],
   ];
   return (
     <>
       {parts.map(([step, facts]) => (
         <section key={step} className="summary">
-          <div className="summary-head"><h3>{STEPS[step]!.name}</h3><Button look="plain" className="small" aria-label={`Edit: ${STEPS[step]!.name}`} onClick={() => onEdit(step)}>Edit</Button></div>
+          <div className="summary-head"><h3>{t(`publish.${STEPS[step]!.name}`)}</h3><Button look="plain" className="small" aria-label={t("publish.editStep", { step: t(`publish.${STEPS[step]!.name}`) })} onClick={() => onEdit(step)}>{t("publish.edit")}</Button></div>
           <dl className="facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd className="as-typed">{value}</dd></div>)}</dl>
         </section>
       ))}
-      <p>Posting is free during the launch phase. Your Event is visible as soon as you publish it.</p>
+      <p>{t("publish.visible")}</p>
     </>
   );
 }

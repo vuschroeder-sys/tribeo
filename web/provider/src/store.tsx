@@ -2,6 +2,7 @@ import { createContext, type ReactNode, use, useCallback, useMemo, useState } fr
 import { type Api, ApiError, type MyEvent, type MyProvider, type StatementOfReasons } from "./data/api.ts";
 import type { EventDraft } from "./data/draft.ts";
 import { api, forget } from "./data/index.ts";
+import { type Message, refusalFor } from "./i18n.ts";
 import { go } from "./router.ts";
 
 interface Data { provider: MyProvider | null; events: MyEvent[]; statements: StatementOfReasons[] }
@@ -9,15 +10,15 @@ interface Data { provider: MyProvider | null; events: MyEvent[]; statements: Sta
 interface Store {
   /** null: not signed in. */
   data: Data | null;
-  /** Runs a command and reads everything again. Returns the refusal as a text, or null. */
-  run: (action: (api: Api) => Promise<unknown>) => Promise<string | null>;
+  /** Runs a command and reads everything again. Returns the refusal, or null. */
+  run: (action: (api: Api) => Promise<unknown>) => Promise<Message | null>;
   signOut: () => void;
   /** The server ended the sign-in. */
   hasEnded: boolean;
   /** One line about what just happened, for one page only. */
-  notice: { text: string; route: string } | null;
+  notice: { text: Message; route: string } | null;
   /** Opens a page and says there what just happened. */
-  goAndTell: (text: string, ...route: string[]) => void;
+  goAndTell: (text: Message, ...route: string[]) => void;
   clearNotice: () => void;
   /** The Event being written survives a look at another page. */
   unfinished: EventDraft | null;
@@ -47,15 +48,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (error instanceof ApiError) {
         // Keeps the address and the unfinished Event, so that signing in again leads back to them.
         if (error.reason === "not_signed_in") { forget(); setData(null); setHasEnded(true); }
-        return error.message;
+        return refusalFor(error.reason);
       }
       console.error(error);
-      return "Something went wrong. Please try again.";
+      return refusalFor("internal");
     }
   }, []);
   const signOut = useCallback(() => { forget(); setHasEnded(false); setData(null); keep(null); setNotice(null); }, []);
   const clearNotice = useCallback(() => setNotice(null), []);
-  const goAndTell = useCallback((text: string, ...route: string[]) => {
+  const goAndTell = useCallback((text: Message, ...route: string[]) => {
     go(...route); // First, so that the notice is never seen with the page it leaves.
     setNotice({ text, route: route.join("/") });
   }, []);

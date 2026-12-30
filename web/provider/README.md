@@ -11,6 +11,10 @@ Needs Node 22.18 or newer.
 
 The made-up café is already filled in at the sign-in. A link below the form shows the site as a new Provider without Events. An address containing "unbekannt" shows what happens when the server does not find it; "Mühlgase 4" shows that a typo in the address cancels nothing.
 
+### Languages
+
+The site speaks German and English. It starts in the first language of the browser that it knows, otherwise in English; the choice at the top right changes it and is kept in the browser. All texts are in `src/texts/`, one file per language. For a further language, copy `en.json`, translate it, and add one line to `LANGUAGES` in `src/i18n.ts`; `npm test` says what is missing. Dates, numbers and the names of languages come from the browser. What Providers and Admins write stays as written. The small calendar and clock in date and time fields follow the browser, not the choice.
+
 ### With the real server
 
 1. Start the database and the server as `server/README.md` says, including `npm run seed`.
@@ -20,7 +24,7 @@ Sign in as `ankerbar@made-up.example` with `made-up-data`. Changes are stored un
 
 ## Checks
 
-- `npm test`: the made-up server and the checks of the form.
+- `npm test`: the made-up server, the checks of the form, and the texts: it fails when a language lacks a text or a plural, when a text is still written in a page, and when a text is no longer used.
 - `npm run typecheck`: the types.
 
 ## How it is built
@@ -28,6 +32,7 @@ Sign in as `ankerbar@made-up.example` with `made-up-data`. Changes are stored un
 - `src/data/api.ts` says what the site needs from the server. The screens know only this file.
 - `src/data/index.ts` picks who answers: `demo.ts`, or `server.ts` when `VITE_TRIBEO_SERVER` is set. The access token stays in the memory of the page, so a reload signs out. The drawn map and its town (`demo-geocoder.ts`) belong to the demo only.
 - `src/data/draft.ts` holds the form while it is filled in, its checks and the server's limits, and `lateChanges`: what people who already accepted did not agree to. Whether a change counts as a cancellation is decided by the server (`checkOccurrenceChanges`).
+- `src/i18n.ts` sets the language up (i18next). Refusals of the server are said by their reason, under `refusal` in the texts. Problems and notices are kept as `Message`, so that they follow when the language changes.
 - `src/EventFields.tsx` has the fields, shared by publishing and editing. `src/Preview.tsx` imitates the app's Event page and has to follow it when the app changes.
 - `src/styles.css` starts with all colours. They come from `app/src/theme.ts`.
 

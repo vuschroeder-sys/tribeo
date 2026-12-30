@@ -4,7 +4,8 @@ import { TOWN } from "./data/demo-geocoder.ts";
 import { IS_DEMO } from "./data/index.ts";
 import { datesOf, endDay, type EventDraft, MAX_ALT, MAX_DESCRIPTION, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, MAX_WHO_IS_IT_FOR, type PlaceDraft, type Problems, type TextsDraft, type TimeDraft } from "./data/draft.ts";
 import { berlinMoment, shortDay, today, whenText } from "./dates.ts";
-import { categoryLook, count, drawingOf, LANGUAGES, openToName, rhythmText } from "./lists.ts";
+import { listed, type Message, message, say, t } from "./i18n.ts";
+import { categoryName, drawingOf, eventLanguages, rhythmText } from "./lists.ts";
 import { Choices, Field, TextField } from "./ui.tsx";
 
 export interface FieldsProps<D> { draft: D; problems: Problems; change: (changes: Partial<D>) => void }
@@ -12,15 +13,15 @@ export interface FieldsProps<D> { draft: D; problems: Problems; change: (changes
 export function AboutFields({ draft, problems, change }: FieldsProps<TextsDraft>) {
   return (
     <>
-      <TextField label="Title" problem={problems.title} value={draft.title} onText={(title) => change({ title })} />
-      <Choices legend="Category" look="drawings" hint="People search by category, so pick the closest one." problem={problems.category}
+      <TextField label={t("fact.title")} problem={problems.title} value={draft.title} onText={(title) => change({ title })} />
+      <Choices legend={t("fact.category")} look="drawings" hint={t("form.categoryHint")} problem={problems.category}
         value={draft.category} onPick={(category) => change({ category })}
         options={CATEGORIES.map((category) => ({
-          value: category, note: categoryLook[category].topics,
-          label: <><img src={drawingOf(category)} alt="" /><strong>{categoryLook[category].name}</strong></>,
+          value: category, note: t(`category.${category}.topics`),
+          label: <><img src={drawingOf(category)} alt="" /><strong>{categoryName(category)}</strong></>,
         }))} />
-      <TextField label="Description" rows={6} maxLetters={MAX_DESCRIPTION} problem={problems.description} value={draft.description} onText={(description) => change({ description })}
-        hint="What happens, and what makes it worth coming? Write it in the language of the Event. Two or three short paragraphs read well on a phone. We never change your text." />
+      <TextField label={t("fact.description")} rows={6} maxLetters={MAX_DESCRIPTION} problem={problems.description} value={draft.description} onText={(description) => change({ description })}
+        hint={t("form.descriptionHint")} />
     </>
   );
 }
@@ -28,20 +29,20 @@ export function AboutFields({ draft, problems, change }: FieldsProps<TextsDraft>
 export function AudienceFields({ draft, problems, change }: FieldsProps<TextsDraft>) {
   return (
     <>
-      <TextField label="Who is it for?" rows={2} maxLetters={MAX_WHO_IS_IT_FOR} problem={problems.whoIsItFor} value={draft.whoIsItFor} onText={(whoIsItFor) => change({ whoIsItFor })}
-        hint="In your own words, shown to everyone. “Für alle” is fine." />
+      <TextField label={t("form.whoIsItFor")} rows={2} maxLetters={MAX_WHO_IS_IT_FOR} problem={problems.whoIsItFor} value={draft.whoIsItFor} onText={(whoIsItFor) => change({ whoIsItFor })}
+        hint={t("form.whoIsItForHint")} />
       <div className="side-by-side">
-        <Field label="Lowest age">
+        <Field label={t("form.lowestAge")}>
           {(parts) => (
             <select {...parts} value={draft.minAge} onChange={(event) => change({ minAge: Number(event.target.value) })}>
-              {MIN_AGES.map((age) => <option key={age} value={age}>{age === 0 ? "No limit" : age}</option>)}
+              {MIN_AGES.map((age) => <option key={age} value={age}>{age === 0 ? t("form.anyAge") : age}</option>)}
             </select>
           )}
         </Field>
-        <Field label="Highest age" problem={problems.maxAge}>
+        <Field label={t("form.highestAge")} problem={problems.maxAge}>
           {(parts) => (
             <select {...parts} value={draft.maxAge ?? ""} onChange={(event) => change({ maxAge: event.target.value ? Number(event.target.value) : null })}>
-              <option value="">No limit</option>
+              <option value="">{t("form.anyAge")}</option>
               {MAX_AGES.map((age) => <option key={age} value={age}>{age}</option>)}
             </select>
           )}
@@ -49,16 +50,16 @@ export function AudienceFields({ draft, problems, change }: FieldsProps<TextsDra
       </div>
       <p className="hint">
         {draft.category === "kids_family"
-          ? "In Kinder & Familie, adults of any age still find your Event, so they can bring their children."
-          : "People outside this range will not find your Event."}
+          ? t("form.agesHintKids", { category: categoryName("kids_family") })
+          : t("form.agesHint")}
       </p>
-      <Choices legend="Open to" value={draft.openToGender} onPick={(openToGender) => change({ openToGender })}
-        hint="Everyone else will not find your Event. The app does not show this choice, so mention it in your text if it matters."
-        options={OPEN_TO.map((value) => ({ value, label: openToName[value] }))} />
-      <Field label="Language of the Event" hint="People who do not speak it will not find your Event.">
+      <Choices legend={t("fact.openTo")} value={draft.openToGender} onPick={(openToGender) => change({ openToGender })}
+        hint={t("form.openToHint")}
+        options={OPEN_TO.map((value) => ({ value, label: t(`openTo.${value}`) }))} />
+      <Field label={t("form.language")} hint={t("form.languageHint")}>
         {(parts) => (
           <select {...parts} value={draft.language} onChange={(event) => change({ language: event.target.value })}>
-            {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+            {eventLanguages().map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         )}
       </Field>
@@ -70,16 +71,16 @@ export function PlaceFields({ draft, problems, change }: FieldsProps<PlaceDraft>
   const [hadPin] = useState(draft.pin !== null);
   return (
     <>
-      <TextField label="Name of the venue" problem={problems.venueName} value={draft.venueName} onText={(venueName) => change({ venueName })} />
+      <TextField label={t("form.venueName")} problem={problems.venueName} value={draft.venueName} onText={(venueName) => change({ venueName })} />
       {/* The drawn map would put a pin at a wrong place in the real world. Until there is a real one, a pin can only stay. */}
       {(IS_DEMO || hadPin) && (
-        <Choices legend="Where is it?" value={draft.placeBy} onPick={(placeBy) => change({ placeBy })}
-          options={[{ value: "address", label: "Address" }, { value: "pin", label: IS_DEMO ? "Pin on the map" : "The pin as it is" }]} />
+        <Choices legend={t("form.whereIsIt")} value={draft.placeBy} onPick={(placeBy) => change({ placeBy })}
+          options={[{ value: "address", label: t("form.address") }, { value: "pin", label: t(IS_DEMO ? "fact.pinOnMap" : "form.pinAsItIs") }]} />
       )}
       {draft.placeBy === "address"
-        ? <TextField label="Address" hint={IS_DEMO ? "Street, number and town" : "Street, number, postcode and town, such as “Musterweg 1, 20095 Hamburg”"} problem={problems.address} value={draft.address} onText={(address) => change({ address })} />
+        ? <TextField label={t("form.address")} hint={t(IS_DEMO ? "form.addressHintDemo" : "form.addressHint")} problem={problems.address} value={draft.address} onText={(address) => change({ address })} />
         : IS_DEMO && <PinMap pin={draft.pin} problem={problems.pin} onPin={(pin) => change({ pin })} />}
-      <TextField label="How to find you" optional hint="For example the entrance or the meeting point" problem={problems.howToFindUs}
+      <TextField label={t("fact.howToFindYou")} optional hint={t("form.howToFindYouHint")} problem={problems.howToFindUs}
         value={draft.howToFindUs} onText={(howToFindUs) => change({ howToFindUs })} />
     </>
   );
@@ -97,7 +98,7 @@ const metresOf = ({ latitude, longitude }: { latitude: number; longitude: number
 });
 
 /** Stands in for a real map, which needs an outside service. */
-function PinMap({ pin, problem, onPin }: { pin: PlaceDraft["pin"]; problem: string | undefined; onPin: (pin: NonNullable<PlaceDraft["pin"]>) => void }) {
+function PinMap({ pin, problem, onPin }: { pin: PlaceDraft["pin"]; problem: Message | undefined; onPin: (pin: NonNullable<PlaceDraft["pin"]>) => void }) {
   const id = useId();
   const buttons = useRef<HTMLDivElement>(null);
   const { east, north } = pin ? metresOf(pin) : { east: 0, north: 0 };
@@ -106,12 +107,12 @@ function PinMap({ pin, problem, onPin }: { pin: PlaceDraft["pin"]; problem: stri
     onPin(atMetres(within(toEast, MAP.width), within(toNorth, MAP.height)));
   };
   const describe = () => [
-    north && `${Math.abs(north)} m ${north > 0 ? "north" : "south"}`, east && `${Math.abs(east)} m ${east > 0 ? "east" : "west"}`,
-  ].filter(Boolean).join(" and ");
+    north && t(north > 0 ? "pin.metresNorth" : "pin.metresSouth", { metres: Math.abs(north) }), east && t(east > 0 ? "pin.metresEast" : "pin.metresWest", { metres: Math.abs(east) }),
+  ].filter((part) => part !== 0);
   return (
     <div className="field" role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
-      <p className="label" id={`${id}-label`}>Pin</p>
-      <p className="hint" id={`${id}-hint`}>Click the map, or move the pin with the buttons. This map is a drawing for the demo, not a real one.</p>
+      <p className="label" id={`${id}-label`}>{t("pin.label")}</p>
+      <p className="hint" id={`${id}-hint`}>{t("pin.hint")}</p>
       <svg className="map" viewBox={`0 0 ${MAP.width} ${MAP.height}`} aria-hidden="true" onClick={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
         set(((event.clientX - box.left) / box.width - 0.5) * MAP.width, (0.5 - (event.clientY - box.top) / box.height) * MAP.height);
@@ -132,38 +133,38 @@ function PinMap({ pin, problem, onPin }: { pin: PlaceDraft["pin"]; problem: stri
           set(0, 0);
           // This button gives way to the four that move the pin.
           requestAnimationFrame(() => buttons.current?.querySelector("button")?.focus());
-        }}>Set pin in the town centre</button>}
-        {pin && ([["North", 0, 50], ["South", 0, -50], ["West", -50, 0], ["East", 50, 0]] as const).map(([name, toEast, toNorth]) => (
-          <button key={name} type="button" className="button line small" aria-label={`Move the pin 50 metres ${name.toLowerCase()}`} onClick={() => set(east + toEast, north + toNorth)}>{name}</button>
+        }}>{t("pin.set")}</button>}
+        {pin && ([["north", "moveNorth", 0, 50], ["south", "moveSouth", 0, -50], ["west", "moveWest", -50, 0], ["east", "moveEast", 50, 0]] as const).map(([name, move, toEast, toNorth]) => (
+          <button key={name} type="button" className="button line small" aria-label={t(`pin.${move}`)} onClick={() => set(east + toEast, north + toNorth)}>{t(`pin.${name}`)}</button>
         ))}
       </div>
-      <p className="hint" role="status">{pin ? `The pin is ${describe() ? `${describe()} of the centre of ${TOWN.name}` : `in the centre of ${TOWN.name}`}.` : ""}</p>
-      {problem && <p className="problem">{problem}</p>}
+      <p className="hint" role="status">{pin && (describe().length ? t("pin.isAt", { distance: listed(describe()), town: TOWN.name }) : t("pin.isInCentre", { town: TOWN.name }))}</p>
+      {problem && <p className="problem">{say(problem)}</p>}
     </div>
   );
 }
 
 /** `everyDate`: the days stay as they are and only the hours change. */
 export function TimeFields({ draft, problems, change, everyDate = false }: FieldsProps<TimeDraft> & { everyDate?: boolean }) {
+  const when = () => whenText(berlinMoment(draft.day, draft.from).toISOString(), berlinMoment(endDay(draft), draft.to).toISOString());
   const isComplete = draft.day && draft.from && draft.to && (!draft.severalDays || draft.lastDay >= draft.day);
   return (
     <>
       <div className="side-by-side">
-        {!everyDate && <TextField type="date" label={draft.severalDays ? "First day" : "Date"} min={today()} problem={problems.day} value={draft.day} onText={(day) => change({ day })} />}
-        <TextField type="time" label="Starts at" problem={problems.from} value={draft.from} onText={(from) => change({ from })} />
-        <TextField type="time" label="Ends at" problem={problems.to} value={draft.to} onText={(to) => change({ to })} />
+        {!everyDate && <TextField type="date" label={t(draft.severalDays ? "form.firstDay" : "fact.date")} min={today()} problem={problems.day} value={draft.day} onText={(day) => change({ day })} />}
+        <TextField type="time" label={t("form.startsAt")} problem={problems.from} value={draft.from} onText={(from) => change({ from })} />
+        <TextField type="time" label={t("form.endsAt")} problem={problems.to} value={draft.to} onText={(to) => change({ to })} />
       </div>
       {!everyDate && (
         <label className="tick">
           <input type="checkbox" checked={draft.severalDays} onChange={(event) => change({ severalDays: event.target.checked })} />
-          It runs over several days without a break
+          {t("form.severalDays")}
         </label>
       )}
-      {!everyDate && draft.severalDays && <TextField type="date" label="Last day" min={draft.day || today()} problem={problems.lastDay} value={draft.lastDay} onText={(lastDay) => change({ lastDay })} />}
-      {!draft.severalDays && problems.lastDay && <p className="problem">{problems.lastDay}</p>}
+      {!everyDate && draft.severalDays && <TextField type="date" label={t("form.lastDay")} min={draft.day || today()} problem={problems.lastDay} value={draft.lastDay} onText={(lastDay) => change({ lastDay })} />}
+      {!draft.severalDays && problems.lastDay && <p className="problem">{say(problems.lastDay)}</p>}
       {!everyDate && isComplete && (
-        <p className="result">{whenText(berlinMoment(draft.day, draft.from).toISOString(), berlinMoment(endDay(draft), draft.to).toISOString())}
-          {!draft.severalDays && draft.to <= draft.from && " (ends the next day)"}</p>
+        <p className="result">{!draft.severalDays && draft.to <= draft.from ? t("form.endsNextDay", { when: when() }) : when()}</p>
       )}
     </>
   );
@@ -174,17 +175,17 @@ export function RepeatFields({ draft, problems, change }: FieldsProps<EventDraft
   const dates = draft.repeats && draft.day ? datesOf(draft) : [];
   return (
     <>
-      <Choices legend="How often?" value={draft.repeats ? draft.rhythm : "once"}
+      <Choices legend={t("form.howOften")} value={draft.repeats ? draft.rhythm : "once"}
         onPick={(value: "once" | Rhythm) => change(value === "once" ? { repeats: false } : { repeats: true, rhythm: value })}
-        options={[{ value: "once", label: "Once" }, ...RHYTHMS.map((rhythm) => ({
-          value: rhythm, label: draft.day ? rhythmText(rhythm, day) : { weekly: "Every week", every_two_weeks: "Every 2 weeks", monthly: "Every month" }[rhythm],
+        options={[{ value: "once", label: t("form.once") }, ...RHYTHMS.map((rhythm) => ({
+          value: rhythm, label: draft.day ? rhythmText(rhythm, day) : t(`rhythm.${rhythm}`),
         }))]} />
       {draft.repeats && (
-        <TextField type="date" label="Repeats until" min={day} problem={problems.repeatUntil} value={draft.repeatUntil} onText={(repeatUntil) => change({ repeatUntil })}
-          hint="People accept each date on its own, and you can cancel a single one later." />
+        <TextField type="date" label={t("form.repeatUntil")} min={day} problem={problems.repeatUntil} value={draft.repeatUntil} onText={(repeatUntil) => change({ repeatUntil })}
+          hint={t("form.repeatUntilHint")} />
       )}
       {dates.length > 1 && draft.repeatUntil && (
-        <p className="result">{count(dates.length, "date")}: {dates.length > 7 ? `${dates.slice(0, 5).map(shortDay).join(", ")} … ${shortDay(dates.at(-1)!)}` : dates.map(shortDay).join(", ")}</p>
+        <p className="result">{t("date.count", { count: dates.length })}: {dates.length > 7 ? `${dates.slice(0, 5).map(shortDay).join(" · ")} … ${shortDay(dates.at(-1)!)}` : dates.map(shortDay).join(" · ")}</p>
       )}
     </>
   );
@@ -196,24 +197,24 @@ export function ExtrasFields({ draft, problems, change }: FieldsProps<TextsDraft
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const choose = useRef<HTMLButtonElement>(null);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Message | null>(null);
 
   const pickImage = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = ""; // so that the same file can be picked again
     if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) return setRefusal("Please pick a JPG, PNG or WebP picture.");
-    if (file.size > MAX_IMAGE_BYTES) return setRefusal("This picture is larger than 5 MB. Please pick a smaller one.");
+    if (!IMAGE_TYPES.includes(file.type)) return setRefusal(message("problem.imageType"));
+    if (file.size > MAX_IMAGE_BYTES) return setRefusal(message("problem.imageSize"));
     const url = URL.createObjectURL(file);
     const picture = new Image();
     picture.src = url;
     try { await picture.decode(); } catch {
       URL.revokeObjectURL(url);
-      return setRefusal("This file cannot be opened as a picture.");
+      return setRefusal(message("problem.imageBroken"));
     }
     if (picture.naturalWidth * picture.naturalHeight > MAX_IMAGE_PIXELS) {
       URL.revokeObjectURL(url);
-      return setRefusal("This picture has more than 50 million pixels. Please pick a smaller one.");
+      return setRefusal(message("problem.imagePixels"));
     }
     const data = await new Promise<string>((done) => {
       const reader = new FileReader();
@@ -221,7 +222,7 @@ export function ExtrasFields({ draft, problems, change }: FieldsProps<TextsDraft
       reader.onerror = () => done("");
       reader.readAsDataURL(file);
     });
-    if (!data) return setRefusal("This file cannot be read. Please pick it again.");
+    if (!data) return setRefusal(message("problem.imageUnread"));
     setRefusal(null);
     // The description belongs to the old picture, so it starts empty.
     change({ image: { url, data, alt: "" } });
@@ -229,30 +230,30 @@ export function ExtrasFields({ draft, problems, change }: FieldsProps<TextsDraft
 
   return (
     <>
-      <Choices legend="Does it cost something?" problem={problems.isFree} value={draft.isFree === null ? null : draft.isFree ? "free" : "paid"}
-        onPick={(value) => change({ isFree: value === "free" })} options={[{ value: "free", label: "Free" }, { value: "paid", label: "Costs something" }]} />
+      <Choices legend={t("form.costs")} problem={problems.isFree} value={draft.isFree === null ? null : draft.isFree ? "free" : "paid"}
+        onPick={(value) => change({ isFree: value === "free" })} options={[{ value: "free", label: t("fact.free") }, { value: "paid", label: t("form.paid") }]} />
       {draft.isFree === false && (
-        <TextField label="Price" problem={problems.priceNote} value={draft.priceNote} onText={(priceNote) => change({ priceNote })}
-          hint="Keep it short, for example “8 €”. People pay you directly, not through Tribeo." />
+        <TextField label={t("fact.price")} problem={problems.priceNote} value={draft.priceNote} onText={(priceNote) => change({ priceNote })}
+          hint={t("form.priceHint")} />
       )}
-      <TextField label="Places" optional inputMode="numeric" className="short" problem={problems.capacity} value={draft.capacity} onText={(capacity) => change({ capacity })}
-        hint="Guests count too. When all places are taken, the Event is marked as full." />
-      <TextField label="Good to know" optional rows={3} problem={problems.notes} value={draft.notes} onText={(notes) => change({ notes })}
-        hint="Accessibility, what to bring, allergies" />
+      <TextField label={t("fact.places")} optional inputMode="numeric" className="short" problem={problems.capacity} value={draft.capacity} onText={(capacity) => change({ capacity })}
+        hint={t("form.placesHint")} />
+      <TextField label={t("fact.goodToKnow")} optional rows={3} problem={problems.notes} value={draft.notes} onText={(notes) => change({ notes })}
+        hint={t("form.goodToKnowHint")} />
       <div className="field">
-        <p className="label" id={`${id}-picture`}>Picture <span className="optional">optional</span></p>
-        <p className="hint" id={`${id}-hint`}>JPG, PNG or WebP, at most 5 MB. Without one, the app shows the drawing of your category.</p>
+        <p className="label" id={`${id}-picture`}>{t("fact.picture")} <span className="optional">{t("site.optional")}</span></p>
+        <p className="hint" id={`${id}-hint`}>{t("form.pictureHint")}</p>
         {draft.image && <img className="picked-image" src={draft.image.url} alt="" />}
         <div className="pills">
           <input ref={input} type="file" accept={IMAGE_TYPES.join(",")} hidden onChange={pickImage} />
-          <button ref={choose} type="button" className="button line small" aria-describedby={`${id}-hint`} onClick={() => input.current?.click()}>{draft.image ? "Choose another picture" : "Choose a picture"}</button>
-          {draft.image && <button type="button" className="button plain small" onClick={() => { change({ image: null }); choose.current?.focus(); }}>Remove picture</button>}
+          <button ref={choose} type="button" className="button line small" aria-describedby={`${id}-hint`} onClick={() => input.current?.click()}>{t(draft.image ? "form.chooseOther" : "form.choosePicture")}</button>
+          {draft.image && <button type="button" className="button plain small" onClick={() => { change({ image: null }); choose.current?.focus(); }}>{t("form.removePicture")}</button>}
         </div>
-        {refusal && <p className="problem" role="alert">{refusal}</p>}
+        {refusal && <p className="problem" role="alert">{say(refusal)}</p>}
       </div>
       {draft.image && (
-        <TextField label="What does the picture show?" maxLetters={MAX_ALT} problem={problems.imageAlt} value={draft.image.alt}
-          onText={(alt) => change({ image: draft.image && { ...draft.image, alt } })} hint="Read aloud to people who cannot see it, for example “Hände formen Ton auf einer Töpferscheibe”" />
+        <TextField label={t("form.alt")} maxLetters={MAX_ALT} problem={problems.imageAlt} value={draft.image.alt}
+          onText={(alt) => change({ image: draft.image && { ...draft.image, alt } })} hint={t("form.altHint")} />
       )}
     </>
   );

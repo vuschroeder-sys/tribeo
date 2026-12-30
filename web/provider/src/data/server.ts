@@ -16,17 +16,11 @@ export function createServerApi(address: string, send: typeof fetch = (...input)
       });
       answer = await response.json();
     } catch {
-      throw new ApiError("no_answer", "Tribeo does not answer. Please try again in a moment.");
+      throw new ApiError("no_answer");
     }
     if (response.ok) return answer;
-    const { reason = "internal", message = "" } = answer?.error ?? {};
-    // These two messages are written for programmers.
-    if (reason === "invalid_input") {
-      throw name === "signIn" ? new ApiError("wrong_credentials", "Email address or password is wrong.")
-        : new ApiError(reason, "This was not accepted. Please check that nothing is missing or too long.");
-    }
-    if (reason === "internal") throw new ApiError(reason, "Something went wrong. Please try again.");
-    throw new ApiError(reason, message);
+    const { reason = "internal" } = answer?.error ?? {};
+    throw new ApiError(name === "signIn" && reason === "invalid_input" ? "wrong_credentials" : reason);
   };
   const query = (name: string) => (input: unknown) => call("queries", name, input);
   const command = (name: string) => (input: unknown) => call("commands", name, input);

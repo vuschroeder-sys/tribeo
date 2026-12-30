@@ -156,11 +156,11 @@ export interface Api {
   getStatementsOfReasons(input: {}): Promise<{ statements: StatementOfReasons[] }>;
 }
 
-/** A refusal with a text for the Provider, like the server's CoreError. */
+/** A refusal, like the server's CoreError. The page says it in its own language, by the reason: `refusal` in texts/. */
 export class ApiError extends Error {
   readonly reason: string;
-  constructor(reason: string, message: string) {
-    super(message);
+  constructor(reason: string) {
+    super(reason);
     this.reason = reason;
   }
 }

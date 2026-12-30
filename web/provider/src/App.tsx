@@ -1,5 +1,7 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { IS_DEMO } from "./data/index.ts";
+import { type Language, language, LANGUAGES, pickLanguage, say, t } from "./i18n.ts";
 import { go, to, useRoute } from "./router.ts";
 import { ChangeScreen } from "./screens/ChangeScreen.tsx";
 import { DecisionsScreen } from "./screens/DecisionsScreen.tsx";
@@ -14,10 +16,17 @@ import { StoreProvider, useStore } from "./store.tsx";
 import { Button, Icon, PageTitle } from "./ui.tsx";
 
 export function App() {
+  useTranslation(); // Draws every page again when the language changes.
   return <StoreProvider><Site /></StoreProvider>;
 }
 
-const PAGES = [["events", "Events"], ["rating", "Rating"], ["decisions", "Decisions"], ["profile", "Profile"]] as const;
+const PAGES = ["events", "rating", "decisions", "profile"] as const;
+
+const LanguageSwitch = () => (
+  <select className="language" aria-label={t("site.language")} value={language()} onChange={(event) => pickLanguage(event.target.value as Language)}>
+    {Object.entries(LANGUAGES).map(([code, { name }]) => <option key={code} value={code} lang={code}>{name}</option>)}
+  </select>
+);
 
 function Site() {
   const { data, notice, clearNotice, signOut } = useStore();
@@ -40,30 +49,31 @@ function Site() {
     if (event && !action) return <EventScreen event={event} />;
     if (event && action === "edit") return <EditScreen event={event} />;
     if (event && action === "change") return <ChangeScreen event={event} occurrenceId={occurrenceId} />;
-    return <><PageTitle back={{ href: to("events"), label: "Your Events" }}>Page not found</PageTitle><p>This page does not exist, or not any more.</p></>;
+    return <><PageTitle back={{ href: to("events"), label: t("events.title") }}>{t("site.notFoundTitle")}</PageTitle><p>{t("site.notFound")}</p></>;
   };
 
   return (
     <>
-      <a className="skip" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to the content</a>
-      <aside className="demo-line" aria-label={IS_DEMO ? "Demo" : "Test server"}>
-        {IS_DEMO ? "Demo with made-up data. Nothing is sent or stored, and reloading the page resets everything." : "Test server with made-up data. What you do here is stored."}
+      <a className="skip" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById("main")?.focus(); }}>{t("site.skip")}</a>
+      <aside className="demo-line" aria-label={t(IS_DEMO ? "site.demo" : "site.testServer")}>
+        {t(IS_DEMO ? "site.demoLine" : "site.testLine")}
       </aside>
-      {isInside && (
+      {isInside ? (
         <header className="top">
-          <a className="logo" href={to("events")}>Tribeo <span>for Providers</span></a>
-          <nav aria-label="Main">
-            {PAGES.map(([name, label]) => {
+          <a className="logo" href={to("events")}>Tribeo <span>{t("site.forProviders")}</span></a>
+          <nav aria-label={t("site.menu")}>
+            {PAGES.map((name) => {
               const isCurrent = page === name || (name === "events" && ["", "event", "publish"].includes(page ?? ""));
-              return <a key={name} href={to(name)} aria-current={isCurrent ? "page" : undefined}>{label}</a>;
+              return <a key={name} href={to(name)} aria-current={isCurrent ? "page" : undefined}>{t(`menu.${name}`)}</a>;
             })}
           </nav>
-          <Button look="plain" className="sign-out" onClick={() => { signOut(); go(""); }}>Sign out</Button>
+          <LanguageSwitch />
+          <Button look="plain" className="sign-out" onClick={() => { signOut(); go(""); }}>{t("site.signOut")}</Button>
         </header>
-      )}
+      ) : <header className="top alone"><LanguageSwitch /></header>}
       <main id="main" tabIndex={-1} className={isInside ? "inside" : "outside"}>
         <div role="status" className="notice-place">
-          {notice?.route === path && <p className="notice"><Icon name="check" />{notice.text}</p>}
+          {notice?.route === path && <p className="notice"><Icon name="check" />{say(notice.text)}</p>}
         </div>
         <div className="screen" key={path}>{screen()}</div>
       </main>

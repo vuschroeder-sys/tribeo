@@ -1,5 +1,5 @@
 import { MIN_RATINGS } from "../data/api.ts";
-import { count } from "../lists.ts";
+import { number, t } from "../i18n.ts";
 import { useData } from "../store.tsx";
 import { PageTitle } from "../ui.tsx";
 
@@ -9,24 +9,24 @@ export function RatingScreen() {
   const { provider: { rating, likeCount } } = useData();
   return (
     <>
-      <PageTitle>How Users see you</PageTitle>
-      <p className="lead">Both numbers are public and help people decide whether to come.</p>
+      <PageTitle>{t("rating.title")}</PageTitle>
+      <p className="lead">{t("rating.lead")}</p>
       <div className="public-numbers">
         <section>
-          <h2>Provider Rating</h2>
+          <h2>{t("rating.rating")}</h2>
           {rating ? (
             <>
-              <p className="big">{rating.average.toFixed(1)}<span className="unseen"> of 5 stars</span></p>
+              <p className="big">{number(rating.average, 1)}<span className="unseen"> {t("rating.ofStars")}</span></p>
               <Stars average={rating.average} />
-              <p>The average of {count(rating.count, "rating")}</p>
+              <p>{t("rating.average", { count: rating.count })}</p>
             </>
-          ) : <p className="none">Not enough ratings yet</p>}
-          <p className="hint">Only Users who went to one of your Events can rate it. They give stars, no text. The average appears from {MIN_RATINGS} ratings on.</p>
+          ) : <p className="none">{t("rating.none")}</p>}
+          <p className="hint">{t("rating.ratingHint", { min: MIN_RATINGS })}</p>
         </section>
         <section>
-          <h2>Users who like you</h2>
+          <h2>{t("rating.likes")}</h2>
           <p className="big">{likeCount}</p>
-          <p className="hint">Your Events come first in their lists, and your upcoming Events appear among the ones they like.</p>
+          <p className="hint">{t("rating.likesHint")}</p>
         </section>
       </div>
     </>

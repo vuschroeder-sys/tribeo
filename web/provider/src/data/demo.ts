@@ -20,7 +20,7 @@ export function createDemoApi(pause = 120): Api {
 
   const eventWith = (eventId: string) => {
     const event = events.find((other) => other.eventId === eventId);
-    if (!event) throw new ApiError("event_not_found", "This Event no longer exists.");
+    if (!event) throw new ApiError("event_not_found");
     return event;
   };
   const occurrenceWith = (occurrenceId: string) => {
@@ -28,25 +28,25 @@ export function createDemoApi(pause = 120): Api {
       const occurrence = event.occurrences.find((other) => other.occurrenceId === occurrenceId);
       if (occurrence) return { event, occurrence };
     }
-    throw new ApiError("event_not_found", "This date no longer exists.");
+    throw new ApiError("occurrence_not_found");
   };
   const upcomingWith = (occurrenceId: string) => {
     const found = occurrenceWith(occurrenceId);
-    if (!isUpcoming(found.occurrence)) throw new ApiError("not_upcoming", "This date is over or already cancelled.");
+    if (!isUpcoming(found.occurrence)) throw new ApiError("not_upcoming");
     return found;
   };
 
   /** The demo knows one town only. An address with "unbekannt" shows what happens when the server finds nothing. */
   const findPlace = (location: Location) => {
     if (!("address" in location)) return { address: null, ...location, townName: TOWN.name };
-    if (/unbekannt/i.test(location.address)) throw new ApiError("address_not_found", "This address was not found. Please check it, or set a pin instead.");
+    if (/unbekannt/i.test(location.address)) throw new ApiError("address_not_found");
     return { address: location.address, townName: TOWN.name, ...positionOf(location.address) };
   };
   /** The demo keeps a picture as an address that contains the file. The first letters of the Base64 tell its type. */
   const store = (image: EventChanges["image"], old: EventImage | null): EventImage | null => {
     if (!image) return null;
     if ("data" in image) return { alt: image.alt, url: `data:image/${image.data.startsWith("iVBOR") ? "png" : image.data.startsWith("UklGR") ? "webp" : "jpeg"};base64,${image.data}` };
-    if (!old) throw new ApiError("image_missing", "There is no stored picture. Please choose one again.");
+    if (!old) throw new ApiError("image_missing");
     return { url: old.url, alt: image.alt };
   };
   const checkChange = (change: OccurrenceChange) => {
@@ -69,7 +69,7 @@ export function createDemoApi(pause = 120): Api {
       } else if (address === NEW_PROVIDER_LOGIN.email && password === NEW_PROVIDER_LOGIN.password) {
         [provider, events, statements] = [newProvider(), [], []];
       } else if (address !== DEMO_LOGIN.email || password !== DEMO_LOGIN.password) {
-        throw new ApiError("wrong_credentials", "Email address or password is wrong, or the address is not confirmed yet.");
+        throw new ApiError("wrong_credentials");
       } else {
         // The demo Provider starts afresh, also after it was deleted.
         if (!provider || provider.providerId !== demoProvider().providerId) [provider, events, statements] = [demoProvider(), demoEvents(), demoStatements()];
@@ -78,7 +78,7 @@ export function createDemoApi(pause = 120): Api {
       return { accessToken: "demo", expiresAt: new Date(Date.now() + 3_600_000).toISOString() };
     },
     async registerProvider(details) {
-      if (provider) throw new ApiError("already_registered", "This Login already has a Provider account.");
+      if (provider) throw new ApiError("already_registered");
       provider = { ...details, providerId: newId("provider"), likeCount: 0, rating: null };
       return { providerId: provider.providerId };
     },
@@ -107,7 +107,7 @@ export function createDemoApi(pause = 120): Api {
       const picture = store(image, old);
       const { capacity } = texts;
       if (capacity !== null && occurrences.some((occurrence) => isUpcoming(occurrence) && occurrence.placesTaken > capacity)) {
-        throw new ApiError("capacity_below_taken", "More places than this are already taken.");
+        throw new ApiError("capacity_below_taken");
       }
       events = events.map((event) => (event.eventId !== eventId ? event : {
         ...event, ...texts, image: picture,
@@ -122,7 +122,7 @@ export function createDemoApi(pause = 120): Api {
       const checked = changes.map(checkChange);
       const moved = new Set(checked.filter(({ moves }) => moves).map(({ occurrence }) => occurrence.occurrenceId));
       if (moved.size !== new Set(movedIds).size || movedIds.some((id) => !moved.has(id))) {
-        throw new ApiError("moves_changed", "Nothing was changed, because this would cancel other dates than those shown to you. Please go back and continue again.");
+        throw new ApiError("moves_changed");
       }
       for (const { occurrence, change: { venueName, howToFindUs, startsAt, endsAt }, moves, place } of checked) {
         const replacement: Occurrence[] = moves
@@ -154,7 +154,7 @@ export function createDemoApi(pause = 120): Api {
   const open = new Set(["registerLogin", "confirmEmail", "signIn"]);
   return Object.fromEntries(Object.entries(operations).map(([name, run]) => [name, async (input: never) => {
     if (pause) await new Promise((done) => setTimeout(done, pause));
-    if (!signedIn && !open.has(name)) throw new ApiError("not_signed_in", "Please sign in first.");
+    if (!signedIn && !open.has(name)) throw new ApiError("not_signed_in");
     return structuredClone(await (run as (input: never) => Promise<unknown>)(input));
   }])) as unknown as Api;
 }

@@ -1,5 +1,6 @@
 // Loads the town list and made-up Users, Providers and Events into the development database.
 // Running it again replaces the made-up data and leaves everything else alone.
+import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { createCore } from "../src/core/core.ts";
 import { DEVELOPMENT_DATABASE_URL } from "../src/local/development-database.ts";
@@ -7,16 +8,26 @@ import { createLocalServices } from "../src/local/services.ts";
 import { operations } from "../src/operations.ts";
 import { loadTownList } from "../src/town-list.ts";
 import { TIME_ZONE } from "../src/modules/values.ts";
-import { PROVIDERS, SEARCH_AREAS } from "./made-up-data.ts";
+import { PAIRING_TEXTS, PROVIDERS, SEARCH_AREAS } from "./made-up-data.ts";
 
 const DOMAIN = "made-up.example"; // a reserved ending that can never be a real address
 const PASSWORD = "made-up-data";
 const USERS = 40;
 const DAYS_AHEAD = 60;
+const FIRST_NAMES = [
+  "Alex", "Bente", "Can", "Dilara", "Emil", "Fatma", "Georg", "Hanna", "Ivo", "Jule",
+  "Kim", "Lena", "Mats", "Nour", "Ole", "Paula", "Quentin", "Rosa", "Samir", "Tilda",
+];
+/** Drawings, not real people. */
+const PORTRAITS = ["elif", "ida", "jonas", "kofi", "lotte", "mara", "samir", "tobias"];
+const MESSAGES = [
+  "Hallo zusammen, ich komme allein und freue mich, wenn wir uns vorher finden.", "Ich bin etwas früher da und halte einen Tisch frei.",
+  "Wer kommt mit der Bahn?", "Zum ersten Mal dabei. Muss man etwas mitbringen?", "Ich trage einen gelben Schal.", "Bis dann!",
+];
 
 const databaseUrl = process.env.DATABASE_URL ?? DEVELOPMENT_DATABASE_URL;
 let confirmationToken = "";
-const local = await createLocalServices(databaseUrl, (email) => {
+const local = await createLocalServices(databaseUrl, "http://localhost", (email) => {
   confirmationToken = decodeURIComponent(email.text.match(/token=(\S+)/)?.[1] ?? "");
 });
 const pool = new pg.Pool({ connectionString: databaseUrl });
@@ -53,7 +64,15 @@ async function removeOldMadeUpData() {
   const { rows } = await pool.query(
     "DELETE FROM local_stand_in.accounts WHERE email LIKE '%@' || $1 RETURNING login_id", [DOMAIN],
   );
-  await pool.query("DELETE FROM tribeo.logins WHERE id = ANY ($1)", [rows.map((row) => row.login_id)]);
+  const loginIds = rows.map((row) => row.login_id);
+  await pool.query(
+    `DELETE FROM local_stand_in.images WHERE path IN (
+       SELECT e.image_path FROM tribeo.events e JOIN tribeo.providers p ON p.id = e.provider_id WHERE p.login_id = ANY ($1))`,
+    [loginIds],
+  );
+  await pool.query(
+    "DELETE FROM local_stand_in.photos WHERE path IN (SELECT photo_path FROM tribeo.users WHERE login_id = ANY ($1))", [loginIds]);
+  await pool.query("DELETE FROM tribeo.logins WHERE id = ANY ($1)", [loginIds]);
 }
 
 async function seed() {
@@ -67,12 +86,15 @@ async function seed() {
       name: provider.name, address: provider.address, category: provider.category,
       contactEmail: `kontakt.${provider.key}@${DOMAIN}`,
     }, token);
-    for (const { at, hours, ...idea } of provider.events) {
+    for (const { at, hours, photo, ...idea } of provider.events) {
+      const image = photo && {
+        data: await readFile(new URL(`photos/${photo.file}`, import.meta.url), "base64"), alt: photo.alt,
+      };
       // Each idea takes place several times, as separate Events: Recurring Events do not exist yet.
       for (let day = 1 + Math.floor(random() * 10); day <= DAYS_AHEAD; day += 7 + Math.floor(random() * 10)) {
         const startsAt = inGermany(day, at);
         const { eventId, occurrenceId } = await core.run("publishEvent", {
-          openToGender: "all", language: "de", isFree: true, ...idea,
+          openToGender: "all", language: "de", isFree: true, ...idea, image,
           category: provider.eventCategory, venueName: provider.name,
           startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + hours * 3_600_000).toISOString(),
           location: provider.pin ?? { address: provider.address },
@@ -93,6 +115,17 @@ async function seed() {
       townId: found[0]!.id, radiusKm: area.radiusKm, datingConsentTextVersion: chance(0.4) ? "draft-1" : null,
     }, token);
 
+    // Every second User meets others at the Events they accept, every fourth through Pairing too.
+    const pairs = number % 4 === 0;
+    if (number % 2 === 0) {
+      const portrait = pairs && new URL(`portraits/${PORTRAITS[(number / 4 - 1) % PORTRAITS.length]}.jpg`, import.meta.url);
+      const photo = portrait ? { data: await readFile(portrait, "base64") } : null;
+      await core.run("saveCard", { firstName: FIRST_NAMES[number / 2 - 1]!, photo }, token);
+    }
+    if (pairs) await core.run("savePairingProfile", {
+      ...PAIRING_TEXTS[(number / 4) % PAIRING_TEXTS.length]!, relationship: "single", hasChildren: chance(0.3), education: null,
+      wishedGenders: [], wishedAge: { min: null, max: null },
+    }, token);
     if (chance(0.5)) await core.run("likeProvider", { providerId: pick(events).providerId }, token);
     const { feeds } = await core.run("search", {
       from: inGermany(0, "12:00").toISOString().slice(0, 10),
@@ -102,19 +135,25 @@ async function seed() {
     }, token);
     for (const event of feeds.flatMap((feed) => feed.events)) {
       if (chance(0.08)) await core.run("likeEvent", { eventId: event.eventId }, token);
-      if (!chance(0.08)) continue;
+      if (!chance(pairs ? 0.3 : 0.08)) continue;
       const guests = event.category === "kids_family" ? [{ kind: "child" as const, ageBand: "3-5" as const }]
         : chance(0.3) ? [{ kind: pick(["partner", "friend", "other"] as const) }] : [];
       try {
         await core.run("acceptEvent", { occurrenceId: event.occurrenceId, guests }, token);
         accepted++;
+        if (number % 2) continue;
+        const { occurrenceId } = event;
+        await core.run("setIntents", { occurrenceId, intents: ["get_in_touch"], pairingOn: pairs }, token);
+        const { chatId } = (await core.run("getMeeting", { occurrenceId }, token))!.eventChat!;
+        if (chance(0.7)) await core.run("sendMessage", { chatId, text: pick(MESSAGES) }, token);
       } catch (error) {
         if ((error as { reason?: string }).reason !== "event_full") throw error;
       }
     }
   }
+  const { newPairs } = await core.runScheduled("runPairingCycles");
   console.log(`Loaded ${towns} towns and made-up data: ${PROVIDERS.length} Providers, ${events.length} Events, `
-    + `${USERS} Users, ${accepted} acceptances.\n`
+    + `${USERS} Users, ${accepted} acceptances, ${newPairs} Pairs.\n`
     + `Sign in as user1@${DOMAIN} to user${USERS}@${DOMAIN}, or as a Provider such as ankerbar@${DOMAIN}. `
     + `Password: ${PASSWORD}`);
 }

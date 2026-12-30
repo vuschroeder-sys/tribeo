@@ -13,7 +13,7 @@ export interface Town {
 export const findTowns = query({
   access: "login",
   input: z.strictObject({ startsWith: z.string().trim().min(2).max(100).refine((value) => !value.includes("\0")) }),
-  async run({ db }, { startsWith }): Promise<{ towns: Town[] }> {
+  run: ({ transaction }, { startsWith }): Promise<{ towns: Town[] }> => transaction(async (db) => {
     const { rows } = await db.query(
       `SELECT id::int, name, region FROM tribeo.towns
        WHERE tribeo.fold_town_name(name) ^@ tribeo.fold_town_name($1)
@@ -21,7 +21,7 @@ export const findTowns = query({
       [startsWith],
     );
     return { towns: rows };
-  },
+  }),
 });
 
 export interface MyProfile {
@@ -37,7 +37,7 @@ export interface MyProfile {
 export const getMyProfile = query({
   access: "user",
   input: z.strictObject({}),
-  async run({ db, userId }): Promise<MyProfile> {
+  run: ({ transaction, userId }): Promise<MyProfile> => transaction(async (db) => {
     const { rows } = await db.query(
       `SELECT u.gender, u.year_of_birth AS "yearOfBirth", u.languages, u.radius_km AS "radiusKm",
               json_build_object('id', t.id, 'name', t.name, 'region', t.region) AS town,
@@ -47,5 +47,5 @@ export const getMyProfile = query({
       [userId],
     );
     return rows[0];
-  },
+  }),
 });

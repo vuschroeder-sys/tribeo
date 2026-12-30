@@ -13,8 +13,16 @@ export const MAX_AGES = [6, 12, 16, 18, 21, 30, 40, 50, 60, 65] as const;
 export const GUEST_KINDS = ["child", "partner", "friend", "other"] as const;
 export const CHILD_AGE_BANDS = ["0-2", "3-5", "6-9", "10-13", "14-17"] as const;
 
+/** The texts of the dating consent that people may have been shown. Each new wording gets a new name; keep the old ones. */
+export const DATING_CONSENT_VERSIONS = ["draft-1"] as const;
+
 /** Dates without a time, such as those of a Search, are days in this time zone. */
 export const TIME_ZONE = "Europe/Berlin";
+
+/** Upper limits for what the judge reads: 50 Events must fit into one call. Working assumptions. */
+export const MAX_DESCRIPTION = 1_500;
+export const MAX_WHO_IS_IT_FOR = 300;
+export const MAX_FEED_REQUEST = 500;
 
 /** Days and moments outside these years are typing mistakes or abuse, and PostgreSQL cannot read all of them. */
 export const FIRST_DAY = "2000-01-01";

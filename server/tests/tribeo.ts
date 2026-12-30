@@ -21,7 +21,7 @@ export async function startTribeo() {
   await migrate(databaseUrl);
 
   const emails: { to: string; subject: string; text: string }[] = [];
-  const local = await createLocalServices(databaseUrl, (email) => emails.push(email));
+  const local = await createLocalServices(databaseUrl, "http://test", (email) => emails.push(email));
   const pool = new pg.Pool({ connectionString: databaseUrl });
   const clock = { now: NOW };
   const core = createCore({ operations, pool, services: local.services, publicUrl: "http://test", now: () => clock.now });
@@ -76,7 +76,7 @@ export async function startTribeo() {
   }
 
   return {
-    core, pool, databaseUrl, services: local.services, emails, clock, townId, newAddress, tokenFrom,
+    core, pool, databaseUrl, services: local.services, images: local.images, emails, clock, townId, newAddress, tokenFrom,
     login, user, provider, event, found,
     stop: async () => {
       await pool.end();
@@ -92,3 +92,15 @@ export const QUIZ: Api["publishEvent"]["input"] = {
   location: { latitude: 53.551, longitude: 10.001 },
 };
 export const JANUARY: Api["search"]["input"] = { from: "2027-01-01", to: "2027-01-31", categories: ["going_out_social"] };
+
+/** An answer as text without ids and addresses, in which any digits could turn up by chance. */
+export const readable = (answer: unknown) =>
+  JSON.stringify(answer).replace(/"url":"[^"]*"/g, "").replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "");
+
+export const PAIRING_PROFILE: Api["savePairingProfile"]["input"] = {
+  whoAreYou: "Kim", lookingFor: "Company", notLookingFor: "", interests: "", job: "", industry: "",
+  relationship: "single", hasChildren: false, education: null, wishedGenders: [], wishedAge: { min: null, max: null },
+};
+export const DATING_SECTION: Api["saveDatingSection"]["input"] = {
+  intent: "open", heightCm: 170, wishedHeightCm: { min: null, max: null }, physique: "moderate", wishedPhysiques: [],
+};

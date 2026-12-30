@@ -1,11 +1,16 @@
+import type { ClientBase } from "pg";
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
-import { command, query } from "../core/operation.ts";
+import { command, type Context, query } from "../core/operation.ts";
+import { matchFeedRequest } from "../matching/feed-request.ts";
+import { JudgeError } from "../matching/judge.ts";
+import { MAX_EVENTS } from "../matching/questions.ts";
 import {
   DISTANCE, EVENT_LIKED, type EventCard, HEADCOUNT, IS_ELIGIBLE, IS_FULL, PROVIDER_LIKED, readCards,
 } from "./event-card.ts";
 import { cursor, pageSize, toPage } from "./paging.ts";
-import { CATEGORIES, CHILD_AGE_BANDS, day, GUEST_KINDS, TIME_ZONE } from "./values.ts";
+import { endPairs, lockIntents, ofUser } from "./pairs.ts";
+import { CATEGORIES, CHILD_AGE_BANDS, day, GUEST_KINDS, MAX_FEED_REQUEST, text, TIME_ZONE } from "./values.ts";
 
 export interface CategoryFeed {
   category: (typeof CATEGORIES)[number];
@@ -14,53 +19,130 @@ export interface CategoryFeed {
   nextCursor: string | null;
 }
 
+const SearchInput = z.strictObject({
+  /** First and last day, both included, such as "2027-01-31". */
+  from: day,
+  to: day,
+  categories: z.array(z.enum(CATEGORIES)).min(1).transform((categories) => [...new Set(categories)]),
+});
+const daysInOrder = (input: { from: string; to: string }) => input.to >= input.from;
+const DAYS_IN_ORDER = { path: ["to"], message: "Must not be before the first day" };
+
+/** The Events a Search may show, Liked Providers first, then soonest. The one filter for both queries below. */
+function findCandidates(
+  db: ClientBase, { userId, now, services }: Pick<Context<"user">, "userId" | "now" | "services">,
+  { categories, from, to, after, limit }: z.output<typeof SearchInput> & { after?: z.output<typeof cursor>; limit: number },
+) {
+  return readCards(db, userId, services.images, {
+    where: `e.category = ANY ($2)
+      AND o.starts_at >= ($3::date::timestamp AT TIME ZONE '${TIME_ZONE}')
+      AND o.starts_at < (($4::date + 1)::timestamp AT TIME ZONE '${TIME_ZONE}')
+      AND o.starts_at > $5 AND o.cancelled_at IS NULL
+      AND e.language = ANY (u.languages)
+      AND ${DISTANCE} <= u.radius_km
+      AND ${IS_ELIGIBLE}
+      AND NOT ${IS_FULL}
+      AND ($6::uuid IS NULL
+           OR (NOT ${PROVIDER_LIKED}, o.starts_at, o.id) > (NOT $7::boolean, $8::timestamptz, $6::uuid))`,
+    orderBy: `NOT ${PROVIDER_LIKED}, o.starts_at, o.id`,
+    values: [categories, from, to, now, after?.occurrenceId ?? null, after?.providerLiked ?? null, after?.startsAt ?? null],
+    limit,
+  });
+}
+
 /** One Category Feed per picked category: soonest first, Events of Liked Providers on top. Nothing is stored. */
 export const search = query({
   access: "user",
-  input: z
-    .strictObject({
-      /** First and last day, both included, such as "2027-01-31". */
-      from: day,
-      to: day,
-      categories: z.array(z.enum(CATEGORIES)).min(1).transform((categories) => [...new Set(categories)]),
-      pageSize,
-      after: cursor.optional(),
-    })
-    .refine((input) => input.to >= input.from, { path: ["to"], message: "Must not be before the first day" })
+  input: SearchInput.extend({ pageSize, after: cursor.optional() })
+    .refine(daysInOrder, DAYS_IN_ORDER)
     .refine((input) => !input.after || input.categories.length === 1, {
       path: ["after"], message: "Needs exactly one category",
     }),
-  async run({ db, userId, now }, input): Promise<{ feeds: CategoryFeed[] }> {
+  run: (context, input): Promise<{ feeds: CategoryFeed[] }> => context.transaction(async (db) => {
     const feeds: CategoryFeed[] = [];
     for (const category of input.categories) {
-      const cards = await readCards(db, userId, {
-        where: `e.category = $2
-          AND o.starts_at >= ($3::date::timestamp AT TIME ZONE '${TIME_ZONE}')
-          AND o.starts_at < (($4::date + 1)::timestamp AT TIME ZONE '${TIME_ZONE}')
-          AND o.starts_at > $5 AND o.cancelled_at IS NULL
-          AND e.language = ANY (u.languages)
-          AND ${DISTANCE} <= u.radius_km
-          AND ${IS_ELIGIBLE}
-          AND NOT ${IS_FULL}
-          AND ($6::uuid IS NULL
-               OR (NOT ${PROVIDER_LIKED}, o.starts_at, o.id) > (NOT $7::boolean, $8::timestamptz, $6::uuid))`,
-        orderBy: `NOT ${PROVIDER_LIKED}, o.starts_at, o.id`,
-        values: [category, input.from, input.to, now,
-          input.after?.occurrenceId ?? null, input.after?.providerLiked ?? null, input.after?.startsAt ?? null],
-        limit: input.pageSize + 1,
-      });
+      const cards = await findCandidates(db, context, { ...input, categories: [category], limit: input.pageSize + 1 });
       feeds.push({ category, ...toPage(cards, input.pageSize) });
     }
     return { feeds };
+  }),
+});
+
+/** How many Events one Feed Request looks at: as many as fit into one call. */
+const MAX_JUDGED = MAX_EVENTS;
+
+export interface JudgedFeeds {
+  /** One per picked category, only with the Events that fit, best fit first. Never paged: nextCursor is null. */
+  feeds: CategoryFeed[];
+  /** "stand_in" compares words only and must be shown as such. */
+  judgedBy: "stand_in" | "ai";
+  /** True when there were more Events than can be judged at once; only the first ones in the order of a Search were. */
+  moreCandidates: boolean;
+  /** null: there was no Event to judge, so nothing was asked. */
+  provenance: { model: string; judgedAt: string; inputTokens: number } | null;
+}
+
+/**
+ * The Feeds of a Search, reduced to what fits the User's own words. One answer from the judge each time.
+ * Neither the text nor the verdicts are stored or logged.
+ */
+export const judgeFeedRequest = query({
+  access: "user",
+  input: SearchInput.extend({ text: text(MAX_FEED_REQUEST) }).refine(daysInOrder, DAYS_IN_ORDER),
+  async run(context, input): Promise<JudgedFeeds> {
+    const { services, transaction } = context;
+    const found = await transaction((db) => findCandidates(db, context, { ...input, limit: MAX_JUDGED + 1 }));
+    const cards = new Map(found.slice(0, MAX_JUDGED).map((card) => [card.occurrenceId, card]));
+
+    const { ranked, provenance, judged } = await judge(context, input.text, cards);
+
+    const fitting = ranked.map((id) => cards.get(id)!);
+    return {
+      feeds: input.categories.map((category) => ({
+        category, events: fitting.filter((card) => card.category === category), nextCursor: null,
+      })),
+      judgedBy: services.judgedBy,
+      moreCandidates: found.length > judged,
+      provenance: provenance && { ...provenance, judgedAt: provenance.judgedAt.toISOString() },
+    };
   },
 });
+
+/** After this many calls that were too long, the texts are not the reason. */
+const MAX_TRIES = 4;
+
+/**
+ * Asks once, and again with the first half of the Events as long as their texts are too long together.
+ * Length is counted in tokens, and some scripts and emoji need several for one character, so the
+ * limits for a single Event do not rule it out.
+ */
+async function judge({ services, recordAiCall }: Context<"user">, feedRequest: string, cards: Map<string, EventCard>) {
+  // Only the named fields go to the judge: no ids, no Provider, no place.
+  let texts = [...cards].map(([id, { title, description, whoIsItFor, language, startsAt }]) =>
+    [id, { title, description, whoIsItFor, language, startsAt: new Date(startsAt) }] as const);
+  for (let tries = 1; ; tries++) {
+    try {
+      const { ranked, provenance } = await matchFeedRequest(services.judge, feedRequest, new Map(texts));
+      if (provenance) await recordAiCall("feed_request", provenance);
+      return { ranked, provenance, judged: texts.length };
+    } catch (error) {
+      if (!(error instanceof JudgeError)) throw error;
+      await recordAiCall("feed_request", error);
+      if (error.reason !== "too_long" || texts.length === 1 || tries === MAX_TRIES) {
+        console.error("A Feed Request could not be judged:", error.reason);
+        throw new CoreError("unavailable", "judge_unavailable", "Your words could not be compared with the Events just now.");
+      }
+      texts = texts.slice(0, Math.ceil(texts.length / 2));
+    }
+  }
+}
 
 /** Upcoming Liked Events and upcoming Events of Liked Providers, soonest first. Full ones stay, marked full. */
 export const getLikedFeed = query({
   access: "user",
   input: z.strictObject({ pageSize, after: cursor.optional() }),
-  async run({ db, userId, now }, input): Promise<{ events: EventCard[]; nextCursor: string | null }> {
-    const cards = await readCards(db, userId, {
+  run: ({ transaction, userId, now, services }, input): Promise<{ events: EventCard[]; nextCursor: string | null }> => transaction(async (db) => {
+    const cards = await readCards(db, userId, services.images, {
       where: `(${EVENT_LIKED} OR ${PROVIDER_LIKED})
         AND o.starts_at > $2 AND o.cancelled_at IS NULL
         AND ${IS_ELIGIBLE}
@@ -70,7 +152,7 @@ export const getLikedFeed = query({
       limit: input.pageSize + 1,
     });
     return toPage(cards, input.pageSize);
-  },
+  }),
 });
 
 // Liking and unliking can be repeated without harm: the result is the same.
@@ -78,7 +160,7 @@ export const getLikedFeed = query({
 export const likeEvent = command({
   access: "user",
   input: z.strictObject({ eventId: z.uuid() }),
-  async run({ db, userId, now }, { eventId }): Promise<{}> {
+  run: ({ transaction, userId, now }, { eventId }): Promise<{}> => transaction(async (db) => {
     const { rows } = await db.query(
       `SELECT bool_or(${IS_ELIGIBLE}) AS eligible
        FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.users u ON u.id = $1
@@ -92,22 +174,22 @@ export const likeEvent = command({
       [userId, eventId, now],
     );
     return {};
-  },
+  }),
 });
 
 export const unlikeEvent = command({
   access: "user",
   input: z.strictObject({ eventId: z.uuid() }),
-  async run({ db, userId }, { eventId }): Promise<{}> {
+  run: ({ transaction, userId }, { eventId }): Promise<{}> => transaction(async (db) => {
     await db.query("DELETE FROM tribeo.liked_events WHERE user_id = $1 AND event_id = $2", [userId, eventId]);
     return {};
-  },
+  }),
 });
 
 export const likeProvider = command({
   access: "user",
   input: z.strictObject({ providerId: z.uuid() }),
-  async run({ db, userId, now }, { providerId }): Promise<{}> {
+  run: ({ transaction, userId, now }, { providerId }): Promise<{}> => transaction(async (db) => {
     const provider = await db.query("SELECT 1 FROM tribeo.providers WHERE id = $1", [providerId]);
     if (!provider.rowCount) throw new CoreError("not_found", "provider_not_found", "This Provider does not exist.");
     await db.query(
@@ -115,16 +197,16 @@ export const likeProvider = command({
       [userId, providerId, now],
     );
     return {};
-  },
+  }),
 });
 
 export const unlikeProvider = command({
   access: "user",
   input: z.strictObject({ providerId: z.uuid() }),
-  async run({ db, userId }, { providerId }): Promise<{}> {
+  run: ({ transaction, userId }, { providerId }): Promise<{}> => transaction(async (db) => {
     await db.query("DELETE FROM tribeo.liked_providers WHERE user_id = $1 AND provider_id = $2", [userId, providerId]);
     return {};
-  },
+  }),
 });
 
 export const Guest = z.discriminatedUnion("kind", [
@@ -137,12 +219,12 @@ export type Guest = z.output<typeof Guest>;
 export const acceptEvent = command({
   access: "user",
   input: z.strictObject({ occurrenceId: z.uuid(), guests: z.array(Guest).max(20).default([]) }),
-  async run({ db, userId, now }, { occurrenceId, guests }): Promise<{}> {
+  run: ({ transaction, userId, now }, { occurrenceId, guests }): Promise<{}> => transaction(async (db) => {
     // The lock makes two people wait for each other when they want the last place.
     const { rows } = await db.query(
       `SELECT o.starts_at > $3 AS open, ${IS_ELIGIBLE} AS eligible, e.capacity
        FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.users u ON u.id = $1
-       WHERE o.id = $2 AND o.cancelled_at IS NULL FOR UPDATE OF o`,
+       WHERE o.id = $2 AND o.cancelled_at IS NULL FOR NO KEY UPDATE OF o`,
       [userId, occurrenceId, now],
     );
     const occurrence = rows[0];
@@ -172,16 +254,31 @@ export const acceptEvent = command({
       if (counted[0].tooMany) throw new CoreError("conflict", "event_full", "There are not enough places left.");
     }
     return {};
-  },
+  }),
 });
 
+/**
+ * Also leaves the Event Chat, takes back everything written there and ends the Pair. The other one
+ * learns that it ended, not why. (Deleting an account is different: then the messages stay, without a name.)
+ */
 export const withdrawAcceptance = command({
   access: "user",
   input: z.strictObject({ occurrenceId: z.uuid() }),
-  async run({ db, userId }, { occurrenceId }): Promise<{}> {
+  run: ({ transaction, userId, now }, { occurrenceId }): Promise<{}> => transaction(async (db) => {
+    // The cycle that makes Pairs holds the same lock, so none can be made in between.
+    const { rows: mine } = await db.query(
+      "SELECT id FROM tribeo.accepted_events WHERE user_id = $1 AND occurrence_id = $2 FOR UPDATE", [userId, occurrenceId]);
+    await endPairs(db, now, `p.occurrence_id = $2 AND ${ofUser("$1")}`, [userId, occurrenceId]);
+    await lockIntents(db, mine.map(({ id }) => id));
+    // An empty message stays as a mark, so that others who are paging through the chat find their place.
+    await db.query(
+      `UPDATE tribeo.messages msg SET text = NULL FROM tribeo.chat_members m JOIN tribeo.accepted_events a ON a.id = m.accepted_event_id
+       WHERE m.id = msg.member_id AND a.user_id = $1 AND a.occurrence_id = $2`,
+      [userId, occurrenceId],
+    );
     await db.query("DELETE FROM tribeo.accepted_events WHERE user_id = $1 AND occurrence_id = $2", [userId, occurrenceId]);
     return {};
-  },
+  }),
 });
 
 /** Does not say whether gender or age is the reason. */

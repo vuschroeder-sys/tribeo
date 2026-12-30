@@ -3,7 +3,11 @@ import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command, type Context } from "../core/operation.ts";
 import { distanceKm } from "./distance.ts";
-import { CATEGORIES, GENDERS, language, MAX_AGES, MIN_AGES, optionalText, text } from "./values.ts";
+import { cleanImage, MAX_IMAGE_BODY_BYTES } from "./image.ts";
+import { withStoredImage } from "./stored-image.ts";
+import {
+  CATEGORIES, GENDERS, language, MAX_AGES, MAX_DESCRIPTION, MAX_WHO_IS_IT_FOR, MIN_AGES, optionalText, text,
+} from "./values.ts";
 
 const DAY = 86_400_000;
 export const MAX_DAYS_AHEAD = 730;
@@ -14,8 +18,8 @@ const moment = z.iso.datetime({ offset: true }).transform((value) => new Date(va
 const NewEvent = z
   .strictObject({
     title: text(200),
-    description: text(10_000),
-    whoIsItFor: text(1_000),
+    description: text(MAX_DESCRIPTION),
+    whoIsItFor: text(MAX_WHO_IS_IT_FOR),
     category: z.enum(CATEGORIES),
     minAge: z.literal(MIN_AGES).default(0),
     /** null: no limit */
@@ -31,6 +35,8 @@ const NewEvent = z
     endsAt: moment,
     venueName: text(200),
     howToFindUs: optionalText(1_000),
+    /** A JPEG, PNG or WebP file as Base64, and what it shows in words. */
+    image: z.strictObject({ data: z.string(), alt: text(300) }).nullable().default(null),
     /** An address, or a pin on the map. */
     location: z.union([
       z.strictObject({ address: text(500) }),
@@ -49,10 +55,11 @@ const NewEvent = z
 export const publishEvent = command({
   access: "provider",
   input: NewEvent,
+  maxBodyBytes: MAX_IMAGE_BODY_BYTES,
   async run(context, input): Promise<{
     eventId: string; occurrenceId: string; townName: string; latitude: number; longitude: number;
   }> {
-    const { db, providerId, now } = context;
+    const { transaction, services, providerId, now } = context;
     if (input.startsAt <= now) throw new CoreError("invalid_input", "in_the_past", "The Event must start in the future.");
     if (input.startsAt.getTime() > now.getTime() + MAX_DAYS_AHEAD * DAY) {
       throw new CoreError("invalid_input", "too_far_ahead", `The Event must start within ${MAX_DAYS_AHEAD} days.`);
@@ -60,37 +67,44 @@ export const publishEvent = command({
     if (input.endsAt.getTime() > input.startsAt.getTime() + MAX_DAYS_LONG * DAY) {
       throw new CoreError("invalid_input", "too_long", `The Event must not last longer than ${MAX_DAYS_LONG} days.`);
     }
+    const image = input.image && cleanImage(Buffer.from(input.image.data, "base64"));
     const place = await findPlace(context, input.location);
-
-    const event = await db.query(
-      `INSERT INTO tribeo.events (provider_id, title, description, who_is_it_for, category, min_age, max_age,
-                                  open_to_gender, language, is_free, price_note, capacity, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-      [providerId, input.title, input.description, input.whoIsItFor, input.category, input.minAge, input.maxAge,
-        input.openToGender, input.language, input.isFree, input.priceNote, input.capacity, input.notes],
-    );
-    const eventId: string = event.rows[0].id;
-    const occurrence = await db.query(
-      `INSERT INTO tribeo.occurrences (event_id, starts_at, ends_at, venue_name, address, town_name,
-                                       latitude, longitude, how_to_find_us)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-      [eventId, input.startsAt, input.endsAt, input.venueName, place.address, place.townName,
-        place.latitude, place.longitude, input.howToFindUs],
-    );
-    return {
-      eventId, occurrenceId: occurrence.rows[0].id,
-      townName: place.townName, latitude: place.latitude, longitude: place.longitude,
-    };
+    const save = (imagePath: string | null) => transaction(async (db) => {
+      const event = await db.query(
+        `INSERT INTO tribeo.events (provider_id, title, description, who_is_it_for, category, min_age, max_age,
+                                    open_to_gender, language, is_free, price_note, capacity, notes, image_path, image_alt)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+        [providerId, input.title, input.description, input.whoIsItFor, input.category, input.minAge, input.maxAge,
+          input.openToGender, input.language, input.isFree, input.priceNote, input.capacity, input.notes,
+          imagePath, input.image?.alt ?? null],
+      );
+      const eventId: string = event.rows[0].id;
+      const occurrence = await db.query(
+        `INSERT INTO tribeo.occurrences (event_id, starts_at, ends_at, venue_name, address, town_name,
+                                         latitude, longitude, how_to_find_us)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+        [eventId, input.startsAt, input.endsAt, input.venueName, place.address, place.townName,
+          place.latitude, place.longitude, input.howToFindUs],
+      );
+      return {
+        eventId, occurrenceId: occurrence.rows[0].id,
+        townName: place.townName, latitude: place.latitude, longitude: place.longitude,
+      };
+    });
+    if (!image) return save(null);
+    return withStoredImage({
+      storage: services.images, image, transaction, whereUsed: "SELECT 1 FROM tribeo.events WHERE image_path = $1",
+    }, save);
   },
 });
 
-async function findPlace({ db, services }: Context<"provider">, location: z.output<typeof NewEvent>["location"]) {
+async function findPlace({ transaction, services }: Context<"provider">, location: z.output<typeof NewEvent>["location"]) {
   if ("address" in location) {
     const found = await services.geocoder.geocode(location.address);
     if (!found) throw new CoreError("not_found", "address_not_found", "This address was not found.");
     return { address: location.address, ...found };
   }
-  return { address: null, ...location, townName: await nearestTown(db, location) };
+  return { address: null, ...location, townName: await transaction((db) => nearestTown(db, location)) };
 }
 
 async function nearestTown(db: ClientBase, pin: { latitude: number; longitude: number }): Promise<string> {

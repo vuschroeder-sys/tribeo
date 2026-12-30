@@ -1,0 +1,52 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=common.css><script src=common.js></script><script src=round2.js></script>
+<link rel=stylesheet href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=block">
+<style>
+:root{--rust:#a8432d;--grey:#e6e4e0;--slate:#28343a;--ink:#20282c}
+.phone{font-family:Jost;background:var(--grey);color:var(--ink)}
+.status{position:relative;z-index:3}.event .status{color:#fff}
+.band{position:relative;overflow:hidden;width:100%}
+.band>svg.sil{position:absolute;left:0;bottom:0;width:100%;display:block}
+.r{background:var(--rust);color:#fff}.g{background:#e6e4e0;color:var(--ink)}.s{background:var(--slate);color:#fff}
+.r .l1{fill:#963823}.r .l2{fill:#842e1b}.g .l1{fill:#d6d3ce}.g .l2{fill:#c8c5bf}.s .l1{fill:#1f2a2f}.s .l2{fill:#172025}
+.c{position:relative;z-index:1}
+.circ{border:1.500px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
+nav{z-index:5;background:var(--slate);color:#c3cacd;height:70px}nav .on{color:#fff}nav span{font-weight:400;font-size:13.500px}nav .on{font-weight:500}
+.search .head{padding:0 24px;height:78px}.lab{font-size:17px}.big{font-weight:300;font-size:50px;line-height:1;letter-spacing:-1px}
+.cal{padding:0 18px;font-size:18px;height:204px;align-content:start}.cal i{height:33px;margin:1px 0}.cal .wd{height:24px;font-size:14px;color:#555f63}
+.in{background:#d3cfc8}.from,.to{background:var(--rust);color:#fff;font-weight:500}
+.cb{height:54px}.cb .c{height:100%;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:19px}
+.cb .circ{width:34px;height:34px}.cb.on .c{font-weight:500}.cb.on .circ{background:#fff;color:var(--ink);border-color:#fff}.cb.g.on .circ{background:var(--ink);color:#fff;border-color:var(--ink)}
+.go{height:56px;background:#fff;color:var(--ink);font-size:20px;font-weight:500;display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-top:0}
+.fh{padding:0 24px 0;height:124px}.top{display:flex;justify-content:space-between;align-items:center;font-size:16px;height:36px}.top span{display:flex;gap:4px;align-items:center;margin-left:-7px}
+.fh h1{font-weight:300;font-size:33px;line-height:1.1;margin:2px 0 8px;letter-spacing:-.5px}
+.sw{display:flex;gap:20px;font-size:16px}.sw span{padding-bottom:5px}.sw .on{border-bottom:3px solid var(--rust);font-weight:500}
+.ev{height:166px}.ev .c{padding:11px 24px;height:100%}
+.ev .num{font-weight:300;font-size:58px;line-height:.9;letter-spacing:-2px}.ev .t{font-size:22px;font-weight:500;line-height:1.15;margin-top:7px}.ev .m{font-size:16px;line-height:1.3}
+.ev .ht{position:absolute;right:22px;top:14px}.ev .circ{position:absolute;right:20px;bottom:16px;width:40px;height:40px}
+.ev .lk{position:absolute;right:58px;top:16px;font-size:15px}
+.event .hero{height:342px;margin-top:-44px;padding-top:44px}.hero .top{padding:0 24px}.hero .c{padding:0 24px}
+.hero .num{font-weight:300;font-size:120px;line-height:.86;letter-spacing:-6px;margin:4px 0 8px -4px}.hero h1{font-size:32px;font-weight:500;line-height:1.05;margin-top:8px}
+.det{padding:14px 24px 0;height:190px;font-size:16.500px;line-height:1.38}.det b{font-weight:500}.det .two{display:flex;justify-content:space-between;margin-bottom:9px}
+.gu{height:236px}.gu .c{padding:12px 24px}.gu h2{font-weight:400;font-size:19px;margin-bottom:9px}
+.ks{display:flex;justify-content:space-between}.k{text-align:center;font-size:15px;width:78px}.k .circ{width:60px;height:60px;margin:0 auto 4px;position:relative}.k.on{font-weight:500}.k.on .circ{background:#fff;color:var(--slate)}
+.ab{display:flex;gap:7px;margin-top:6px}.ab span{flex:1;text-align:center;border:1.500px solid #8b979c;height:36px;line-height:33px;font-size:15.500px}.ab .on{background:#fff;color:var(--slate);border-color:#fff;font-weight:500}
+.im{position:absolute;bottom:0;height:116px}.im .c{display:flex;justify-content:space-between;align-items:center;padding:16px 24px 0;font-size:34px;font-weight:300}.im small{display:block;font-size:16px;font-weight:400}.im .circ{width:52px;height:52px}
+</style><body><script>
+// Silhouettes: one place per category, two layers. Drawn by code.
+const rnd=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+const roofs=(seed,h,b)=>{const r=rnd(seed);let x=-10,d=`M-10 200`;while(x<430){const w=34+r()*44,y=200-b-r()*h,k=r();d+=k<.55?`L${x} ${y+16}L${x+w/2} ${y-6}L${x+w} ${y+16}`:k<.8?`L${x} ${y}L${x+w} ${y}`:`L${x} ${y+14}L${x+w*.35} ${y+14}L${x+w*.35} ${y-14}L${x+w*.5} ${y-34}L${x+w*.65} ${y-14}L${x+w*.65} ${y+14}L${x+w} ${y+14}`;x+=w}return d+'L430 200Z'};
+const wave=(seed,h,b,n)=>{const r=rnd(seed);let d=`M0 200L0 ${200-b}`;const w=400/n;for(let i=0;i<n;i++){d+=`Q${i*w+w/2} ${200-b-h*(.6+r()*.8)} ${(i+1)*w} ${200-b-r()*6}`}return d+'L400 200Z'};
+const pts=(seed,h,b,n)=>{const r=rnd(seed);let d='M0 200';for(let i=0;i<=n;i++)d+=`L${i*400/n} ${200-b-(i%2?h*(.6+r()*.6):r()*h*.3)}`;return d+'L400 200Z'};
+const blocks=(seed,h,b)=>{const r=rnd(seed);let x=0,d='M0 200';while(x<400){const w=14+r()*30,y=200-b-r()*h;d+=`L${x} ${y}L${x+w} ${y}`;x+=w}return d+'L400 200Z'};
+const sil=(a,b)=>`<svg class="sil" viewBox="0 0 400 200"><path class="l1" d="${a}"/><path class="l2" d="${b}"/></svg>`;
+const S=[sil(wave(3,30,20,7),wave(9,20,8,11)),sil(roofs(5,16,22),roofs(11,10,6)),sil(pts(4,34,14,7),pts(8,22,4,9)),sil(blocks(6,26,14),blocks(19,18,4)),sil(blocks(23,34,12),blocks(31,20,2)),sil(roofs(41,10,18),roofs(47,8,2)),sil(pts(13,30,10,12),wave(5,16,4,5)),sil(wave(17,24,18,4),wave(29,18,6,6))];
+const seq=['s','r','g','s','r','g','s','r'];
+show3(`<div class="head"><div class="lab">Fri 8 to Sun 17</div><div class="big">January 2027</div></div><div class="cal">${cal()}</div>
+${CATS.map((c,i)=>{const on=PICKED.includes(i);return `<div class="band cb ${seq[i]} ${on?'on':''}">${S[i]}<div class="c">${c}<span class="circ">${on?tick(19):ln(CI[i],20)}</span></div></div>`}).join('')}<div class="go">Show Events ${arrow}</div>`,
+`<div class="fh"><div class="top"><span>${back}Fri 8 to Sun 17 Jan</span>Brückstadt, 10 km</div><h1>Ausgehen & Geselliges</h1><div class="sw">${TABS.map((t,i)=>`<span class="${i?'':'on'}">${t}</span>`).join('')}</div></div>
+${EVENTS.map((e,i)=>`<div class="band ev ${['r','g','s','r','g'][i]}">${sil(roofs(50+i*7,26,46),roofs(90+i*5,20,16))}<div class="c"><div class="lab">${e.wd}, ${e.t}</div><div class="num">${e.d}</div><div class="t">${e.title}</div><div class="m">${e.prov} · ${e.price}</div>${e.liked?'<div class="lk">Provider you like</div>':''}<div class="ht">${heart(e.heart||0)}</div><div class="circ">${arrow}</div></div></div>`).join('')}`,
+`<div class="band hero r">${sil(roofs(52,40,64),roofs(97,30,20))}<div class="top c"><span>${back}Ausgehen</span>${heart(0,'currentColor',28)}</div><div class="c"><div class="lab">Tuesday, ${EV.time}</div><div class="num">12</div><div class="lab">January</div><h1>${EV.title}</h1></div></div>
+<div class="det g"><div class="two"><div><b>${EV.prov}</b><br>${EV.addr}</div><div style="text-align:right"><b>${EV.price}</b><br>${EV.lang}</div></div>${EV.desc}<br><b>${EV.who}</b></div>
+<div class="band gu s"><div class="c"><h2>Bringing Guests?</h2><div class="ks">${['child','partner','friend','other'].map(k=>`<div class="k ${k=='child'||k=='friend'?'on':''}"><span class="circ">${ln(G[k],30,1.500)}</span>${k[0].toUpperCase()+k.slice(1)}</div>`).join('')}</div><div style="font-size:15.500px;margin-top:9px">Age of the child</div><div class="ab">${['0–2','3–5','6–9','10–13','14–17'].map(a=>`<span class="${a=='10–13'?'on':''}">${a}</span>`).join('')}</div></div></div>
+<div class="band im r"><div class="c"><div>I’m going<small>with 1 child and 1 friend</small></div><span class="circ">${arrow}</span></div></div>`);
+</script>

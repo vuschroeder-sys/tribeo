@@ -1,0 +1,69 @@
+import type { EventLine } from "../data/api.ts";
+import { dayOf, shortDay, whenText } from "../dates.ts";
+import { to } from "../router.ts";
+import { useAnswer } from "../store.tsx";
+import { moment, PageTitle, ReportTable, Table, Waiting } from "../ui.tsx";
+
+export function EventTable({ caption, events }: { caption: string; events: EventLine[] }) {
+  return (
+    <Table caption={caption} heads={["Event", "Provider", "Published", "Next date", "Open Reports"]} rows={events.map((event) => ({
+      key: event.eventId,
+      cells: [
+        <><a href={to("event", event.eventId)}>{event.title}</a> <span className="kind">{event.category}</span></>, event.providerName, moment(event.publishedAt),
+        event.nextStartsAt ? moment(event.nextStartsAt) : "None left", event.openReports ? <strong>{event.openReports}</strong> : "0",
+      ],
+    }))} />
+  );
+}
+
+export function EventsScreen() {
+  const { answer, refusal } = useAnswer("events", (api) => api.getEvents({}));
+  if (!answer) return <Waiting refusal={refusal} />;
+  return (
+    <>
+      <PageTitle>Events</PageTitle>
+      <p className="lead">Newest first. An Event needs a real service or programme, a fixed time and a fixed place. Look out for those that have none.</p>
+      <EventTable caption="All Events, newest first" events={answer.events} />
+    </>
+  );
+}
+
+export function EventScreen({ eventId, fromReport }: { eventId: string; fromReport: string | undefined }) {
+  const { answer: event, refusal } = useAnswer(`event ${eventId}`, (api) => api.getEvent({ eventId }));
+  if (!event) return <Waiting refusal={refusal} />;
+  const isOpen = (occurrence: (typeof event.occurrences)[number]) => !occurrence.isCancelled && new Date(occurrence.startsAt) > new Date();
+  const report = fromReport ?? "";
+  return (
+    <>
+      <PageTitle back={fromReport ? { href: to("report", fromReport), label: "Back to the Report" } : { href: to("events"), label: "Events" }}>{event.title}</PageTitle>
+      <div className="with-picture">
+        <dl className="facts">
+          <dt>Provider</dt><dd><a href={to("login", event.provider.loginId)}>{event.provider.name}</a></dd>
+          <dt>Published</dt><dd>{moment(event.publishedAt)}</dd>
+          <dt>Category</dt><dd>{event.category}</dd>
+          <dt>Description</dt><dd className="as-typed">{event.description}</dd>
+          <dt>Who it is for</dt><dd>{event.whoIsItFor}</dd>
+          <dt>Language</dt><dd>{event.language}</dd>
+          <dt>Price</dt><dd>{event.priceNote ?? "Free"}</dd>
+          {event.notes && <><dt>Good to know</dt><dd className="as-typed">{event.notes}</dd></>}
+        </dl>
+        {event.image && <img src={event.image.url} alt={event.image.alt} />}
+      </div>
+      <h2>Dates</h2>
+      <Table caption="Dates of this Event" heads={["When", "Where", "Accepted", "Action"]} rows={event.occurrences.map((occurrence) => ({
+        key: occurrence.occurrenceId,
+        cells: [
+          whenText(occurrence.startsAt, occurrence.endsAt), `${occurrence.venueName}, ${occurrence.address}`, occurrence.acceptedCount,
+          occurrence.isDeleted ? "Deleted by an Admin" : occurrence.isCancelled ? "Cancelled by the Provider" : !isOpen(occurrence) ? "Over"
+            : <a href={to("delete", "occurrence", eventId, occurrence.occurrenceId, report)}>Delete only this date …<span className="unseen"> {shortDay(dayOf(occurrence.startsAt))}</span></a>,
+        ],
+      }))} />
+      <h2>Reports</h2>
+      {event.reports.length ? <ReportTable caption="Reports about this Event" reports={event.reports} /> : <p>None.</p>}
+      <div className="actions start">
+        <a className="button line" href={to("file", "event", eventId)}>File a Report …</a>
+        <a className="button danger" href={to("delete", "event", eventId, "", report)}>Delete the Event …</a>
+      </div>
+    </>
+  );
+}

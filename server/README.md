@@ -1,6 +1,6 @@
 # Tribeo server
 
-The application core, its database and a small HTTP entry point (`docs/adr/0006`). Runs on this computer only so far: sign-in, email and geocoding are local stand-ins.
+The application core, its database and a small HTTP entry point (`docs/adr/0006`). Runs on this computer only so far: sign-in, email, geocoding, image storage and the AI are local stand-ins.
 
 ## Try it
 
@@ -13,7 +13,7 @@ Needs Node 22.18 or newer. Docker is not needed.
 
 To look at the data in a database app, connect to host `localhost`, port `54329`, database `tribeo`, user `postgres`, password `local`. The tables are in the schema `tribeo`.
 
-Every made-up Login has the password `made-up-data`: `user1@made-up.example` to `user40@made-up.example`, and Providers such as `ankerbar@made-up.example`.
+Every fourth User (`user4`, `user8` and so on) looks for a Pair; their portraits are drawings, taken from the app. Every made-up Login has the password `made-up-data`: `user1@made-up.example` to `user40@made-up.example`, and Providers such as `ankerbar@made-up.example`.
 
 ## Checks
 
@@ -22,25 +22,68 @@ Every made-up Login has the password `made-up-data`: `user1@made-up.example` to 
 
 ## How it is built
 
-- `src/operations.ts` lists every command and query. Each says who may use it (`anyone`, `login`, `user`, `provider`); the core does not start if one does not.
-- `src/core` runs them: access first, then the input check, then the action in one transaction. Queries run read-only.
+- `src/operations.ts` lists every command and query. Each says who may use it (`anyone`, `login`, `user`, `provider`, `schedule`); the core does not start if one does not.
+- `src/core` runs them: access first, then the input check, then the action. An action opens short transactions itself and calls outside services only outside of them, so that a slow service never holds a database connection. In queries the transactions are read-only.
 - `src/modules` holds what they do. Who may go to which Event is one rule, `IS_ELIGIBLE` in `event-card.ts`.
-- `src/core/services.ts` describes what comes from outside companies. `src/local` holds the stand-ins, which refuse to run unless `TRIBEO_MODE` is `local`, the database is on this computer, `NODE_ENV` is not `production` and the program is not on Cloud Run.
-- `src/http.ts`: `POST /commands/<name>` and `POST /queries/<name>`, JSON in and out, the access token as `Authorization: Bearer <token>`. A refusal is `{ "error": { code, reason, message } }`.
+- `src/core/services.ts` describes what comes from outside companies, and `src/matching` asks the AI. `src/local` holds the stand-ins, which refuse to run unless `TRIBEO_MODE` is `local`, the database is on this computer, `NODE_ENV` is not `production` and the program is not on Cloud Run.
+- `src/http.ts`: `POST /commands/<name>` and `POST /queries/<name>`, JSON in and out, the access token as `Authorization: Bearer <token>`. What is declared for the `schedule` cannot be reached this way; `src/main.ts` runs it every minute. A refusal is `{ "error": { code, reason, message } }`.
 - Tables are defined in `migrations/`. Once a migration has been shared, change the tables through a new file, never by editing the old one.
 
 ## Signing in
 
 Registering takes only an email address. The link in the email opens a page where the password is chosen; opening it alone confirms nothing, because mail scanners open links too. So nobody can put their own password on someone else's address. Registering again sends a further link. All links work for 24 hours or until one of them has confirmed the address. `src/core/services.ts` says how Supabase will do this.
 
+## Feed Request
+
+`judgeFeedRequest` reduces the Feeds of a Search to what fits the User's words. By default a stand-in answers that only compares words; it costs nothing and sends nothing. The real Jev is used only with `TRIBEO_JUDGE=jev` and the key in `TYPESAFE_API_KEY`; a key alone changes nothing. It costs money and sends the text to TypeSafe. The answer says which of the two judged. Kept is only the model, the time, the tokens and the kind of failure of each call, in `ai_calls`. When the texts of the Events are too long together, the judge is asked again with the first half of them.
+
+## Event images
+
+JPEG, PNG or WebP, at most 5 MB. At most five uploads are read at once, one per Login, and only after the access token was checked. `src/modules/image.ts` copies only the parts of a file that are needed to show it, so the place, the time and the camera are left behind. On this computer the images are kept in the database and served under `/images/`. The photos of the made-up Events are in `scripts/photos`; all are CC0, authors and sources are in `app/design/source/PHOTOS.md`.
+
+## Meeting people
+
+First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Reports are still to come.
+
+- Others in a chat see a first name, a photo and an id that differs in every chat, so nobody can be recognised by it from one Event to the next.
+- Picking Get in touch joins the Event Chat. Joining is possible until the Event ends, writing until 24 hours after that. Then the chat cannot be opened any more, and the clock deletes it with its messages and the Intents. The chat of a cancelled Event is gone at once.
+- Someone who leaves the chat takes the photo back; the first name stays with what they wrote. Someone who withdraws from the Event also takes back what they wrote. When an account is deleted, its messages stay without a name until the chat is deleted.
+- A User account at the same Login as the Provider cannot pick an Intent at that Provider's Events, because Providers only ever see how many are going.
+- Photos of Users go through the same check as Event images. Their addresses are signed by the core, given only to people who may see the photo, and work for 15 to 30 minutes. Each time one is opened, the core checks that both people are still in the chat and that it is still the same photo.
+
+### Pairing
+
+- It needs a photo, a Pairing Profile and a Membership; Dating also needs the consent to dating and a Dating Section. During the launch phase (`launch_phase` in the table `settings`) everyone who asks gets a Membership for free.
+- `runPairingCycles` looks for Pairs at every Event where someone has just started looking or was last looked for 24 hours ago, until the Event starts. After a failed call to the judge it tries again ten minutes later. Only one cycle runs per Event at a time (`pairing_runs`); one that crashed blocks its Event for ten minutes at most. Locally the clock does this every minute.
+- SQL first leaves out everyone whom a wish rules out: gender, age, a shared language, and for Dating aim, height and physique, always in both directions. Only the year of birth is known, so either of two ages may fit. The judge then reads the texts of the rest, never a name, an id or a wish.
+- Its answers are kept in `pair_judgments` and used again until one of the two changes their text. The judge is asked about the same two at most once a day and Event; after a change they wait until then. The answers are deleted together with the chats, those for Dating as soon as one of the two takes back the consent.
+- With both Intents the best score of either comes first. Nobody has two open Pairs at one Event, and the same two never meet twice there.
+- `endOverduePairs` ends a Pair after 24 hours unless both wrote. Opting out, withdrawing, switching Pairing off and taking back the consent to dating end it at once. The other one learns only that it ended. What stays until the chats are deleted is who was paired with whom, without the Intent.
+- By default the stand-in judge compares words. The real Jev is used under the same condition as for Feed Requests.
+
 ## Before real Users
 
 - Emails go out after the answer, so neither their duration nor a failure shows who is registered. But they wait only in memory, and each is given up after 10 seconds. Use a queue that survives a restart and does not depend on the finished request: on Cloud Run with request-based billing, access to the processor is ["disabled or severely limited"](https://cloud.google.com/run/docs/tips/general) once a request is answered, so emails could be delayed or lost.
 - Starting a Login takes slightly different work for known and unknown addresses. Do that after the answer as well.
 - The confirmation token is in the web address, so request logs could contain working links. Keep it out of them.
-- `registerLogin`, `confirmEmail`, `signIn` and `publishEvent` call sign-in or geocoding while they hold a database connection. A slow outside service could use up all connections.
 - There is no limit yet on emails per address and per sender, nor on sign-in attempts.
-- `registerUser` takes the version of the consent text from the client. Accept only versions the server knows.
+- There is no limit on Feed Requests per User either. Each one costs money.
+- Event images can be opened by anyone who knows their long random address. That is fine because every User may see them. Users' photos must stay in a storage only the core can read.
+- An address of a User's photo works for anyone who has it, for up to 30 minutes and only while both people are in the chat. Keep these addresses out of request logs.
+- Every copy of the server must get the same `photoSecret`. Without one, each start makes its own, and addresses made by another copy do not work.
+- On Cloud Run the server sleeps when unused, so nothing would delete old chats or find Pairs. Something outside, such as Cloud Scheduler, must start `deleteOldChats`, `endOverduePairs` and `runPairingCycles` every minute, through an entrance of its own that nobody else can use.
+- There is no limit on messages per User, on acceptances per User, or on uploads per Login over time.
+- A Provider with a second Login could still accept their own Event and see who is in the chat.
+- Pairing asks the judge about the same two people at most once a day and Event, but there is no limit on what that may cost altogether.
+- Someone who opens small slow uploads again and again can still take the five places for large ones. A limit per Login over time must end that.
+- Very exact wishes for age or height tell something about whoever is found. A minimum width can be set in `src/modules/pairing-profile.ts` (`NARROWEST_AGE`, `NARROWEST_HEIGHT_CM`); none is set.
+- The questions put to the judge for Pairing are a proposal and have not been tried on Jev. The privacy notice must name the Pairing Profile as something it reads.
+- Memberships from the launch phase have no end. Before a price is switched on, they need one.
+- When an Event, a Provider, a User or a Login is deleted, its images and photos must be deleted from the storage too.
+- Images and photos that nothing uses can be left over, when the server stops in the middle of saving or the database does not answer. Delete them regularly.
+- Limit how many requests one copy of the server handles at once on Cloud Run (its "concurrency" setting). Requests of up to 100 kB are read before the access token is checked, and the limit of five uploads counts per copy.
+- Images are stored as large as they were sent, and only their structure is checked, not the pixels or the inside of a colour profile, where a text could still hide. Making them smaller and writing them anew needs a package such as `sharp`.
+- The text of the dating consent is a draft (`DATING_CONSENT_VERSIONS` in `src/modules/values.ts`).
 - Deleting a Login must also delete it at the sign-in service. Otherwise the person cannot register again, which `SPEC.md` (Login Deletion) allows.
 - Addresses that were never confirmed must be deleted after a set time.
 - Supabase's public sign-up must be switched off, so that nobody can use it past the core.

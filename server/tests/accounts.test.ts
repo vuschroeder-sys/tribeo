@@ -168,7 +168,7 @@ test("confirmation links and access tokens expire, and one does not work as the 
 
 test("a User registers with the required fields and sees them on the own profile", async () => {
   const token = await tribeo.login();
-  await tribeo.core.run("registerUser", { ...(await person()), datingConsentTextVersion: "v1" }, token);
+  await tribeo.core.run("registerUser", { ...(await person()), datingConsentTextVersion: "draft-1" }, token);
   expect(await tribeo.core.run("getMyProfile", {}, token)).toEqual({
     gender: "divers", yearOfBirth: 1980, languages: ["de", "en"], radiusKm: 25, datingConsent: true,
     town: { id: await tribeo.townId("Hamburg"), name: "Hamburg", region: "Hamburg" },
@@ -177,13 +177,13 @@ test("a User registers with the required fields and sees them on the own profile
 
 test("the 18+ declaration and the consent text are stored with their time", async () => {
   const token = await tribeo.login();
-  await tribeo.core.run("registerUser", { ...(await person()), datingConsentTextVersion: "2027-a" }, token);
+  await tribeo.core.run("registerUser", { ...(await person()), datingConsentTextVersion: "draft-1" }, token);
   const { rows } = await tribeo.pool.query(
     `SELECT u.declared_adult_at, c.purpose, c.text_version, c.given_at, c.withdrawn_at
      FROM tribeo.users u JOIN tribeo.consents c ON c.user_id = u.id WHERE u.login_id = $1`,
     [await tribeo.services.signIn.verify(token)]);
   expect(rows).toEqual([{
-    declared_adult_at: NOW, purpose: "dating", text_version: "2027-a", given_at: NOW, withdrawn_at: null,
+    declared_adult_at: NOW, purpose: "dating", text_version: "draft-1", given_at: NOW, withdrawn_at: null,
   }]);
 });
 

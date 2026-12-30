@@ -1,0 +1,172 @@
+import { addDays, berlinMoment, dayOf, today } from "../dates";
+import { type Api, ApiError, type CalendarEntry, type Category, type EventCard, type Guest } from "./api";
+import { judge } from "./demo-judge";
+import { createDemoMeeting } from "./demo-meeting";
+import { type DemoEvent, demoEvents, demoProviders } from "./demo-events";
+
+// Made-up data with the server's rules, kept in memory: a reload starts over.
+
+const me = {
+  gender: "female" as const, yearOfBirth: 1992, languages: ["de", "en"],
+  town: { id: 1, name: "Brückstadt", region: "Beispielland" }, radiusKm: 10,
+};
+const firstDay = today();
+
+interface Occurrence { id: string; event: DemoEvent; startsAt: string; endsAt: string; cancelled: boolean }
+const occurrences: Occurrence[] = demoEvents.flatMap((event) =>
+  event.inDays.map((days, index) => {
+    const day = addDays(firstDay, days);
+    const starts = berlinMoment(day, event.from);
+    let ends = berlinMoment(day, event.to);
+    if (ends <= starts) ends = berlinMoment(addDays(day, 1), event.to);
+    return {
+      id: `${event.id}-${index + 1}`, event, cancelled: event.cancelled ?? false,
+      startsAt: starts.toISOString(), endsAt: ends.toISOString(),
+    };
+  }));
+
+const likedEvents = new Set(["lange-tafel", "chorprobe"]);
+const likedProviders = new Set(["zwoelfbohnen"]);
+const accepted = new Map<string, Guest[]>([
+  ["geigenabend-1", [{ kind: "partner" }]],
+  ["repair-cafe-1", []],
+  ["eisstockschiessen-1", [{ kind: "friend" }]],
+]);
+
+const myHeads = (id: string) => (accepted.has(id) ? 1 + accepted.get(id)!.length : 0);
+/** `places` counts what was free before this User accepted anything here. */
+const isFull = ({ id, event }: Occurrence) => event.places !== undefined && myHeads(id) >= event.places;
+
+const isEligible = ({ event, startsAt }: Occurrence) => {
+  const age = Number(dayOf(startsAt).slice(0, 4)) - me.yearOfBirth;
+  return ["all", me.gender].includes(event.openToGender ?? "all")
+    && (event.category === "kids_family" || (age >= (event.minAge ?? 0) && age - 1 <= (event.maxAge ?? Infinity)));
+};
+
+function toCard(occurrence: Occurrence): EventCard {
+  const { event } = occurrence;
+  const provider = demoProviders[event.provider];
+  const likedByMe = likedProviders.has(event.provider);
+  return {
+    occurrenceId: occurrence.id, eventId: event.id, title: event.title, description: event.description,
+    whoIsItFor: event.whoIsItFor, category: event.category, minAge: event.minAge ?? 0, maxAge: event.maxAge ?? null,
+    language: event.language ?? "de", isFree: !event.price, priceNote: event.price ?? null, notes: event.notes ?? null,
+    startsAt: occurrence.startsAt, endsAt: occurrence.endsAt,
+    venueName: event.venue ?? provider.name, address: event.address ?? provider.address, townName: me.town.name,
+    latitude: 50, longitude: 10, howToFindUs: event.howToFindUs ?? null, distanceKm: event.distanceKm,
+    isFull: isFull(occurrence), isCancelled: occurrence.cancelled,
+    likedByMe: likedEvents.has(event.id), acceptedByMe: accepted.has(occurrence.id),
+    provider: { id: event.provider, name: provider.name, likeCount: provider.likes + (likedByMe ? 1 : 0), likedByMe },
+    image: event.image ?? null,
+  };
+}
+
+const soonest = (a: EventCard, b: EventCard) =>
+  a.startsAt.localeCompare(b.startsAt) || a.occurrenceId.localeCompare(b.occurrenceId);
+const likedProviderFirst = (a: EventCard, b: EventCard) =>
+  Number(b.provider.likedByMe) - Number(a.provider.likedByMe) || soonest(a, b);
+
+/** Here a cursor is the id of the last Event shown. Clients must not look inside. */
+function toPage(cards: EventCard[], pageSize = 20, after?: string) {
+  const start = after ? cards.findIndex((card) => card.occurrenceId === after) + 1 : 0;
+  const events = cards.slice(start, start + pageSize);
+  return { events, nextCursor: start + pageSize < cards.length ? events.at(-1)!.occurrenceId : null };
+}
+
+const isUpcoming = (occurrence: Occurrence) => occurrence.startsAt > new Date().toISOString() && !occurrence.cancelled;
+function find(occurrenceId: string): Occurrence {
+  const occurrence = occurrences.find(({ id }) => id === occurrenceId);
+  if (!occurrence) throw new ApiError("event_not_found", "This Event does not exist.");
+  return occurrence;
+}
+
+/** Everything a Search may show, Liked Providers first, then soonest. */
+const candidates = (from: string, to: string) =>
+  occurrences
+    .filter((o) => isUpcoming(o) && isEligible(o) && !isFull(o)
+      && dayOf(o.startsAt) >= from && dayOf(o.startsAt) <= to
+      && o.event.distanceKm <= me.radiusKm && me.languages.includes(o.event.language ?? "de"))
+    .map(toCard).sort(likedProviderFirst);
+
+const inSearch = (from: string, to: string, categories: Category[]) =>
+  candidates(from, to).filter((card) => categories.includes(card.category));
+
+const meeting = createDemoMeeting((occurrenceId) =>
+  (accepted.has(occurrenceId) ? toCard(find(occurrenceId)) : null));
+
+/** The most Events one call to the AI may judge (matching.md). */
+const MOST_CANDIDATES = 50;
+
+export const demoApi: Api = {
+  ...meeting.api,
+  standInNote: "Demo: simple word matching, not the real AI yet",
+  examplesThatFit({ texts, from, to, categories }) {
+    const cards = inSearch(from, to, categories).slice(0, MOST_CANDIDATES);
+    return texts.filter((text) => judge(text, cards).length);
+  },
+  async getMyProfile() {
+    return { ...me, datingConsent: meeting.hasDatingConsent() };
+  },
+  async search({ from, to, categories, pageSize, after }) {
+    const cards = candidates(from, to);
+    return {
+      feeds: categories.map((category) =>
+        ({ category, ...toPage(cards.filter((card) => card.category === category), pageSize, after) })),
+    };
+  },
+  async judgeFeedRequest({ text, from, to, categories }) {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    // The only way to see this state in the demo: send the single word "Störung".
+    if (text.trim().toLowerCase() === "störung") throw new ApiError("judge_unavailable", "The AI cannot be reached right now.");
+    const cards = inSearch(from, to, categories);
+    const fitting = judge(text, cards.slice(0, MOST_CANDIDATES));
+    return {
+      feeds: categories.map((category) =>
+        ({ category, events: fitting.filter((card) => card.category === category), nextCursor: null })),
+      onlySoonest: cards.length > MOST_CANDIDATES ? MOST_CANDIDATES : null,
+      provenance: { model: "demo-word-matching", judgedAt: new Date().toISOString(), inputTokens: 0 },
+    };
+  },
+  async getLikedFeed({ pageSize, after }) {
+    const cards = occurrences.filter((o) => isUpcoming(o) && isEligible(o)).map(toCard)
+      .filter((card) => card.likedByMe || card.provider.likedByMe).sort(soonest);
+    return toPage(cards, pageSize, after);
+  },
+  async getCalendar() {
+    const now = new Date().toISOString();
+    const entries: CalendarEntry[] = occurrences.filter((o) => accepted.has(o.id) && o.endsAt > now)
+      .map((o) => ({ ...toCard(o), guests: accepted.get(o.id)! })).sort(soonest);
+    return { entries };
+  },
+  async likeEvent({ eventId }) {
+    likedEvents.add(eventId);
+    return {};
+  },
+  async unlikeEvent({ eventId }) {
+    likedEvents.delete(eventId);
+    return {};
+  },
+  async likeProvider({ providerId }) {
+    likedProviders.add(providerId);
+    return {};
+  },
+  async unlikeProvider({ providerId }) {
+    likedProviders.delete(providerId);
+    return {};
+  },
+  async acceptEvent({ occurrenceId, guests }) {
+    const occurrence = find(occurrenceId);
+    if (!isUpcoming(occurrence)) throw new ApiError("event_started", "This Event has already started.");
+    if (!isEligible(occurrence)) throw new ApiError("event_not_available", "This Event is not available to you.");
+    if (occurrence.event.places !== undefined && 1 + guests.length > occurrence.event.places) {
+      throw new ApiError("event_full", "There are not enough places left.");
+    }
+    accepted.set(occurrenceId, guests);
+    return {};
+  },
+  async withdrawAcceptance({ occurrenceId }) {
+    accepted.delete(occurrenceId);
+    meeting.forget(occurrenceId);
+    return {};
+  },
+};

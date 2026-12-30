@@ -1,3 +1,5 @@
+import type { Judge } from "../matching/judge.ts";
+
 // What the core needs from outside companies. Each has a local stand-in in src/local;
 // the real ones (Supabase, Brevo, a geocoder still to be chosen) will fill the same interfaces.
 
@@ -52,8 +54,34 @@ export interface Geocoder {
   geocode(address: string): Promise<{ latitude: number; longitude: number; townName: string } | null>;
 }
 
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export interface Image {
+  type: (typeof IMAGE_TYPES)[number];
+  bytes: Uint8Array;
+}
+
+/** Keeps the pictures of Events under a random path. Whoever knows the address of a picture can open it. */
+export interface ImageStorage {
+  save(image: Image): Promise<{ path: string }>;
+  remove(path: string): Promise<void>;
+  /** Made from the path alone, without asking the service. */
+  urlOf(path: string): string;
+}
+
+/** Keeps Users' photos. Nobody can open one here directly: the core reads it and decides who gets it. */
+export interface PhotoStorage {
+  save(image: Image): Promise<{ path: string }>;
+  read(path: string): Promise<Image | null>;
+  remove(path: string): Promise<void>;
+}
+
 export interface Services {
   signIn: SignInService;
   email: EmailService;
   geocoder: Geocoder;
+  images: ImageStorage;
+  photos: PhotoStorage;
+  judge: Judge;
+  /** Told to the User with every judged Feed Request. */
+  judgedBy: "stand_in" | "ai";
 }

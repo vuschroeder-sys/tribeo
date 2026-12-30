@@ -1,0 +1,22 @@
+[
+{"id": "rq01", "text": "was Nettes am Abend", "kinds": ["short", "vague", "time of day"]},
+{"id": "rq02", "text": "etwas Sportliches heute Abend mit einer Freundin, nichts zu Lautes", "kinds": ["exclusion", "time of day"]},
+{"id": "rq03", "text": "Was kann ich am Samstagvormittag mit meiner Tochter (7) draußen machen?", "kinds": ["child", "time of day"]},
+{"id": "rq04", "text": "Jazz", "kinds": ["short"]},
+{"id": "rq05", "text": "Ich bin vor ein paar Wochen nach Hamburg gezogen und kenne hier noch fast niemanden. Ich suche etwas, bei dem man leicht mit anderen ins Gespräch kommt, auch wenn man allein kommt. Bitte keine Clubs und nichts, wo man nur still dasitzt und zuhört.", "kinds": ["long", "exclusion"]},
+{"id": "rq06", "text": "wir wollen abends was zusammen unternehmen, aber kein Alkohol, auch nicht drumherum", "kinds": ["exclusion", "time of day"]},
+{"id": "rq07", "text": "kochkrus oder weinprobe am wochende", "kinds": ["typos", "two wishes", "time of day"]},
+{"id": "rq08", "text": "Konzert, aber bitte mit Sitzplätzen, ich kann nicht lange stehen", "kinds": ["exclusion"]},
+{"id": "rq09", "text": "Fallschirmspringen oder Bungee", "kinds": ["short", "nothing fits", "two wishes"]},
+{"id": "rq10", "text": "Ich bin Rentner und suche unter der Woche tagsüber etwas mit Bewegung, aber bitte nichts Anstrengendes.", "kinds": ["exclusion", "time of day"]},
+{"id": "rq11", "text": "es regnet, was machen wir mit zwei kindern (3 und 5) drinnen", "kinds": ["child"]},
+{"id": "rq12", "text": "Leute aus der IT kennenlernen, keine Verkaufsveranstaltung", "kinds": ["exclusion"]},
+{"id": "rq13", "text": "was kreatives mit den händen, malen oder töpfern oder so", "kinds": ["vague", "two wishes"]},
+{"id": "rq14", "text": "Ich möchte tanzen gehen, bin aber Anfängerin und komme ohne Partner. Es sollte also ein Kurs dabei sein oder jemand, der einem die Schritte zeigt, und ich möchte nicht den ganzen Abend am Rand stehen.", "kinds": ["long"]},
+{"id": "rq15", "text": "Natur und Tiere, aber bitte ohne Kindergruppen", "kinds": ["exclusion"]},
+{"id": "rq16", "text": "Ich würde mich gern ehrenamtlich engagieren, am liebsten für die Umwelt oder für alte Menschen.", "kinds": ["two wishes"]},
+{"id": "rq17", "text": "Eishockey gucken oder selber Schlittschuh laufen", "kinds": ["nothing fits", "two wishes"]},
+{"id": "rq18", "text": "hab lust auf techno zum tanzn aber nich bis in die puppen", "kinds": ["typos", "exclusion", "time of day"]},
+{"id": "rq19", "text": "Englisch oder Spanisch sprechen üben, kosten soll es nichts", "kinds": ["two wishes", "exclusion"]},
+{"id": "rq20", "text": "Vortrag oder Lesung, keine Politik, Beginn am liebsten vor 20 Uhr", "kinds": ["two wishes", "exclusion", "time of day"]}
+]

@@ -11,8 +11,8 @@ export interface CalendarEntry extends EventCard {
 export const getCalendar = query({
   access: "user",
   input: z.strictObject({}),
-  async run({ db, userId, now }): Promise<{ entries: CalendarEntry[] }> {
-    const cards = await readCards(db, userId, {
+  run: ({ transaction, userId, now, services }): Promise<{ entries: CalendarEntry[] }> => transaction(async (db) => {
+    const cards = await readCards(db, userId, services.images, {
       where: `${ACCEPTED} AND o.ends_at > $2`, orderBy: "o.starts_at, o.id", values: [now],
     });
     const { rows } = await db.query(
@@ -26,5 +26,5 @@ export const getCalendar = query({
         .filter((row) => row.occurrenceId === occurrenceId)
         .map(({ kind, ageBand }) => (kind === "child" ? { kind, ageBand } : { kind }));
     return { entries: cards.map((card) => ({ ...card, guests: guestsAt(card.occurrenceId) })) };
-  },
+  }),
 });

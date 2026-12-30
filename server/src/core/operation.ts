@@ -1,5 +1,7 @@
 import type { ClientBase } from "pg";
 import type { z } from "zod";
+import type { JudgeError, Provenance } from "../matching/judge.ts";
+import type { PhotoLinks } from "./photo-links.ts";
 import type { Email, Services } from "./services.ts";
 
 /**
@@ -8,8 +10,9 @@ import type { Email, Services } from "./services.ts";
  * - login: signed in, with or without an account
  * - user: signed in and the Login owns a User account
  * - provider: signed in and the Login owns a Provider account
+ * - schedule: nobody; only the clock, through Core.runScheduled
  */
-export const ACCESS = ["anyone", "login", "user", "provider"] as const;
+export const ACCESS = ["anyone", "login", "user", "provider", "schedule"] as const;
 export type Access = (typeof ACCESS)[number];
 
 /** The ids the core has checked. A handler acts for these and never for an id from the input. */
@@ -18,15 +21,30 @@ type Caller = {
   login: { loginId: string };
   user: { loginId: string; userId: string };
   provider: { loginId: string; providerId: string };
+  schedule: {};
 };
 
 export type Context<A extends Access> = Caller[A] & {
-  /** Inside the transaction of this command or query. */
-  db: ClientBase;
+  /**
+   * The way to the database: everything in one call is saved together or not at all. Keep it short
+   * and call no service in it, because it holds one of the few database connections. An operation
+   * that asks an outside service does so before, after or between its transactions.
+   */
+  transaction<T>(action: (db: ClientBase) => Promise<T>): Promise<T>;
+  /** When the operation began. One time for everything it does. */
   now: Date;
-  services: Pick<Services, "signIn" | "geocoder">;
-  /** Sends once the command has been saved. The command neither waits for it nor learns whether it worked. */
+  /** The time at this moment. For an operation that waits for an outside service in between. */
+  timeNow(): Date;
+  services: Omit<Services, "email">;
+  /** Sends once the command has succeeded. The command neither waits for it nor learns whether it worked. */
   sendEmail(email: Email): void;
+  /**
+   * Notes a call to the AI for the cost, also a failed one: model, time, tokens and the kind of
+   * failure, never the text or who asked. Queries may use it too.
+   */
+  recordAiCall(purpose: "feed_request" | "pairing", result: Provenance | JudgeError): Promise<void>;
+  /** Makes and checks the addresses of Users' photos. Make one only for someone who may see the photo. */
+  photoLinks: PhotoLinks;
   /** Where the links in emails lead to. */
   publicUrl: string;
 };
@@ -35,6 +53,10 @@ export interface Operation<A extends Access = Access, I extends z.ZodType = z.Zo
   kind: "command" | "query";
   access: A;
   input: I;
+  /** Not offered to clients by its name; http.ts uses it for something else. */
+  internal?: boolean;
+  /** How large a request over HTTP may be, when the usual limit is too low. */
+  maxBodyBytes?: number;
   run(context: Context<A>, input: z.output<I>): Promise<O>;
 }
 

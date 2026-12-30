@@ -1,4 +1,6 @@
-export type ErrorCode = "invalid_input" | "not_signed_in" | "not_allowed" | "not_found" | "conflict";
+export type ErrorCode = "invalid_input" | "not_signed_in" | "not_allowed" | "not_found" | "conflict"
+  /** Something outside Tribeo does not answer. Trying again later may work. */
+  | "unavailable";
 
 /** A refusal the client may see. Anything else that goes wrong stays inside the server. */
 export class CoreError extends Error {

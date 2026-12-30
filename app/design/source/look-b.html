@@ -1,0 +1,37 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=common.css><script src=common.js></script><link rel=stylesheet href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Public+Sans:wght@400;500;600&display=block">
+<style>
+:root{--ink:#17294d;--red:#b9252b;--line:#b9c6dc;--mute:#4d5c7a}
+.phone{font-family:'Public Sans';color:var(--ink);background:#fbfcfe}
+h1,h2,.num,.title,.cal,.go{font-family:Newsreader;font-weight:500}
+.pad{padding:0 26px}
+h1{font-size:36px;line-height:1.1;margin:8px 0 14px;letter-spacing:-.4px}
+h2{font-size:22px;display:flex;justify-content:space-between;align-items:baseline}
+h2 span{font:400 14px 'Public Sans';color:var(--mute)}
+.cal{margin:4px 0 20px;font-size:20px;border-bottom:1px solid var(--line)}
+.cal i{height:41px;border-top:1px solid var(--line);position:relative}.cal .wd{height:26px;font:500 13px 'Public Sans';color:var(--mute);border:0}
+.cal .su{color:var(--red)}
+.in::before{content:'';position:absolute;inset:7px 0;background:#d8e4f8}.cal b{position:relative}
+.from::before{left:7px;border-radius:14px 0 0 14px}.to::before{right:7px;border-radius:0 14px 14px 0}
+.from b,.to b{font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.cats{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;margin-top:6px}
+.cat{height:51px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;line-height:1.2}
+.cat u{width:20px;height:20px;border:1.5px solid var(--ink);border-radius:3px;flex:none}
+.go{border-top:1px solid var(--line);padding-top:13px;font:500 15px 'Public Sans';color:var(--mute);text-align:center}
+nav{background:#fbfcfe;border-top:1px solid var(--line);color:var(--mute)}nav .on{color:var(--ink)}nav .on svg{stroke-width:2.8}
+.top{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:500;height:36px}.top span{display:flex;align-items:center;gap:4px;margin-left:-7px}
+.feed h1{font-size:32px;margin:6px 0 10px}
+.sw{display:flex;gap:20px;font-size:15px;font-weight:500;color:var(--mute);border-bottom:1px solid var(--line);white-space:nowrap}
+.sw span{padding-bottom:9px}.sw .on{color:var(--ink);box-shadow:inset 0 -3px var(--ink);font-weight:600}
+.sec{font-size:14px;font-weight:600;padding:13px 0 0;display:flex;gap:6px;align-items:center}
+.row{display:flex;padding:12px 0 14px;border-bottom:1px solid var(--line);gap:16px}
+.date{width:50px;flex:none;font-size:14px;font-weight:500;line-height:1.25}.num{display:block;font-size:40px;line-height:.95}
+.date.s{color:var(--red)}
+.tx{flex:1;font-size:15px;line-height:1.42}.title{font-size:22px;line-height:1.12;margin-bottom:4px}
+.tx em{font-style:normal;color:var(--mute)}
+</style><body><script>
+const row=e=>`<div class="row"><div class="date ${e.wd=='Sun'?'s':''}"><span class="num">${e.d}</span>${e.wd}</div><div class="tx"><div class="title">${e.title}</div>${e.t} · ${e.prov} · ${e.price}<br><em>${e.who}</em></div>${heart(e.heart,e.heart?'#b9252b':'#17294d')}</div>`;
+show(`<div class="pad"><h1>When are you free?</h1><h2>January 2027 <span>Fri 8 to Sun 17</span></h2><div class="cal">${cal()}</div>
+<h2>What kind of Event? <span>Pick at least one</span></h2><div class="cats">${CATS.map(c=>`<div class="cat"><u></u>${c}</div>`).join('')}</div><div class="go">Events appear once you pick a category.</div></div>`,
+`<div class="pad"><div class="top"><span>${back}Fri 8 to Sun 17 Jan</span>Brückstadt, 10 km</div><h1>Ausgehen & Geselliges</h1><div class="sw"><span class="on">Ausgehen</span><span>Sport</span><span>Lernen & Kreatives</span></div>
+<div class="sec">${heart(1,'#b9252b',15)} From a Provider you like</div>${row(EVENTS[0])}<div class="sec">Soonest first</div>${EVENTS.slice(1).map(row).join('')}</div>`);
+</script>

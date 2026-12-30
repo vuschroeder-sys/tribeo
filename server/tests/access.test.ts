@@ -4,8 +4,9 @@ import { createCore } from "../src/core/core.ts";
 import { operations } from "../src/operations.ts";
 import { LocalGeocoder } from "../src/local/geocoder.ts";
 import { assertLocal } from "../src/local/guard.ts";
+import { LocalImages, LocalPhotos } from "../src/local/images.ts";
 import { LocalSignIn } from "../src/local/sign-in.ts";
-import { JANUARY, QUIZ, startTribeo } from "./tribeo.ts";
+import { DATING_SECTION, JANUARY, PAIRING_PROFILE, QUIZ, startTribeo } from "./tribeo.ts";
 
 let tribeo: Awaited<ReturnType<typeof startTribeo>>;
 beforeAll(async () => void (tribeo = await startTribeo()));
@@ -20,10 +21,16 @@ const LOGIN_INPUTS = {
   findTowns: { startsWith: "Ham" },
 };
 const USER_INPUTS = {
-  getMyProfile: {}, search: JANUARY, getLikedFeed: {}, getCalendar: {},
+  getMyProfile: {}, search: JANUARY, judgeFeedRequest: { ...JANUARY, text: "ein ruhiger Abend" }, getLikedFeed: {}, getCalendar: {},
   likeEvent: { eventId: id }, unlikeEvent: { eventId: id },
   likeProvider: { providerId: id }, unlikeProvider: { providerId: id },
   acceptEvent: { occurrenceId: id }, withdrawAcceptance: { occurrenceId: id },
+  getMeetingProfile: {}, saveCard: { firstName: "Kim" },
+  getMeeting: { occurrenceId: id }, setIntents: { occurrenceId: id, intents: [] },
+  joinEventChat: { occurrenceId: id }, leaveEventChat: { occurrenceId: id },
+  getChats: {}, getChat: { chatId: id }, getChatMembers: { chatId: id }, sendMessage: { chatId: id, text: "Hallo" },
+  savePairingProfile: PAIRING_PROFILE, giveDatingConsent: { textVersion: "draft-1" }, withdrawDatingConsent: {},
+  saveDatingSection: DATING_SECTION, optOut: { chatId: id },
 };
 const PROVIDER_INPUTS = { publishEvent: QUIZ };
 const PROTECTED = Object.entries({ ...LOGIN_INPUTS, ...USER_INPUTS, ...PROVIDER_INPUTS });
@@ -32,11 +39,26 @@ const run = (name: string, input: unknown, token?: string) =>
 
 test("only these commands are open without signing in", () => {
   const open = Object.entries(operations).filter(([, operation]) => operation.access === "anyone").map(([name]) => name);
-  expect(open.sort()).toEqual(["confirmEmail", "registerLogin", "signIn"]);
+  expect(open.sort()).toEqual(["confirmEmail", "openPhoto", "registerLogin", "signIn"]);
+});
+
+test("what the clock does is out of reach for everyone else", async () => {
+  const scheduled = Object.entries(operations).filter(([, operation]) => operation.access === "schedule").map(([name]) => name);
+  expect(scheduled).toEqual(["deleteOldChats", "endOverduePairs", "runPairingCycles"]);
+  const { token } = await tribeo.provider();
+  for (const name of scheduled) {
+    for (const caller of [undefined, "made-up-token", token, await tribeo.user()]) {
+      await expect(run(name, {}, caller)).rejects.toMatchObject({ reason: "unknown_operation" });
+      await expect(tribeo.core.checkAccess(name as "deleteOldChats", caller)).rejects.toMatchObject({ reason: "unknown_operation" });
+    }
+    await tribeo.core.runScheduled(name as "deleteOldChats");
+  }
+  // Nor can the clock's entrance be used for anything else.
+  await expect(tribeo.core.runScheduled("getCalendar")).rejects.toThrow("not meant for the schedule");
 });
 
 test("every other command and query is covered by the refusals below", () => {
-  const declared = Object.entries(operations).filter(([, operation]) => operation.access !== "anyone").map(([name]) => name);
+  const declared = Object.entries(operations).filter(([, operation]) => !["anyone", "schedule"].includes(operation.access)).map(([name]) => name);
   expect(PROTECTED.map(([name]) => name).sort()).toEqual(declared.sort());
 });
 
@@ -74,7 +96,7 @@ test("the core does not start when a query does not declare who may use it", () 
 test("a query cannot change anything", async () => {
   const core = createCore({
     operations: {
-      sneaky: { ...operations.getCalendar, run: async ({ db }: any) => db.query("DELETE FROM tribeo.users") },
+      sneaky: { ...operations.getCalendar, run: ({ transaction }: any) => transaction((db: any) => db.query("DELETE FROM tribeo.users")) },
     }, pool: tribeo.pool, services: tribeo.services, publicUrl: "",
   });
   await expect(core.run("sneaky", {}, await tribeo.user())).rejects.toThrow("read-only transaction");
@@ -95,6 +117,8 @@ test("the local stand-ins run only when everything says local", () => {
 test("each stand-in checks for itself where it runs", async () => {
   vi.stubEnv("K_SERVICE", "core");
   await expect(LocalSignIn.create(tribeo.pool)).rejects.toThrow("Cloud Run");
+  await expect(LocalImages.create(tribeo.pool, "")).rejects.toThrow("Cloud Run");
+  await expect(LocalPhotos.create(tribeo.pool)).rejects.toThrow("Cloud Run");
   expect(() => new LocalGeocoder(tribeo.pool)).toThrow("Cloud Run");
   vi.unstubAllEnvs();
   const elsewhere = new pg.Pool({ connectionString: "postgres://a:b@db.example.com/tribeo" });

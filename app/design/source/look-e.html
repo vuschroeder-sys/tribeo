@@ -1,0 +1,54 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href=common.css><script src=common.js></script><script src=round2.js></script>
+<link rel=stylesheet href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Work+Sans:wght@400;500;600&display=block">
+<style>
+.status{position:relative;z-index:3}
+:root{--bg:#1b191f;--t:#34323a;--coral:#f39a8c;--sand:#c8b698;--mauve:#c3aaa2;--brown:#7b4c40;--ink:#1f1a1e}
+.phone{font-family:'Work Sans';background:var(--bg);color:#fff}
+.w{padding:0 8px;display:flex;flex-direction:column;gap:8px}.row{display:flex;gap:8px}
+.t{border-radius:28px;background:var(--t);position:relative;overflow:hidden}
+.sand{background:var(--sand);color:var(--ink)}.coral{background:var(--coral);color:var(--ink)}.mauve{background:var(--mauve);color:var(--ink)}.brown{background:var(--brown);color:#fff}
+.u{font-family:Unbounded;font-weight:600;letter-spacing:-.5px}
+.wave{position:absolute;left:0;bottom:0;width:100%}
+nav{background:var(--bg);height:70px;color:#bdb8c0}nav .on{color:var(--coral)}
+.dt{flex:1;height:82px;padding:12px 20px}.dt .u{font-size:27px;line-height:1.2}
+.calb{padding:10px 12px 8px}.calb h2{font-size:16px;font-weight:500;padding:0 8px 2px}
+.cal{font-size:17px;font-weight:500}.cal i{height:35px;margin:1px 0}.cal .wd{height:24px;font-size:13.500px;color:#c3bec6;font-weight:400}
+.in{background:#55505b}.from{background:var(--sand);color:var(--ink);border-radius:18px 0 0 18px}.to{background:var(--coral);color:var(--ink);border-radius:0 18px 18px 0}.mo.in:not(.from){border-radius:18px 0 0 18px}.su.in:not(.to){border-radius:0 18px 18px 0}
+.ct{height:82px;padding:0 14px 0 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:16px;font-weight:600;line-height:1.18}
+.ct svg{flex:none}.ct .ok{width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.go{height:58px;border-radius:29px;background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:17px}
+.bk{width:48px;height:48px;border-radius:50%;background:var(--t);display:flex;align-items:center;justify-content:center;flex:none}
+.sw{display:flex;gap:6px;flex:1}.sw span{height:48px;border-radius:24px;background:var(--t);padding:0 12px;display:flex;align-items:center;font-size:14px;font-weight:500;white-space:nowrap}.sw .on{background:#fff;color:var(--ink)}
+.fi{display:flex;justify-content:space-between;font-size:15px;padding:0 12px;color:#ded9e0}
+.e1{height:204px;padding:14px 20px}.num{font-size:58px;line-height:1.02;letter-spacing:-3px}
+.e2{flex:1;height:222px;padding:13px 16px;font-size:14.500px;line-height:1.3}.e2 .num{font-size:46px}.ti{font-size:17px;font-weight:600;line-height:1.16;margin:4px 0}
+.ht{position:absolute;right:14px;top:14px}
+.hero{height:276px;margin:0 8px;margin-top:-38px;border-radius:44px 44px 28px 28px;background:#4a2f2b}
+.hero svg.art{position:absolute;inset:0;width:100%;height:100%}.hero h1{position:absolute;left:0;right:0;bottom:15px;text-align:center;font-size:23px}
+.hb{position:absolute;left:18px;top:46px}
+.info{flex:1;height:138px;padding:15px 20px}.info .u{font-size:25px;line-height:1.25}
+.side{width:92px;height:138px;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;font-size:13.500px;font-weight:500;text-align:center}.side div{display:flex;flex-direction:column;align-items:center;gap:2px}
+.ds{padding:13px 20px;font-size:15px;line-height:1.36}.ds b{font-weight:600}
+.gr{display:flex;gap:8px;justify-content:space-between}.co{display:flex;flex-direction:column;gap:8px}
+.rb{width:96px;height:96px;border-radius:50%;background:#4c4953;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14.500px;font-weight:600;gap:1px}
+.rb.on{background:var(--coral);color:var(--ink)}
+.mid{flex:1;height:200px;padding:13px 10px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;font-size:14.500px;font-weight:500}
+.chip{height:34px;border-radius:17px;background:#1f1a1e;color:#fff;padding:0 13px;display:flex;align-items:center;gap:8px;margin-top:7px;font-size:14.500px}
+.ag{display:flex;gap:6px;align-items:center;font-size:14.500px;font-weight:500}.ag span{flex:1;height:44px;border-radius:22px;background:#4c4953;display:flex;align-items:center;justify-content:center}.ag .on{background:var(--coral);color:var(--ink);font-weight:600}
+.im{margin-top:auto;width:100%;height:54px;border-radius:27px;background:#fff;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:16px}
+</style><body><script>
+const wv=(c,h=60)=>`<svg class="wave" viewBox="0 0 380 ${h}" preserveAspectRatio="none" height="${h}"><path fill="${c}" d="M0 ${h*.78}C40 ${h*.98} 70 ${h*.55} 115 ${h*.66}S190 ${h*1.02} 235 ${h*.62} 320 ${h*-.1} 380 ${h*.42}V${h}H0Z"/></svg>`;
+const wide=[[43,57],[56,44],[44,56],[52,48]];
+const pc=['sand','mauve','coral'];
+const cat=(i,w)=>{const k=PICKED.indexOf(i);return `<div class="t ct ${k>=0?pc[k]:''}" style="flex:${w} 1 0">${CATS[i]}${k>=0?`<span class="ok">${tick(17)}</span>`:ln(CI[i],26,1.600)}</div>`};
+const small=(e,c,h)=>`<div class="t e2 ${c}"><div>${e.wd}, ${e.t}</div><div class="u num">${e.d}</div><div class="ti">${e.title}</div>${e.prov}<br>${e.price}<div class="ht">${heart(e.heart||0)}</div></div>`;
+const art=`<svg class="art" viewBox="0 0 384 276" preserveAspectRatio="xMidYMid slice"><rect width="384" height="276" fill="#4a2f2b"/><path d="M192 62 20 276H364Z" fill="#7b4c40"/><path d="M192 62 92 276H292Z" fill="#a5675a"/><path d="M192 0V44" stroke="#1f1a1e" stroke-width="4"/><path d="M150 72a42 34 0 0 1 84 0Z" fill="#f39a8c"/><ellipse cx="192" cy="73" rx="42" ry="6" fill="#ffe3b8"/><ellipse cx="192" cy="196" rx="150" ry="42" fill="#c8b698"/><path d="M42 196a150 42 0 0 0 300 0v90H42Z" fill="#33211f"/><g transform="translate(128 166)"><path d="M0 0h34v24a10 8 0 0 1-10 8H10A10 8 0 0 1 0 24Z" fill="#fff"/><path d="M34 6h7a7 7 0 0 1 0 14h-7" fill="none" stroke="#fff" stroke-width="5"/><ellipse cx="17" cy="1" rx="17" ry="5" fill="#7b4c40"/></g><g transform="translate(188 178) rotate(-8)"><rect width="26" height="26" rx="6" fill="#f39a8c"/><circle cx="8" cy="8" r="2.800" fill="#1f1a1e"/><circle cx="18" cy="18" r="2.800" fill="#1f1a1e"/><circle cx="13" cy="13" r="2.800" fill="#1f1a1e"/></g><g fill="#1f1a1e"><circle cx="246" cy="168" r="8"/><path d="M234 200c2-14 6-22 12-22s10 8 12 22z"/></g><g fill="#7b4c40"><circle cx="276" cy="176" r="7"/><path d="M265 205c2-13 6-20 11-20s9 7 11 20z"/></g><path d="M84 190l26-9 11 18-27 9z" fill="#fff"/><path d="M96 194l12-4" stroke="#f39a8c" stroke-width="4"/></svg><svg class="art" viewBox="0 0 384 276" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset=".72" stop-color="#1b191f" stop-opacity="0"/><stop offset=".92" stop-color="#1b191f" stop-opacity=".9"/></linearGradient></defs><rect width="384" height="276" fill="url(#g)"/></svg>`;
+show3(`<div class="w"><div class="row"><div class="t sand dt">From<div class="u">Fri 8</div></div><div class="t coral dt">To<div class="u">Sun 17</div></div></div><div class="t calb"><h2>January 2027</h2><div class="cal">${cal()}</div></div>
+${wide.map((w,r)=>`<div class="row">${cat(r*2,w[0])}${cat(r*2+1,w[1])}</div>`).join('')}<div class="go u">Show Events</div></div>`,
+`<div class="w"><div class="row"><div class="bk">${back}</div><div class="sw">${TABS.map((t,i)=>`<span class="${i?'':'on'}">${t}</span>`).join('')}</div></div><div class="fi"><span>Fri 8 – Sun 17 Jan</span><span>Brückstadt, 10 km</span></div>
+<div class="t sand e1">${wv('#f39a8c',84)}<div style="position:relative"><div>Tue, 19:00 · Provider you like</div><div class="u num">12</div><div class="ti" style="font-size:21px;margin-top:8px">${EVENTS[0].title}</div>Café Zwölfbohnen · Free</div><div class="ht">${heart(0)}</div></div>
+<div class="row">${small(EVENTS[1],'')}${small(EVENTS[2],'mauve')}</div><div class="row">${small(EVENTS[3],'brown')}${small(EVENTS[4],'')}</div></div>`,
+`<div class="t hero">${art}<div class="hb bk" style="background:#1b191f">${back}</div><h1 class="u">${EV.title}</h1></div><div class="w" style="margin-top:8px"><div class="row"><div class="t sand info">${wv('#f39a8c',58)}<div style="position:relative">19:00 – 22:00<div class="u">Tue 12 Jan</div></div></div><div class="t side"><div>${heart(0,'currentColor',28)}Like</div><div><span class="u" style="font-size:16px;color:#f39a8c">Free</span></div><div>In German</div></div></div>
+<div class="t ds"><b>${EV.prov}</b>, ${EV.addr}<br>${EV.desc} <b>${EV.who}</b></div>
+<div class="gr"><div class="co"><div class="rb on">${ln(G.child,30)}Child</div><div class="rb">${ln(G.partner,30)}Partner</div></div><div class="t mauve mid">Your Guests<div class="chip">Child, 10–13 ${ln('<path d="M6 6l12 12M18 6 6 18"/>',14,3)}</div><div class="chip">Friend ${ln('<path d="M6 6l12 12M18 6 6 18"/>',14,3)}</div><div class="im u">I’m going</div></div><div class="co"><div class="rb on">${ln(G.friend,30)}Friend</div><div class="rb">${ln(G.other,30)}Other</div></div></div><div style="font-size:14.500px;padding:0 12px;margin-bottom:-3px">Age of the child</div><div class="ag">${['0–2','3–5','6–9','10–13','14–17'].map(a=>`<span class="${a=='10–13'?'on':''}">${a}</span>`).join('')}</div></div>`);
+</script>

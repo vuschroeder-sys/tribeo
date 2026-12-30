@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command } from "../core/operation.ts";
-import { email, GENDERS, language, optionalText, RADII_KM, text } from "./values.ts";
+import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_KM, text } from "./values.ts";
 
 /**
  * Starts a Login and sends the confirmation link; calling it again sends a further link. The answer is
@@ -11,7 +11,7 @@ import { email, GENDERS, language, optionalText, RADII_KM, text } from "./values
 export const registerLogin = command({
   access: "anyone",
   input: z.strictObject({ email }),
-  async run({ db, services, publicUrl, sendEmail }, input): Promise<{}> {
+  async run({ transaction, services, publicUrl, sendEmail }, input): Promise<{}> {
     const started = await services.signIn.signUp(input.email);
     if (started === "taken") {
       sendEmail({
@@ -23,7 +23,8 @@ export const registerLogin = command({
     }
     // Saved before the link goes out. If that fails, registering again repairs it: an address without a
     // confirmed Login always gets here. A Login deleted after it was confirmed does not, and stays deleted.
-    await db.query("INSERT INTO tribeo.logins (id) VALUES ($1) ON CONFLICT DO NOTHING", [started.loginId]);
+    await transaction((db) =>
+      db.query("INSERT INTO tribeo.logins (id) VALUES ($1) ON CONFLICT DO NOTHING", [started.loginId]));
     sendEmail({
       to: input.email,
       subject: "Confirm your email address for Tribeo",
@@ -48,9 +49,10 @@ export const confirmEmail = command({
 export const signIn = command({
   access: "anyone",
   input: z.strictObject({ email, password: z.string().min(1).max(200) }),
-  async run({ db, services }, input): Promise<{ accessToken: string; expiresAt: string }> {
+  async run({ transaction, services }, input): Promise<{ accessToken: string; expiresAt: string }> {
     const session = await services.signIn.signIn(input.email, input.password);
-    const known = session && (await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1", [session.loginId])).rowCount;
+    const known = session && await transaction(async (db) =>
+      (await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1", [session.loginId])).rowCount);
     // One refusal for every case, so that it does not reveal who is registered.
     if (!known) {
       throw new CoreError("not_signed_in", "wrong_credentials",
@@ -71,9 +73,9 @@ export const registerUser = command({
     townId: z.int().positive(),
     radiusKm: z.literal(RADII_KM),
     /** The version of the consent text shown, when the dating box was ticked; otherwise null. */
-    datingConsentTextVersion: optionalText(50),
+    datingConsentTextVersion: z.enum(DATING_CONSENT_VERSIONS).nullable().default(null),
   }),
-  async run({ db, loginId, now }, input): Promise<{}> {
+  run: ({ transaction, loginId, now }, input): Promise<{}> => transaction(async (db) => {
     if (now.getFullYear() - input.yearOfBirth < 18) {
       throw new CoreError("invalid_input", "too_young", "Tribeo is for people aged 18 or older.");
     }
@@ -93,7 +95,7 @@ export const registerUser = command({
       );
     }
     return {};
-  },
+  }),
 });
 
 /** Adds the Provider account to the signed-in Login. */
@@ -107,7 +109,7 @@ export const registerProvider = command({
     contactPhone: optionalText(50),
     website: z.url({ protocol: /^https?$/ }).max(500).nullable().default(null),
   }),
-  async run({ db, loginId }, input): Promise<{ providerId: string }> {
+  run: ({ transaction, loginId }, input): Promise<{ providerId: string }> => transaction(async (db) => {
     const { rows } = await db.query(
       `INSERT INTO tribeo.providers (login_id, name, address, category, contact_email, contact_phone, website)
        VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (login_id) DO NOTHING RETURNING id`,
@@ -115,5 +117,5 @@ export const registerProvider = command({
     );
     if (!rows[0]) throw new CoreError("conflict", "already_registered", "This Login already has a Provider account.");
     return { providerId: rows[0].id };
-  },
+  }),
 });

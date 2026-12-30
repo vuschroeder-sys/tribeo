@@ -26,7 +26,7 @@ test("a published Event is found with the Provider's own words", async () => {
       venueName: "Testbar", address: "Weg 3, 20095 Hamburg", townName: "Hamburg", howToFindUs: "Hinterhof",
       latitude: published.latitude, longitude: published.longitude, distanceKm: expect.any(Number),
       isFull: false, isCancelled: false, likedByMe: false, acceptedByMe: false,
-      provider: { id: providerId, name: "Ankerbar", likeCount: 0, likedByMe: false },
+      provider: { id: providerId, name: "Ankerbar", likeCount: 0, likedByMe: false }, image: null,
     }],
   }]);
 });
@@ -44,6 +44,8 @@ test.each([
   ["that costs money without saying how much", { isFree: false }, "invalid_input"],
   ["that ends before it starts", { endsAt: "2027-01-10T19:00:00+01:00" }, "invalid_input"],
   ["without a time zone in its time", { startsAt: "2027-01-10T20:00:00" }, "invalid_input"],
+  ["with a description that is too long", { description: "x".repeat(1501) }, "invalid_input"],
+  ["with too long a text on who it is for", { whoIsItFor: "x".repeat(301) }, "invalid_input"],
   ["in the past", { startsAt: "2026-12-31T20:00:00+01:00" }, "in_the_past"],
   ["in the year 9999", { startsAt: "9999-12-31T20:00:00Z", endsAt: "9999-12-31T21:00:00Z" }, "too_far_ahead"],
   ["a day more than two years ahead", { startsAt: "2029-01-01T09:00:00Z", endsAt: "2029-01-01T10:00:00Z" }, "too_far_ahead"],
@@ -55,6 +57,6 @@ test.each([
   await expect(tribeo.core.run("publishEvent", { ...QUIZ, ...changes } as never, token)).rejects.toMatchObject({ reason });
 });
 
-test("an Event may start in two years and last 31 days", async () => {
-  await tribeo.event({ startsAt: "2028-12-31T09:00:00Z", endsAt: "2029-01-31T09:00:00Z" });
+test("an Event may use the full length of its texts, start in two years and last 31 days", async () => {
+  await tribeo.event({ description: "x".repeat(1500), whoIsItFor: "x".repeat(300), startsAt: "2028-12-31T09:00:00Z", endsAt: "2029-01-31T09:00:00Z" });
 });

@@ -95,10 +95,12 @@ test("a Recurring Event is one Event with many dates, each accepted on its own",
 
 test.each([
   ["a last day before the first", { rhythm: "weekly", lastDay: "2027-01-09" }, "invalid_input"],
+  ["a start in the year 1", { rhythm: "weekly", lastDay: "2027-01-20" }, "in_the_past", { startsAt: "0001-01-01T00:00:00Z" }],
+  ["a start at the end of time", { rhythm: "weekly", lastDay: "2027-01-20" }, "too_far_ahead", { startsAt: "9999-12-31T23:30:00Z", endsAt: "9999-12-31T23:45:00Z" }],
   ["an unknown rhythm", { rhythm: "daily", lastDay: "2027-01-20" }, "invalid_input"],
   ["dates more than two years ahead", { rhythm: "monthly", lastDay: "2029-02-01" }, "too_far_ahead"],
-])("a Recurring Event with %s is refused", async (_, recurrence, reason) => {
-  await refused(tribeo.event({ recurrence } as never, owner), reason);
+] as [string, object, string, object?][])("a Recurring Event with %s is refused", async (_, recurrence, reason, also) => {
+  await refused(tribeo.event({ recurrence, ...also } as never, owner), reason);
   expect(await count("tribeo.events")).toBe(0);
 });
 
@@ -228,6 +230,32 @@ test("lowering the capacity waits for somebody who is just accepting", async () 
   expect(await lowering).toBe("capacity_below_taken");
 });
 
+/** Runs `action` while `work` has been done but is not saved yet, as if another command were in the middle of it. */
+async function during(work: string, values: unknown[], action: () => Promise<unknown>) {
+  const db = await tribeo.pool.connect();
+  await db.query("BEGIN");
+  await db.query(work, values);
+  const acting = action();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await db.query("COMMIT");
+  db.release();
+  await acting;
+}
+
+test("two changes of the picture at once leave none behind", async () => {
+  const { eventId } = await tribeo.event({ image }, owner);
+  await during("UPDATE tribeo.events SET image_path = 'other' WHERE id = $1", [eventId], () => run("updateEvent", { eventId, ...FACTS, image: null }));
+  expect((await tribeo.pool.query("SELECT ref FROM tribeo.leftovers")).rows).toEqual([{ ref: "other" }]);
+});
+
+test("a User account added while the Provider account is being deleted stays", async () => {
+  const loginId = await tribeo.services.signIn.verify(owner.token);
+  await during(
+    `INSERT INTO tribeo.users (login_id, gender, year_of_birth, languages, town_id, radius_km, declared_adult_at)
+     SELECT $1, 'female', 1990, '{de}', id, 10, now() FROM tribeo.towns LIMIT 1`, [loginId], () => run("deleteProvider", {}));
+  expect([await count("tribeo.users"), await run("getMyProvider", {})]).toEqual([1, null]);
+});
+
 // Time and place --------------------------------------------------------------
 
 test("a corrected venue or way in cancels nothing and does not ask for the address again", async () => {
@@ -316,6 +344,30 @@ test("a date that is cancelled while the address is looked up is not replaced", 
   });
   await refused(run("updateOccurrences", { changes, movedIds: [occurrenceId] }), "not_upcoming");
   expect((await myEvent(eventId)).occurrences).toHaveLength(1);
+});
+
+test("the notice about a moved date leads to the new one, also after a second move, until that is off", async () => {
+  const { eventId, occurrenceId } = await tribeo.event({ location: ADDRESS }, owner);
+  const [early, late] = [await tribeo.user(), await tribeo.user()];
+  const movedTo = async (token: string) => (await run("getNotices", {}, token)).notices.map((notice) => notice.kind === "event_cancelled" && [notice.startsAt, notice.movedTo?.startsAt]);
+  const open = async () => (await myEvent(eventId)).occurrences.find((one) => !one.isCancelled)!;
+  const move = async (hour: number) => {
+    const { occurrenceId: id } = await open();
+    const all = await unchanged(eventId);
+    const change = { ...all.find((one) => one.occurrenceId === id)!, startsAt: `2027-01-10T${hour}:00:00.000Z` };
+    await run("updateOccurrences", { changes: [change], movedIds: [id] });
+  };
+  await run("acceptEvent", { occurrenceId }, early);
+  await move(18);
+  const { notices: [notice] } = await run("getNotices", {}, early);
+  expect(notice).toMatchObject({ kind: "event_cancelled", startsAt: "2027-01-10T19:00:00.000Z", movedTo: { occurrenceId: (await open()).occurrenceId, title: "Quiz", acceptedByMe: false } });
+  await run("acceptEvent", { occurrenceId: (await open()).occurrenceId }, late);
+  await move(17);
+  const latest = "2027-01-10T17:00:00.000Z";
+  expect(await movedTo(early)).toEqual([["2027-01-10T19:00:00.000Z", latest]]);
+  expect(await movedTo(late)).toEqual([["2027-01-10T18:00:00.000Z", latest]]);
+  await run("cancelEvent", { eventId });
+  expect(await movedTo(early)).toEqual([["2027-01-10T19:00:00.000Z", undefined]]);
 });
 
 // Cancelling ------------------------------------------------------------------

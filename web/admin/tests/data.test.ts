@@ -42,7 +42,18 @@ test("no answer carries the matching parts of a Profile, and a chat only comes w
     ...await Promise.all(logins.map(({ loginId }) => api.getLogin({ loginId }))), ...await Promise.all(events.map(({ eventId }) => api.getEvent({ eventId })))];
   const keysIn = (value: unknown): string[] => (value && typeof value === "object" ? Object.entries(value).flatMap(([key, inner]) => [key, ...keysIn(inner)]) : []);
   const forbidden = /gender|birth|radius|searcharea|town|pairing|dating|intent|consent|height|physique|relationship|interests|job|industry|education|wished|languages/i;
-  assert.deepEqual(keysIn([reports, rest]).filter((key) => forbidden.test(key)), []);
+  // These describe the Event, not a person. Users never see openToGender, only the Provider and Admins do.
+  const snapshots = reports.flatMap(({ eventAsReported }) => eventAsReported ?? []);
+  const eventKeys = ["title", "description", "whoIsItFor", "category", "minAge", "maxAge", "openToGender", "language", "isFree", "priceNote", "notes", "imageAlt", "dates"];
+  const dateKeys = ["startsAt", "endsAt", "venueName", "address", "townName", "latitude", "longitude", "howToFindUs"];
+  assert.ok(snapshots.length);
+  for (const event of snapshots) {
+    assert.deepEqual(Object.keys(event).sort(), [...eventKeys].sort());
+    for (const date of event.dates) assert.deepEqual(Object.keys(date).sort(), [...dateKeys].sort());
+  }
+  assert.ok(reports.every(({ target, eventAsReported }) => target.kind === "event" || eventAsReported === null));
+  const withoutEvents = reports.map(({ eventAsReported: _, ...report }) => report);
+  assert.deepEqual(keysIn([withoutEvents, rest]).filter((key) => forbidden.test(key)), []);
   assert.ok(keysIn(reports).includes("messages"));
   // Outside of a Report only how many Reports name a chat, never the chat.
   assert.deepEqual([...new Set(keysIn(rest).filter((key) => /messages|chat/i.test(key)))], ["openChatReports"]);
@@ -134,6 +145,20 @@ test("a deletion says how many open Reports lose their chat", async () => {
   assert.deepEqual([await ofLogin("login-zwoelfbohnen"), await ofLogin("login-tobias"), await ofLogin("login-jonas")], [3, 1, 0]);
   await api.resolveReport({ reportId: "r-102", outcome: "Done" });
   assert.deepEqual([await datesOf("spieleabend"), await ofLogin("login-tobias")], [[0, 1, 0, 0], 0]);
+});
+
+test("a Report about an Event shows what was reported, and whether it is still so", async () => {
+  const api = await signedIn();
+  const read = async (reportId: string) => { const { eventAsReported, eventHasChanged } = await api.getReport({ reportId }); return [eventAsReported?.title ?? null, eventHasChanged]; };
+  assert.deepEqual(await read("r-101"), ["Reich in 30 Tagen", true]);
+  assert.deepEqual(await read("r-103"), ["Reich in 30 Tagen", false]);
+  assert.deepEqual(await read("r-90"), ["English Conversation Table", true]); // an Admin deleted a date
+  assert.deepEqual(await read("r-87"), [null, null]); // from before this was kept
+  assert.deepEqual(await read("r-102"), [null, null]); // about a person
+  const { reportId } = await api.fileReport({ target: { eventId: "waffelabend" }, reason: "other", description: "x", inGoodFaith: true });
+  assert.deepEqual(await read(reportId), ["Waffelabend am Kamin", false]);
+  await api.deleteEvent({ eventId: "waffelabend", statement });
+  assert.deepEqual(await read(reportId), ["Waffelabend am Kamin", null]);
 });
 
 test("Events come in pages without gaps or repeats", async () => {

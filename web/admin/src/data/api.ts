@@ -75,6 +75,17 @@ export interface NamedChat {
   messages: ChatMessage[];
 }
 
+/** The Event at the moment of the Report. The picture itself is not kept. */
+export interface EventAsReported {
+  title: string; description: string; whoIsItFor: string; category: string;
+  minAge: number; maxAge: number | null; openToGender: "all" | "female" | "male" | "divers"; language: string;
+  isFree: boolean; priceNote: string | null; notes: string | null;
+  /** What the picture showed, in words. null: there was none. */
+  imageAlt: string | null;
+  /** Those that were not cancelled, soonest first. */
+  dates: { startsAt: string; endsAt: string; venueName: string; address: string | null; townName: string; latitude: number; longitude: number; howToFindUs: string | null }[];
+}
+
 export interface Report extends ReportLine {
   description: string;
   /** null: filed by an Admin, or the reporter deleted the account since. */
@@ -83,6 +94,10 @@ export interface Report extends ReportLine {
   chat: NamedChat | null;
   /** The chat the User was reported from, also when `chat` is null because it no longer exists. */
   from: { kind: "event" | "pair"; eventTitle: string; startsAt: string } | null;
+  /** null: the Report is about a person, or older than this field. */
+  eventAsReported: EventAsReported | null;
+  /** Texts, picture, dates or places differ from then, also because an Admin deleted a date. null: nothing to compare. */
+  eventHasChanged: boolean | null;
   /** The line the reporter was told. */
   outcome: string | null;
   resolvedBy: string | null;

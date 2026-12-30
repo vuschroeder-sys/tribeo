@@ -66,7 +66,8 @@ async function answer(server: Server, request: IncomingMessage, response: Server
   const accessToken = request.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
   // Most requests to these commands are small too, such as a first name without a photo. They take no place.
   const isSmall = Number(request.headers["content-length"] ?? Infinity) <= MAX_BODY_BYTES;
-  if (request.method === "POST" && kind === "command" && operation?.maxBodyBytes && !isSmall) {
+  const isKnown = operation && !operation.internal && operation.kind === (kind === "command" ? "command" : "query");
+  if (request.method === "POST" && isKnown && operation.maxBodyBytes && !isSmall) {
     const upload = () => readBody(request, operation.maxBodyBytes!, server.slowStartMs);
     return send(response, 200, await runUpload(server, name as keyof typeof operations, request, upload, accessToken));
   }
@@ -89,7 +90,7 @@ async function answer(server: Server, request: IncomingMessage, response: Server
     if (request.method === "GET") return showPage(response, 200, confirmPage(new URLSearchParams(parameters).get("token") ?? ""));
     if (request.method === "POST") return confirm(core, response, new URLSearchParams(body.toString()));
   }
-  if (request.method !== "POST" || !operation || operation.internal || operation.kind !== (kind === "command" ? "command" : "query")) {
+  if (request.method !== "POST" || !isKnown) {
     throw new CoreError("not_found", "unknown_operation", "There is no such command or query.");
   }
   send(response, 200, await core.run(name as keyof typeof operations, parseJson(body) as never, accessToken));

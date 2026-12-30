@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
-import { MAX_OUTCOME, type Report } from "../data/api.ts";
+import { type EventAsReported, MAX_OUTCOME, type Report } from "../data/api.ts";
 import { IS_DEMO } from "../data/index.ts";
-import { dayOf, shortDay, sixMonthsAfter } from "../dates.ts";
-import { count, reasonName } from "../lists.ts";
+import { dayOf, shortDay, sixMonthsAfter, whenText } from "../dates.ts";
+import { agesText, categoryName, count, languageName, openToName, reasonName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
 import { Alert, Button, focusFirstProblem, moment, PageTitle, ReportTable, targetName, TextField, Waiting, WarningList } from "../ui.tsx";
@@ -46,6 +46,8 @@ export function ReportScreen({ reportId }: { reportId: string }) {
         </dd>
       </dl>
 
+      {report.eventAsReported && <AsReported report={report} event={report.eventAsReported} />}
+
       {chat && (
         <section>
           <h2>The {chat.kind === "pair" ? "Pair Chat" : "Event Chat"} this Report names</h2>
@@ -82,6 +84,46 @@ export function ReportScreen({ reportId }: { reportId: string }) {
           </dl>
         ) : <Decision report={report} />}
     </>
+  );
+}
+
+/** The Provider may change an Event after it was reported, so the Admin reads what the reporter saw. */
+function AsReported({ report, event }: { report: Report; event: EventAsReported }) {
+  const { target, filedAt, sanctions, eventHasChanged } = report;
+  // A date an Admin deleted counts as a change too, and must not be blamed on the Provider.
+  const byAdmin = sanctions.some(({ kind, decidedAt }) => kind === "occurrence" && decidedAt > filedAt);
+  const placeOf = ({ venueName, address, townName, howToFindUs }: EventAsReported["dates"][number]) => [venueName, address ?? `pin in ${townName}`, howToFindUs].filter(Boolean).join(", ");
+  const places = new Set(event.dates.map(placeOf));
+  const dates = event.dates.map((date) => <li key={date.startsAt + placeOf(date)}>{whenText(date.startsAt, date.endsAt)}{places.size > 1 && `, ${placeOf(date)}`}</li>);
+  return (
+    <section>
+      <h2>The Event as it was reported</h2>
+      {eventHasChanged && target.kind === "event" && (
+        <p className="note">
+          <strong>{byAdmin ? "This Event has changed since it was reported." : "The Provider has changed this Event since it was reported."}</strong>{" "}
+          {byAdmin ? "An Admin deleted a date. The Provider may also have changed texts, the picture, dates or places." : "Texts, the picture, dates or places may differ. If you see no difference, it may be the picture, or what the page of the Event does not show: whom it is open to, the ages, or how to find the place."}{" "}
+          <a href={to("event", target.eventId, report.reportId)}>See it as it is now</a>
+        </p>
+      )}
+      {eventHasChanged === false && <p className="hint">The Event is still the same.</p>}
+      <dl className="facts">
+        <dt>Title</dt><dd>{event.title}</dd>
+        <dt>Category</dt><dd>{categoryName(event.category)}</dd>
+        <dt>Description</dt><dd className="as-typed">{event.description}</dd>
+        <dt>Who it is for</dt><dd>{event.whoIsItFor}</dd>
+        <dt>Open to</dt><dd>{openToName[event.openToGender]}, {agesText(event)}</dd>
+        <dt>Language</dt><dd>{languageName(event.language)}</dd>
+        <dt>Price</dt><dd>{event.isFree ? "Free" : event.priceNote}</dd>
+        {event.notes && <><dt>Good to know</dt><dd className="as-typed">{event.notes}</dd></>}
+        <dt>Picture</dt><dd>{event.imageAlt === null ? "None" : `Not kept. In the Provider’s words: “${event.imageAlt}”`}</dd>
+        {places.size === 1 && <><dt>Place</dt><dd>{[...places][0]}</dd></>}
+        <dt>Dates</dt>
+        <dd>
+          {dates.length ? <ul>{dates.slice(0, 5)}</ul> : "None"}
+          {dates.length > 5 && <details><summary>{count(dates.length - 5, "more date")}</summary><ul>{dates.slice(5)}</ul></details>}
+        </dd>
+      </dl>
+    </section>
   );
 }
 

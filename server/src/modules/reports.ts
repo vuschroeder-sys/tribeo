@@ -3,6 +3,8 @@ import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command, query } from "../core/operation.ts";
 import { chatGone, myChats } from "./chats.ts";
+import { type EventCard, readCards } from "./event-card.ts";
+import { SNAPSHOT } from "./reported-event.ts";
 import { text } from "./values.ts";
 
 export const EVENT_REASONS = ["not_an_event", "misleading", "unsafe", "illegal", "other"] as const;
@@ -16,12 +18,12 @@ export const reportEvent = command({
   access: "user",
   input: z.strictObject({ eventId: z.uuid(), reason: z.enum(EVENT_REASONS), ...declaration }),
   run: ({ transaction, loginId, now }, { eventId, reason, description }): Promise<{}> => transaction(async (db) => {
-    const { rows: [event] } = await db.query("SELECT title FROM tribeo.events WHERE id = $1 AND deleted_at IS NULL", [eventId]);
+    const { rows: [event] } = await db.query(`SELECT title, ${SNAPSHOT} AS snapshot FROM tribeo.events e WHERE id = $1 AND deleted_at IS NULL`, [eventId]);
     if (!event) throw new CoreError("not_found", "event_not_found", "This Event does not exist.");
     const { rowCount } = await db.query(
-      `INSERT INTO tribeo.reports (event_id, event_title, reason, description, filed_at, reporter_login_id)
-       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
-      [eventId, event.title, reason, description, now, loginId],
+      `INSERT INTO tribeo.reports (event_id, event_title, reason, description, filed_at, reporter_login_id, event_as_reported)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+      [eventId, event.title, reason, description, now, loginId, event.snapshot],
     );
     if (!rowCount) throw alreadyReported();
     return {};
@@ -67,7 +69,11 @@ export const reportUser = command({
 const alreadyReported = () => new CoreError("conflict", "already_reported", "You have reported this already. We are looking into it.");
 
 export type Notice = { noticeId: string; createdAt: string } & (
-  | { kind: "event_cancelled"; eventTitle: string; startsAt: string }
+  | {
+    kind: "event_cancelled"; eventTitle: string; startsAt: string;
+    /** The date that took its place, to be accepted anew. null: there is none, or it is off as well. */
+    movedTo: EventCard | null;
+  }
   /** eventTitle null: the Report was about a person. */
   | { kind: "report_resolved"; eventTitle: string | null; outcome: string }
 );
@@ -76,15 +82,19 @@ export type Notice = { noticeId: string; createdAt: string } & (
 export const getNotices = query({
   access: "user",
   input: z.strictObject({}),
-  run: ({ transaction, userId }): Promise<{ notices: Notice[] }> => transaction(async (db) => {
+  run: ({ transaction, services, userId, now }): Promise<{ notices: Notice[] }> => transaction(async (db) => {
     const { rows } = await db.query(
-      `SELECT id, kind, event_title AS "eventTitle", starts_at AS "startsAt", outcome, created_at AS "createdAt"
+      `SELECT id, kind, event_title AS "eventTitle", starts_at AS "startsAt", outcome, created_at AS "createdAt", occurrence_id AS "occurrenceId"
        FROM tribeo.notices WHERE user_id = $1 ORDER BY created_at DESC, id LIMIT 100`,
       [userId],
     );
-    return { notices: rows.map(({ id, kind, eventTitle, startsAt, outcome, createdAt }): Notice => ({
+    const moved = await readCards(db, userId, services.images, {
+      where: "o.id = ANY ($2) AND o.cancelled_at IS NULL AND o.starts_at > $3", orderBy: "o.id", values: [rows.map((row) => row.occurrenceId), now],
+    });
+    const movedTo = (id: string | null) => moved.find((card) => card.occurrenceId === id) ?? null;
+    return { notices: rows.map(({ id, kind, eventTitle, startsAt, outcome, createdAt, occurrenceId }): Notice => ({
       noticeId: id, createdAt: createdAt.toISOString(), eventTitle,
-      ...(kind === "event_cancelled" ? { kind, startsAt: startsAt.toISOString() } : { kind, outcome }),
+      ...(kind === "event_cancelled" ? { kind, startsAt: startsAt.toISOString(), movedTo: movedTo(occurrenceId) } : { kind, outcome }),
     })) };
   }),
 });

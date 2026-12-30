@@ -1,6 +1,6 @@
 import { addDays, berlinMoment, sixMonthsAfter, today } from "../dates.ts";
 import { CONTEST } from "../lists.ts";
-import type { ChatMessage, ReportReason, Sanction, Warning } from "./api.ts";
+import type { ChatMessage, EventAsReported, ReportReason, Sanction, Warning } from "./api.ts";
 
 // Everything here is made up. Days count from today, so the demo never runs out.
 // Names, portraits and some Events also appear in the demos of the app and the Provider Dashboard.
@@ -24,6 +24,7 @@ export interface StoredReport {
   reason: ReportReason; description: string; filedAt: string; reporterLogin: string | null; adminName: string | null;
   chat: { kind: "event" | "pair"; eventTitle: string; startsAt: string; messages: (Omit<ChatMessage, "isReported" | "from"> & { loginId: string; from: string })[] } | null;
   resolvedAt: string | null; resolvedBy: string | null; outcome: string | null;
+  eventAsReported: EventAsReported | null;
 }
 export type StoredSanction = Sanction & { targetId: string };
 export type StoredWarning = Warning & { loginId: string };
@@ -91,7 +92,20 @@ export const demoEvents = (): StoredEvent[] => [
 const message = (name: string, inDays: number, time: string, text: string) => ({ loginId: `login-${name}`, from: name[0]!.toUpperCase() + name.slice(1), sentAt: at(inDays, time), text });
 const about = (name: string) => ({ targetEvent: null, targetLogin: `login-${name}`, targetName: name[0]!.toUpperCase() + name.slice(1), targetEmail: `${name}@made-up.example` });
 const aboutEvent = (eventId: string, title: string) => ({ targetEvent: eventId, targetLogin: null, targetName: title, targetEmail: "" });
-const open = { adminName: null, chat: null, resolvedAt: null, resolvedBy: null, outcome: null };
+const open = { adminName: null, chat: null, eventAsReported: null, resolvedAt: null, resolvedBy: null, outcome: null };
+
+/** The Event as it is now. Ages and gender are the same for all Events of the demo. */
+export const snapshotOf = (event: StoredEvent): EventAsReported => ({
+  title: event.title, description: event.description, whoIsItFor: event.whoIsItFor, category: event.category, minAge: 0, maxAge: null, openToGender: "all",
+  language: event.language, isFree: event.priceNote === null, priceNote: event.priceNote, notes: event.notes, imageAlt: event.image?.alt ?? null,
+  dates: event.occurrences.filter(({ isCancelled }) => !isCancelled).map(({ startsAt, endsAt, venueName, address }) => ({ startsAt, endsAt, venueName, address, townName: "Brückstadt", latitude: 51.3, longitude: 9.5, howToFindUs: null })),
+});
+const snapshot = (eventId: string) => snapshotOf(demoEvents().find((event) => event.eventId === eventId)!);
+/** With the date that an Admin has deleted since. */
+const tableBefore = () => {
+  const events = demoEvents().map((event) => ({ ...event, occurrences: event.occurrences.map((one) => (one.isDeleted ? { ...one, isCancelled: false } : one)) }));
+  return snapshotOf(events.find(({ eventId }) => eventId === "language-table")!);
+};
 
 /** Nothing is left of someone who deleted the account, not even the email. */
 const aboutSomeoneGone = { targetEvent: null, targetLogin: "login-left", targetName: "", targetEmail: "" };
@@ -99,6 +113,8 @@ const aboutSomeoneGone = { targetEvent: null, targetLogin: "login-left", targetN
 export const demoReports = (): StoredReport[] => [
   {
     ...open, reportId: "r-101", ...aboutEvent("reich", "Reich in 30 Tagen"), reason: "not_an_event", filedAt: at(-2, "09:14"), reporterLogin: "login-samir",
+    // The Provider has reworded the Event since.
+    eventAsReported: { ...snapshot("reich"), description: "Kaufe jetzt dein Startpaket für 499 Euro und werde reich! Kein Treffen nötig, alles läuft über unsere Seite.", whoIsItFor: "Für alle, die schnell Geld wollen" },
     description: "Das ist kein Treffen. Man soll nur ein Paket für 499 Euro kaufen, einen Raum gibt es nicht.",
   },
   {
@@ -117,7 +133,7 @@ export const demoReports = (): StoredReport[] => [
     },
   },
   {
-    ...open, reportId: "r-103", ...aboutEvent("reich", "Reich in 30 Tagen"), reason: "misleading", filedAt: at(-1, "12:30"), reporterLogin: "login-elif",
+    ...open, reportId: "r-103", ...aboutEvent("reich", "Reich in 30 Tagen"), reason: "misleading", filedAt: at(-1, "12:30"), reporterLogin: "login-elif", eventAsReported: snapshot("reich"),
     description: "Als Ort steht „Online“, die Adresse ist ein Parkplatz.",
   },
   {
@@ -157,7 +173,7 @@ export const demoReports = (): StoredReport[] => [
     resolvedAt: at(-23, "10:25"), resolvedBy: DEMO_ADMIN.name, outcome: "We have warned the person. Please report it again if it continues.",
   },
   {
-    ...open, reportId: "r-90", ...aboutEvent("language-table", "English Conversation Table"), reason: "misleading", filedAt: at(-3, "16:02"), reporterLogin: null, adminName: DEMO_ADMIN.name,
+    ...open, reportId: "r-90", ...aboutEvent("language-table", "English Conversation Table"), reason: "misleading", filedAt: at(-3, "16:02"), eventAsReported: tableBefore(), reporterLogin: null, adminName: DEMO_ADMIN.name,
     description: "Message to our contact address: the café is closed for renovation on the last date.",
     resolvedAt: at(-2, "11:24"), resolvedBy: DEMO_ADMIN.name, outcome: "We deleted the date in question.",
   },

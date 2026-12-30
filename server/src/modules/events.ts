@@ -64,10 +64,7 @@ const NewEvent = z
     /** null: happens once. Otherwise it repeats from the day it starts to the last day, in German time. */
     recurrence: z.strictObject({ rhythm: z.enum(RHYTHMS), lastDay: day }).nullable().default(null),
   })
-  .refine(agesFit, AGES).refine(priceIsSaid, PRICE).refine(endsLater, END)
-  .refine((event) => !event.recurrence || event.recurrence.lastDay >= dayOf(event.startsAt), {
-    path: ["recurrence", "lastDay"], message: "Must not be before the first day",
-  });
+  .refine(agesFit, AGES).refine(priceIsSaid, PRICE).refine(endsLater, END);
 
 type Facts = Omit<z.output<typeof NewEvent>, keyof typeof TIME_AND_PLACE | "image" | "recurrence">;
 /** Columns and values, for saving and for changing. */
@@ -87,6 +84,10 @@ export const publishEvent = command({
   }> {
     const { transaction, services, providerId, now } = context;
     checkTime(input, now);
+    // Only now: a day can be told from sensible times alone.
+    if (input.recurrence && input.recurrence.lastDay < dayOf(input.startsAt)) {
+      throw new CoreError("invalid_input", "invalid_input", "recurrence.lastDay: Must not be before the first day");
+    }
     const times = repeat(input.startsAt, input.endsAt, input.recurrence);
     times.forEach((time) => checkStart(time.startsAt, now));
     const image = input.image && cleanImage(Buffer.from(input.image.data, "base64"));
@@ -253,6 +254,8 @@ const IS_UPCOMING = (now: string) => `(o.cancelled_at IS NULL AND o.starts_at > 
 
 /** As many as a year of weekly dates needs twice over. */
 const MOST_CHANGES = 110;
+/** Enough for as many with the longest texts. */
+const MAX_CHANGES_BYTES = 1_000_000;
 const Changes = z
   .array(z.strictObject({ occurrenceId: z.uuid(), ...TIME_AND_PLACE }).refine(endsLater, END)).min(1).max(MOST_CHANGES)
   .refine((changes) => new Set(changes.map((change) => change.occurrenceId)).size === changes.length, "Each date only once");
@@ -261,6 +264,7 @@ type Change = z.output<typeof Changes>[number];
 /** Which of these changes `updateOccurrences` would treat as a cancellation. Changes nothing. */
 export const checkOccurrenceChanges = query({
   access: "provider",
+  maxBodyBytes: MAX_CHANGES_BYTES,
   input: z.strictObject({ changes: Changes }),
   async run(context, { changes }): Promise<{ movedIds: string[] }> {
     const found = await placeChanges(context, changes);
@@ -276,6 +280,7 @@ export const checkOccurrenceChanges = query({
 export const updateOccurrences = command({
   access: "provider",
   alone: true,
+  maxBodyBytes: MAX_CHANGES_BYTES,
   input: z.strictObject({ changes: Changes, movedIds: z.array(z.uuid()).max(MOST_CHANGES) }),
   async run(context, { changes, movedIds }): Promise<{ movedCount: number }> {
     const { transaction, timeNow } = context;
@@ -292,8 +297,11 @@ export const updateOccurrences = command({
       if (moved.size) await cancel(db, [...moved], now);
       await db.query("UPDATE tribeo.occurrences SET was_moved = true WHERE id = ANY ($1)", [[...moved]]);
       for (const { change, place, stored: { id, eventId } } of placed) {
-        if (moved.has(id)) await addOccurrence(db, eventId, change, place);
-        else {
+        if (moved.has(id)) {
+          const next = await addOccurrence(db, eventId, change, place);
+          // Also the notices of an earlier move that led here.
+          await db.query("UPDATE tribeo.notices SET occurrence_id = $2 WHERE occurrence_id = $1", [id, next]);
+        } else {
           await db.query(
             "UPDATE tribeo.occurrences SET venue_name = $2, how_to_find_us = $3, address = $4, town_name = $5 WHERE id = $1",
             [id, change.venueName, change.howToFindUs, place.address, place.townName],

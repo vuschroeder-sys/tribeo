@@ -281,6 +281,61 @@ test("the person learns why, even while an outside service hangs, and the clock 
   log.mockRestore();
 });
 
+test("a Report keeps the Event as it was reported, and tells whether the Provider changed it", async () => {
+  const provider = await tribeo.provider();
+  const picture = { ...photo, alt: "Poster" };
+  const { eventId, occurrenceId } = await tribeo.event({
+    title: "Before", description: "forbidden offer", image: picture, howToFindUs: "Cellar", recurrence: { rhythm: "weekly", lastDay: "2027-01-17" },
+  }, provider);
+  const user = await tribeo.user();
+  await run("reportEvent", { eventId, reason: "illegal", ...FAITH }, user);
+  const { reportId } = (await openReports())[0]!;
+  const read = async (id = reportId) => run("getReport", { reportId: id });
+  const place = { venueName: "Testbar", address: null, townName: "Hamburg", latitude: 53.551, longitude: 10.001, howToFindUs: "Cellar" };
+  const asReported = {
+    title: "Before", description: "forbidden offer", whoIsItFor: "everybody", category: "going_out_social", minAge: 0, maxAge: null, openToGender: "all",
+    language: "de", isFree: true, priceNote: null, notes: null, imageAlt: "Poster", dates: [
+      { startsAt: "2027-01-10T19:00:00.000Z", endsAt: "2027-01-10T22:00:00.000Z", ...place }, { startsAt: "2027-01-17T19:00:00.000Z", endsAt: "2027-01-17T22:00:00.000Z", ...place },
+    ],
+  };
+  expect(await read()).toMatchObject({ eventHasChanged: false });
+  expect((await read()).eventAsReported).toEqual(asReported);
+
+  const { events: [mine] } = await run("getMyEvents", {}, provider.token);
+  const { eventId: _, rhythm: _r, likeCount: _l, occurrences: _o, image: _i, ...facts } = mine! as any;
+  const update = (changes: object) => run("updateEvent", { eventId, ...facts, image: { alt: "Poster" }, ...changes }, provider.token);
+  // Each alone is a change, and taking it back is none.
+  await update({ description: "Quiz for the family" });
+  expect((await read()).eventHasChanged).toBe(true);
+  await update({});
+  expect((await read()).eventHasChanged).toBe(false);
+  await update({ capacity: 9 }); // says nothing about what the Event is
+  expect((await read()).eventHasChanged).toBe(false);
+  await update({ image: picture }); // the same words, another picture
+  expect((await read()).eventHasChanged).toBe(true);
+  const { reportId: later } = await run("fileReport", { target: { eventId }, reason: "other", ...FAITH });
+  expect((await read(later)).eventHasChanged).toBe(false);
+  await run("cancelOccurrence", { occurrenceId }, provider.token);
+  expect((await read(later)).eventHasChanged).toBe(true);
+
+  // Outlives the Event, and is never shown to the reporter or the Provider.
+  await run("deleteProvider", {}, provider.token);
+  expect(await read()).toMatchObject({ eventAsReported: asReported, eventHasChanged: null, target: { isDeleted: true } });
+  expect(JSON.stringify(await read())).not.toContain("imagePath");
+  await run("resolveReport", { reportId, outcome: "Done" });
+  tribeo.clock.now = new Date("2027-07-02T09:00:00Z");
+  await tribeo.core.runScheduled("deleteOldRecords");
+  expect((await tribeo.pool.query("SELECT 1 FROM tribeo.reports WHERE event_as_reported::text LIKE '%forbidden%' AND id = $1", [reportId])).rowCount).toBe(0);
+});
+
+test("a Report about a person, or from before this was kept, has no Event to compare", async () => {
+  const { reportId, eventId } = await harassment();
+  expect(await run("getReport", { reportId })).toMatchObject({ eventAsReported: null, eventHasChanged: null });
+  const old = await run("fileReport", { target: { eventId }, reason: "other", ...FAITH });
+  await tribeo.pool.query("UPDATE tribeo.reports SET event_as_reported = NULL");
+  expect(await run("getReport", old)).toMatchObject({ eventAsReported: null, eventHasChanged: null });
+});
+
 test("the Admin is told when the person could not be sent the statement", async () => {
   const erase = async () => run("deleteLogin", { loginId: await loginOf(await tribeo.user()), ground: "under_18", statement: STATEMENT });
   expect(await erase()).toEqual({ hasAddress: true });

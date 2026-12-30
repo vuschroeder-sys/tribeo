@@ -202,7 +202,7 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat }: {
 }
 
 /** Most addresses name the town already. */
-const placeOf = ({ address, townName }: EventCard) => (!address ? townName : address.includes(townName) ? address : `${address}, ${townName}`);
+export const placeOf = ({ address, townName }: EventCard) => (!address ? townName : address.includes(townName) ? address : `${address}, ${townName}`);
 
 function Rating({ rating }: Pick<EventCard["provider"], "rating">) {
   if (!rating) return <T style={onOrange}>Not enough ratings yet</T>;

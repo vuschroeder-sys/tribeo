@@ -18,7 +18,7 @@ const taken = new Set();
 export async function findEvent(backend, { without }) {
   const events = await backend.sql(
     `SELECT o.id AS "occurrenceId", e.title FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id
-     WHERE o.town_name = 'Hamburg' AND o.starts_at > now() + interval '2 days' AND e.open_to_gender = 'all' AND e.capacity IS NULL
+     WHERE o.town_name = 'Hamburg' AND o.cancelled_at IS NULL AND o.starts_at > now() + interval '2 days' AND e.open_to_gender = 'all' AND e.capacity IS NULL
        AND e.min_age <= 18 AND e.max_age IS NULL AND e.language = 'de'
        AND NOT EXISTS (SELECT 1 FROM tribeo.accepted_events a JOIN tribeo.intents i ON i.accepted_event_id = a.id
                        WHERE a.occurrence_id = o.id AND ($1 = 'anyone' OR i.pairing_since IS NOT NULL))

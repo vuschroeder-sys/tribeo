@@ -110,12 +110,12 @@ function Main() {
       <View style={[{ flex: 1 }, (event || chatId) && { display: "none" }]}>
         <View style={{ flex: 1 }}>{list()}</View>
         <TabBar current={tab} onChange={setTab} />
-        <Notices />
+        <Notices onOpen={setEvent} />
       </View>
       {event && (
         <View style={[{ flex: 1 }, chatId && { display: "none" }]}>
           <EventScreen event={event} onBack={() => setEvent(null)} onOpenChat={setChatId}
-            backTo={tab === "search" ? categoryLook[event.category].short : tab === "liked" ? "Liked" : "Calendar"} />
+            backTo={tab === "search" && step === "feeds" ? categoryLook[event.category].short : TABS.find(({ id }) => id === tab)!.name} />
         </View>
       )}
       {!!chatId && <ChatScreen key={chatId} chatId={chatId} backTo={event ? event.title : "Chats"} onBack={() => setChatId(null)} />}

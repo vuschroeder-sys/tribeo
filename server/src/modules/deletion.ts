@@ -22,8 +22,8 @@ export async function cancel(db: ClientBase, occurrenceIds: string[], now: Date,
     [occurrenceIds, besides.userId]);
   await lockIntents(db, accepted.map(({ id }) => id));
   await db.query(
-    `INSERT INTO tribeo.notices (user_id, kind, event_title, starts_at, created_at)
-     SELECT a.user_id, 'event_cancelled', e.title, o.starts_at, $2
+    `INSERT INTO tribeo.notices (user_id, kind, event_title, starts_at, created_at, occurrence_id)
+     SELECT a.user_id, 'event_cancelled', e.title, o.starts_at, $2, o.id
      FROM tribeo.accepted_events a JOIN tribeo.occurrences o ON o.id = a.occurrence_id JOIN tribeo.events e ON e.id = o.event_id
      WHERE o.id = ANY ($1) AND o.cancelled_at IS NULL AND o.ends_at > $2 AND a.user_id IS DISTINCT FROM $3`,
     [occurrenceIds, now, besides.userId],

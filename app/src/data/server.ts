@@ -1,4 +1,4 @@
-import type { Account, AccountState, Api, CategoryFeed, EventCard, JudgedFeeds } from "./api";
+import type { Account, AccountState, Api, CategoryFeed, EventCard, JudgedFeeds, Notice } from "./api";
 import { ApiError } from "./api";
 import type { ChatSummary, Meeting, MeetingProfile, Message, PairState, Person } from "./meeting";
 
@@ -15,6 +15,12 @@ const toCard = <C extends ServerCard>({ image, provider, ...card }: C) => ({
   ...card, provider: { ...provider, rating: provider.rating ?? null }, image: image && { source: { uri: image.url }, alt: image.alt },
 });
 const toFeeds = (feeds: ServerFeed[]): CategoryFeed[] => feeds.map((feed) => ({ ...feed, events: feed.events.map(toCard) }));
+
+type CancelledNotice = Extract<Notice, { kind: "event_cancelled" }>;
+/** An older server does not say where a date was moved to. */
+type ServerNotice = Exclude<Notice, CancelledNotice> | (Omit<CancelledNotice, "movedTo"> & { movedTo?: ServerCard | null });
+const toNotice = (notice: ServerNotice): Notice =>
+  (notice.kind === "event_cancelled" ? { ...notice, movedTo: notice.movedTo ? toCard(notice.movedTo) : null } : notice);
 
 type ServerPhoto = { url: string } | null;
 /** firstName null: this person deleted the account. */
@@ -159,7 +165,9 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
     acceptEvent: command("acceptEvent"),
     withdrawAcceptance: command("withdrawAcceptance"),
     reportEvent: command("reportEvent"),
-    getNotices: (input) => query("getNotices", input),
+    async getNotices(input) {
+      return { notices: (await query<{ notices: ServerNotice[] }>("getNotices", input)).notices.map(toNotice) };
+    },
     dismissNotice: command("dismissNotice"),
 
     async getMeetingProfile(input) {

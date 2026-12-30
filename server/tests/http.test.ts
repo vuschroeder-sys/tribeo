@@ -120,6 +120,17 @@ test("an image can be published and opened over HTTP, and only publishing may se
   expect((await post("/commands/registerProvider", { image: file }, token)).status).toBe(400);
   expect(await (await post("/commands/registerProvider", { image: file }, token)).json()).toMatchObject({ error: { reason: "too_large" } });
 
+  // A long series with long texts is large too, for the query and the command.
+  const series = await tribeo.core.run("publishEvent", { ...QUIZ, recurrence: { rhythm: "weekly", lastDay: "2028-12-30" } }, token);
+  const { occurrences } = (await tribeo.core.run("getMyEvents", {}, token)).events.find((event) => event.eventId === series.eventId)!;
+  const changes = occurrences.map(({ occurrenceId, startsAt, endsAt }) => ({
+    occurrenceId, startsAt, endsAt, venueName: "ü".repeat(200), howToFindUs: "ü".repeat(1_000), location: QUIZ.location,
+  }));
+  expect(await (await post("/queries/checkOccurrenceChanges", { changes }, token)).json()).toEqual({ movedIds: [] });
+  expect(await (await post("/commands/updateOccurrences", { changes, movedIds: [] }, token)).json()).toEqual({ movedCount: 0 });
+  expect((await post("/queries/updateOccurrences", { changes, movedIds: [] }, token)).status).toBe(400);
+  await tribeo.core.run("cancelEvent", { eventId: series.eventId }, token);
+
   const { feeds } = await tribeo.core.run("search", { ...JANUARY, pageSize: 100 }, await tribeo.user());
   const path = new URL(feeds[0]!.events.find((event) => event.title === "Tee")!.image!.url).pathname;
   const response = await fetch(url + path);

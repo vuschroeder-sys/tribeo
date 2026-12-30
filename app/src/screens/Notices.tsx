@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
-import type { Notice } from "../data/api";
+import type { EventCard, Notice } from "../data/api";
 import { api } from "../data/index";
 import { dayOf, shortDay, timeOf } from "../dates";
 import { color } from "../theme";
-import { Button, Sheet, T } from "../ui";
+import { Button, Sheet, T, TextButton } from "../ui";
+import { placeOf } from "./EventScreen";
 
 /**
  * What the User should know, asked for when the app opens and each time it comes to the front.
  * Closing the sheet without "Got it" leaves the notices for the next time.
  */
-export function Notices() {
+export function Notices({ onOpen }: { onOpen: (event: EventCard) => void }) {
   const [notices, setNotices] = useState<Notice[]>([]);
   useEffect(() => {
     let isThere = true;
@@ -31,13 +32,19 @@ export function Notices() {
     // One that could not be dismissed comes again.
     for (const { noticeId } of notices) api.dismissNotice({ noticeId }).catch(() => {});
   };
+  /** The Event's page takes the answer, with Guests. The notice stays until "Got it". */
+  const open = (event: EventCard) => {
+    close();
+    onOpen(event);
+  };
   return (
     <Sheet title="Good to know" onClose={close}>
       {notices.map((notice) => (
         <View key={notice.noticeId} style={{ borderBottomWidth: 1.5, borderBottomColor: color.line, paddingBottom: 10, gap: 2 }}>
           <T as="strong">{headline(notice)}</T>
-          <T>{notice.kind === "event_cancelled"
-            ? `It was planned for ${shortDay(dayOf(notice.startsAt))}, ${timeOf(notice.startsAt)}, and does not take place.` : notice.outcome}</T>
+          {notice.kind === "report_resolved" ? <T>{notice.outcome}</T>
+            : notice.movedTo ? <Moved from={notice.startsAt} to={notice.movedTo} onOpen={open} />
+            : <T>It was planned for {moment(notice.startsAt)}, and does not take place.</T>}
         </View>
       ))}
       <Button title="Got it" onPress={dismiss} />
@@ -45,7 +52,20 @@ export function Notices() {
   );
 }
 
+/** Time, place or both may be new, so both are named. */
+function Moved({ from, to, onOpen }: { from: string; to: EventCard; onOpen: (event: EventCard) => void }) {
+  return (
+    <>
+      <T>It was planned for {moment(from)}.</T>
+      <T><T as="strong">Now:</T> {moment(to.startsAt)}, {to.venueName}, {placeOf(to)}</T>
+      <T>{to.acceptedByMe ? "You are going to the new date." : "Your yes was for the old date. Please say again whether you’re going."}</T>
+      <TextButton label={to.acceptedByMe ? `Open ${to.title}` : `Answer for ${to.title}`} onPress={() => onOpen(to)} />
+    </>
+  );
+}
+
+const moment = (iso: string) => `${shortDay(dayOf(iso))}, ${timeOf(iso)}`;
 const headline = (notice: Notice) => {
-  if (notice.kind === "event_cancelled") return `Cancelled: ${notice.eventTitle}`;
+  if (notice.kind === "event_cancelled") return `${notice.movedTo ? "Changed" : "Cancelled"}: ${notice.eventTitle}`;
   return notice.eventTitle === null ? "Your report about a person" : `Your report about “${notice.eventTitle}”`;
 };

@@ -60,9 +60,15 @@ export interface CategoryFeed {
 export const EVENT_REASONS = ["not_an_event", "misleading", "unsafe", "illegal", "other"] as const;
 export type EventReason = (typeof EVENT_REASONS)[number];
 
-/** What the User should know. It stays until they dismiss it, 30 days at most. */
+/** What the User should know. It stays until they dismiss it, or until the server drops it after some weeks. */
 export type Notice = { noticeId: string; createdAt: string } & (
-  | { kind: "event_cancelled"; eventTitle: string; startsAt: string }
+  | {
+    kind: "event_cancelled"; eventTitle: string;
+    /** The start that is off. */
+    startsAt: string;
+    /** The date that took its place, to be accepted anew. null: there is none. */
+    movedTo: EventCard | null;
+  }
   /** eventTitle null: the Report was about a person. */
   | { kind: "report_resolved"; eventTitle: string | null; outcome: string }
 );

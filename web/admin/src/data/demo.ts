@@ -1,5 +1,5 @@
 import { type Api, ApiError, type EventLine, type Ground, MAX_OUTCOME, MAX_TEXT, reportsAfterWarning, type LoginLine, type ReportLine, type Sanction, type Statement, type Target, type Warning } from "./api.ts";
-import { DEMO_ADMIN, demoEvents, demoLogins, demoReports, demoSanctions, demoWarnings, type StoredEvent, type StoredLogin, type StoredReport, type StoredSanction, type StoredWarning } from "./demo-data.ts";
+import { DEMO_ADMIN, demoEvents, demoLogins, demoReports, demoSanctions, demoWarnings, snapshotOf, type StoredEvent, type StoredLogin, type StoredReport, type StoredSanction, type StoredWarning } from "./demo-data.ts";
 import { sixMonthsAfter } from "../dates.ts";
 
 /** Stands in for the server. Everything stays in the memory of this page and is gone after a reload. */
@@ -88,6 +88,8 @@ export function createDemoApi(pause = 120): Api {
           messages: report.chat.messages.map(({ loginId, from, ...message }) => ({ ...message, from: loginWith(loginId) ? from : null, isReported: loginId === report.targetLogin })),
         },
         from: report.chat && { kind: report.chat.kind, eventTitle: report.chat.eventTitle, startsAt: report.chat.startsAt },
+        eventAsReported: report.eventAsReported,
+        eventHasChanged: report.eventAsReported && report.targetEvent && eventWith(report.targetEvent) ? JSON.stringify(report.eventAsReported) !== JSON.stringify(snapshotOf(eventWith(report.targetEvent)!)) : null,
         outcome: report.outcome, resolvedBy: report.resolvedBy,
         others: reports.filter((other) => other !== report && (other.targetEvent ?? other.targetLogin) === targetId).map(reportLine),
         sanctions: sanctions.filter((other) => other.targetId === targetId).map(sanction),
@@ -99,7 +101,7 @@ export function createDemoApi(pause = 120): Api {
         ? { targetEvent: target.eventId, targetLogin: null, targetName: must(eventWith(target.eventId), "Event").title, targetEmail: "" }
         : (({ user, provider, email }) => ({ targetEvent: null, targetLogin: target.loginId, targetName: user?.firstName ?? provider?.name ?? email, targetEmail: email }))(must(loginWith(target.loginId), "Login"));
       const reportId = `r-${++lastId}`;
-      reports = [...reports, { ...about, reportId, reason, description: description.trim(), filedAt: now(), reporterLogin: null, adminName: admin, chat: null, resolvedAt: null, resolvedBy: null, outcome: null }];
+      reports = [...reports, { ...about, reportId, reason, description: description.trim(), filedAt: now(), reporterLogin: null, adminName: admin, chat: null, eventAsReported: about.targetEvent ? snapshotOf(eventWith(about.targetEvent)!) : null, resolvedAt: null, resolvedBy: null, outcome: null }];
       return { reportId };
     },
     async resolveReport({ reportId, outcome }) {

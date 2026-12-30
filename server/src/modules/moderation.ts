@@ -11,6 +11,7 @@ import { hasRunningMembership } from "./memberships.ts";
 import { pageSize } from "./paging.ts";
 import { isOpen, pairLasts } from "./pairs.ts";
 import { EVENT_REASONS, reportText, USER_REASONS } from "./reports.ts";
+import { type EventAsReported, SNAPSHOT, toEventAsReported } from "./reported-event.ts";
 import { type CATEGORIES, KEPT, keptUntil, text } from "./values.ts";
 
 export const GROUNDS = ["criminal_conduct", "under_18", "false_identity", "continued_harassment"] as const;
@@ -63,6 +64,10 @@ export interface Report extends ReportLine {
   from: { kind: "event" | "pair"; eventTitle: string; startsAt: string } | null;
   /** That chat itself. null: there is none, or it is gone. */
   chat: NamedChat | null;
+  /** The reported Event as it was when the Report was filed. null: the Report is about a person, or older than this field. */
+  eventAsReported: EventAsReported | null;
+  /** Did its texts, picture, dates or places change since? null: cannot be said, or the Event is deleted. */
+  eventHasChanged: boolean | null;
   outcome: string | null;
   resolvedBy: string | null;
   /** Other Reports about the same target. */
@@ -231,17 +236,22 @@ export const getReport = query({
       if (!row) throw reportGone();
       const { rows: others } = await db.query(
         `${REPORT} WHERE r.id <> $1 AND (r.event_id = $2 OR r.login_id = $3) ORDER BY r.filed_at DESC, r.id`, [reportId, row.eventId, row.loginId]);
+      const { rows: [event] } = await db.query(
+        `SELECT r.event_as_reported AS "asReported", CASE WHEN e.id IS NOT NULL AND e.deleted_at IS NULL THEN r.event_as_reported <> ${SNAPSHOT} END AS "hasChanged"
+         FROM tribeo.reports r LEFT JOIN tribeo.events e ON e.id = r.event_id WHERE r.id = $1`,
+        [reportId],
+      );
       return {
-        row, others, reporter: row.reporterLoginId ? (await readLoginLines(db, [row.reporterLoginId]))[0] : undefined,
+        row, others, event, reporter: row.reporterLoginId ? (await readLoginLines(db, [row.reporterLoginId]))[0] : undefined,
         chat: await readNamedChat(db, reportId, now), warnings: await readWarnings(db, row.loginId, now),
         sanctions: await readSanctions(db, row.eventId ? "event_id = $1" : "login_id = $1", row.eventId ?? row.loginId),
       };
     });
-    const { row, others, reporter, chat, warnings, sanctions } = found;
+    const { row, others, event, reporter, chat, warnings, sanctions } = found;
     const emails = await emailsOf(context, row.loginId, reporter?.loginId);
     return {
       ...toReportLine(row, emails), description: row.description, reporter: reporter ? withEmail(reporter, emails) : null,
-      adminName: row.adminName, chat, outcome: row.outcome, resolvedBy: row.resolvedBy, warnings, sanctions,
+      adminName: row.adminName, chat, eventAsReported: toEventAsReported(event.asReported), eventHasChanged: event.hasChanged, outcome: row.outcome, resolvedBy: row.resolvedBy, warnings, sanctions,
       from: row.chatKind && { kind: row.chatKind, eventTitle: row.chatEventTitle, startsAt: row.chatStartsAt.toISOString() },
       others: others.map((other) => toReportLine(other, emails)),
     };
@@ -465,15 +475,16 @@ export const fileReport = command({
   ]),
   run: ({ transaction, adminName, now }, { target, reason, description }): Promise<{ reportId: string }> => transaction(async (db) => {
     let title: string | null = null;
+    let snapshot: object | null = null;
     if ("eventId" in target) {
-      const { rows: [event] } = await db.query("SELECT title FROM tribeo.events WHERE id = $1 AND deleted_at IS NULL", [target.eventId]);
+      const { rows: [event] } = await db.query(`SELECT title, ${SNAPSHOT} AS snapshot FROM tribeo.events e WHERE id = $1 AND deleted_at IS NULL`, [target.eventId]);
       if (!event) throw eventGone();
-      title = event.title;
+      ({ title, snapshot } = event);
     } else if (!(await readLoginLines(db, [target.loginId])).length) throw loginGone();
     const { rows: [report] } = await db.query(
-      `INSERT INTO tribeo.reports (event_id, event_title, login_id, reason, description, filed_at, admin_name)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      ["eventId" in target ? target.eventId : null, title, "loginId" in target ? target.loginId : null, reason, description, now, adminName],
+      `INSERT INTO tribeo.reports (event_id, event_title, login_id, reason, description, filed_at, admin_name, event_as_reported)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      ["eventId" in target ? target.eventId : null, title, "loginId" in target ? target.loginId : null, reason, description, now, adminName, snapshot],
     );
     return { reportId: report.id };
   }),

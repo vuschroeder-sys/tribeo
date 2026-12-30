@@ -72,6 +72,14 @@ export async function startServer(folder, onStarted) {
     if (!response.ok) throw new Error(`${name}: ${body.error.message}`);
     return body;
   };
+  /** Uses the server without the app. */
+  const signIn = async (email, password) => {
+    const { accessToken } = await ask("commands", "signIn", { email, password });
+    return {
+      command: (name, input = {}) => ask("commands", name, input, accessToken),
+      query: (name, input = {}) => ask("queries", name, input, accessToken),
+    };
+  };
   const confirm = async (email) => {
     for (const end = Date.now() + 5000; !linkFor(email) && Date.now() < end; ) await new Promise((done) => setTimeout(done, 20));
     const { origin, pathname, searchParams } = new URL(linkFor(email));
@@ -82,14 +90,13 @@ export async function startServer(folder, onStarted) {
   return {
     url, linkFor, confirm, password: PASSWORD,
     stop: program.stop,
+    signIn,
     /** Another person, who uses the server without the app: registered in Hamburg, and with a card when `portrait` is given. */
     person: async (firstName, { gender, yearOfBirth, portrait }) => {
       const email = `${firstName.toLowerCase()}@checks.example`;
       await ask("commands", "registerLogin", { email });
       await confirm(email);
-      const { accessToken } = await ask("commands", "signIn", { email, password: PASSWORD });
-      const command = (name, input = {}) => ask("commands", name, input, accessToken);
-      const query = (name, input = {}) => ask("queries", name, input, accessToken);
+      const { command, query } = await signIn(email, PASSWORD);
       const { towns } = await query("findTowns", { startsWith: "Hamburg" });
       await command("registerUser", { declaresAdult: true, gender, yearOfBirth, languages: ["de", "en"], townId: towns[0].id, radiusKm: 25 });
       if (portrait) {

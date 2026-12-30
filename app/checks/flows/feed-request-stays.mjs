@@ -2,7 +2,7 @@ import { CULTURE, FAMILY, GOING_OUT, LEARNING, OTHER, SPORT } from "../categorie
 
 // The demo has too few Events to reach the real limit, and does not count how often it is asked.
 export const edits = [
-  ["const MOST_CANDIDATES = 50;", "const MOST_CANDIDATES = 12;"],
+  ["const MOST_CANDIDATES = 50;", "const MOST_CANDIDATES = 6;"],
   ["await new Promise(resolve => setTimeout(resolve, 900));", "globalThis.asked = (globalThis.asked ?? 0) + 1; await new Promise(resolve => setTimeout(resolve, 900));"],
 ];
 

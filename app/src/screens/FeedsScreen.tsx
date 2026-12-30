@@ -4,6 +4,7 @@ import { categoryLook, DRAWING_RATIO } from "../categories";
 import type { Category, EventCard } from "../data/api";
 import { useQuery } from "../data/hooks";
 import { shortRange } from "../dateTexts";
+import { withDates } from "../eventDates";
 import type { FeedRequest } from "../feedRequest";
 import { t } from "../i18n";
 import { color } from "../theme";
@@ -32,7 +33,8 @@ export function FeedsScreen({ from, to, categories, request, shown, onShow, onBa
   const eventsOf = (category: Category): EventCard[] => {
     const events = data?.feeds.find((feed) => feed.category === category)?.events ?? [];
     if (!answer) return events;
-    return (answer.fitting[category] ?? []).flatMap((id) => events.find((event) => event.occurrenceId === id) ?? []);
+    // Only the dates that fit the words, even if the Event has others in this Search.
+    return (answer.fitting[category] ?? []).flatMap((ids) => events.map((event) => withDates(event, ids)).find((event) => event !== null) ?? []);
   };
   const events = eventsOf(shown);
   const nextCursor = data?.feeds.find((feed) => feed.category === shown)?.nextCursor;

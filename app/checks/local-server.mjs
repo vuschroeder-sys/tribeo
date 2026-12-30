@@ -63,7 +63,7 @@ export async function startServer(folder, onStarted) {
   const { Client } = createRequire(join(server, "package.json"))("pg");
   const url = `http://localhost:${port}`;
   /** The newest link in an email to this address. */
-  const linkFor = (email) => output.split(email).at(-1).match(/http\S+confirm-email\?token=\S+/)?.[0];
+  const linkFor = (email) => output.split(email).at(-1).match(/http\S+confirm-email\?\S+/)?.[0];
   const ask = async (kind, name, input, token) => {
     const response = await fetch(`${url}/${kind}/${name}`, {
       method: "POST", body: JSON.stringify(input), headers: { "content-type": "application/json", ...(token && { authorization: `Bearer ${token}` }) },

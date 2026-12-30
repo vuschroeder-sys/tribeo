@@ -3,13 +3,14 @@ import type { Category, JudgedFeeds } from "./data/api";
 import { api } from "./data/index";
 import { t } from "./i18n";
 
-type Fitting = Partial<Record<Category, string[]>>;
+/** For each fitting Event the ids of its fitting dates, the one to show first in front. */
+type Fitting = Partial<Record<Category, string[][]>>;
 
 export interface FeedRequest {
   /** What stands in the field. */
   draft: string;
   setDraft: (draft: string) => void;
-  /** The text the Feeds follow right now, and the fitting Occurrences per category, best first. */
+  /** The text the Feeds follow right now, and the fitting Events per category, best first. */
   answer: { text: string; fitting: Fitting; judgedBy: JudgedFeeds["judgedBy"]; moreCandidates: boolean } | null;
   isWaiting: boolean;
   hasFailed: boolean;
@@ -47,7 +48,7 @@ export function useFeedRequest({ from, to, categories, isOpen }: {
     const finish = (result: Judged) => setJudged((now) => (now === waiting ? result : now));
     try {
       const { feeds, judgedBy, moreCandidates } = await api.judgeFeedRequest({ text, from, to, categories });
-      const fitting = Object.fromEntries(feeds.map(({ category, events }) => [category, events.map((event) => event.occurrenceId)]));
+      const fitting = Object.fromEntries(feeds.map(({ category, events }) => [category, events.map(({ occurrenceId, moreDates = [] }) => [occurrenceId, ...moreDates.map((date) => date.occurrenceId)])]));
       finish({ state: "done", text, search, fitting, judgedBy, moreCandidates });
     } catch {
       finish({ state: "failed", text, search });

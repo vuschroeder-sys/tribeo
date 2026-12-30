@@ -267,7 +267,8 @@ export function EventRow({ event, onOpen, extra, isBlocked = false }: {
             </View>
           )}
           <T as="row" style={[{ marginBottom: 4 }, rowTitleSize(event.title, width)]}>{event.title}</T>
-          <T style={styles.meta}>{clock(event.startsAt)} · {priceOf(event)}</T>
+          <T style={styles.meta} numberOfLines={2}>{clock(event.startsAt)} · {priceOf(event)}</T>
+          {!!event.moreDates?.length && <T as="label" style={styles.meta}>{t("event.moreDates", { count: event.moreDates.length })}</T>}
           <T style={styles.meta}>{event.venueName}</T>
           <T style={styles.meta}>{extra ?? event.whoIsItFor}</T>
           {isBlocked && <T style={styles.meta}>{t("refusal.provider_blocked")}</T>}

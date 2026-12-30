@@ -1,4 +1,5 @@
 import { addDays, berlinMoment, dayOf, today } from "../dates";
+import { oncePerEvent } from "../eventDates";
 import { type Api, ApiError, type CalendarEntry, type Category, type EventCard, type Guest } from "./api";
 import { judge } from "./demo-judge";
 import { createDemoMeeting } from "./demo-meeting";
@@ -94,11 +95,19 @@ const candidates = (from: string, to: string) =>
 const inSearch = (from: string, to: string, categories: Category[]) =>
   candidates(from, to).filter((card) => categories.includes(card.category));
 
-const meeting = createDemoMeeting((occurrenceId) =>
-  (accepted.has(occurrenceId) ? toCard(find(occurrenceId)) : null));
-
 /** The most Events one call to the AI may judge (matching.md). */
 const MOST_CANDIDATES = 50;
+
+/** Every date of the first Events, and whether there are more Events. */
+function toJudge(from: string, to: string, categories: Category[]) {
+  const cards = inSearch(from, to, categories);
+  const events = [...new Set(cards.map((card) => card.eventId))];
+  const first = new Set(events.slice(0, MOST_CANDIDATES));
+  return { cards: cards.filter((card) => first.has(card.eventId)), moreCandidates: events.length > MOST_CANDIDATES };
+}
+
+const meeting = createDemoMeeting((occurrenceId) =>
+  (accepted.has(occurrenceId) ? toCard(find(occurrenceId)) : null));
 
 export const demoApi: Api = {
   ...meeting.api,
@@ -106,7 +115,7 @@ export const demoApi: Api = {
   canBlock: true,
   isStandIn: true,
   examplesThatFit({ texts, from, to, categories }) {
-    const cards = inSearch(from, to, categories).slice(0, MOST_CANDIDATES);
+    const { cards } = toJudge(from, to, categories);
     return texts.filter((text) => judge(text, cards).length);
   },
   async getMyProfile() {
@@ -116,20 +125,20 @@ export const demoApi: Api = {
     const cards = candidates(from, to);
     return {
       feeds: categories.map((category) =>
-        ({ category, ...toPage(cards.filter((card) => card.category === category), pageSize, after) })),
+        ({ category, ...toPage(oncePerEvent(cards.filter((card) => card.category === category)), pageSize, after) })),
     };
   },
   async judgeFeedRequest({ text, from, to, categories }) {
     await new Promise((resolve) => setTimeout(resolve, 900));
     // The only way to see this state in the demo: send the single word "Störung".
     if (text.trim().toLowerCase() === "störung") throw new ApiError("judge_unavailable");
-    const cards = inSearch(from, to, categories);
-    const fitting = judge(text, cards.slice(0, MOST_CANDIDATES));
+    const { cards, moreCandidates } = toJudge(from, to, categories);
+    const fitting = oncePerEvent(judge(text, cards));
     return {
       feeds: categories.map((category) =>
         ({ category, events: fitting.filter((card) => card.category === category), nextCursor: null })),
       judgedBy: "stand_in",
-      moreCandidates: cards.length > MOST_CANDIDATES,
+      moreCandidates,
       provenance: { model: "demo-word-matching", judgedAt: new Date().toISOString(), inputTokens: 0 },
     };
   },

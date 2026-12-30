@@ -16,8 +16,23 @@ export const GUEST_KINDS = ["child", "partner", "friend", "other"] as const;
 export type GuestKind = (typeof GUEST_KINDS)[number];
 export type Guest = { kind: "child"; ageBand: ChildAgeBand } | { kind: Exclude<GuestKind, "child"> };
 
-export interface EventCard {
+/** What can differ from one date of an Event to the next. */
+export interface EventDate {
   occurrenceId: string;
+  startsAt: string;
+  endsAt: string;
+  venueName: string;
+  address: string | null;
+  townName: string;
+  latitude: number;
+  longitude: number;
+  howToFindUs: string | null;
+  distanceKm: number;
+  acceptedByMe: boolean;
+}
+
+/** An Event with one of its dates. */
+export interface EventCard extends EventDate {
   eventId: string;
   title: string;
   description: string;
@@ -29,19 +44,9 @@ export interface EventCard {
   isFree: boolean;
   priceNote: string | null;
   notes: string | null;
-  startsAt: string;
-  endsAt: string;
-  venueName: string;
-  address: string | null;
-  townName: string;
-  latitude: number;
-  longitude: number;
-  howToFindUs: string | null;
-  distanceKm: number;
   isFull: boolean;
   isCancelled: boolean;
   likedByMe: boolean;
-  acceptedByMe: boolean;
   provider: {
     id: string; name: string; likeCount: number; likedByMe: boolean;
     /** The Provider Rating, up to 5 stars. null: too few ratings so far. */
@@ -49,6 +54,8 @@ export interface EventCard {
   };
   /** null: the Provider added no photo. */
   image: { source: ImageSourcePropType; alt: string } | null;
+  /** From a Search: the other dates that fit it too, soonest first. Missing elsewhere. */
+  moreDates?: EventDate[];
 }
 
 export interface CategoryFeed {

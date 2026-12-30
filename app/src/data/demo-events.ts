@@ -146,7 +146,7 @@ export const demoEvents: DemoEvent[] = [
   {
     id: "language-table", provider: "zwoelfbohnen", category: "learning_creative", title: "English Conversation Table",
     description: "An easy evening of small talk. We bring topics, you bring questions.",
-    whoIsItFor: "For everybody with some English", inDays: [7, 14, 21], from: "18:30", to: "20:00", distanceKm: 1.2, language: "en",
+    whoIsItFor: "For everybody with some English", inDays: [7, 14, 21, 28, 35, 42, 49, 56], from: "18:30", to: "20:00", distanceKm: 1.2, language: "en",
     image: { source: require("../../assets/photos/coffee.jpg"), alt: "Drei Hände stoßen mit Kaffeetassen an" },
   },
   // Business & Networking

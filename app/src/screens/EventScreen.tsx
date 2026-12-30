@@ -6,8 +6,10 @@ import { categoryLook, DRAWING_RATIO } from "../categories";
 import { ApiError, type CalendarEntry, CHILD_AGE_BANDS, type ChildAgeBand, type EventCard, type Guest, GUEST_KINDS, type GuestKind } from "../data/api";
 import { useIsBlocked, useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
-import { dayOfMoment, timeSpan } from "../dateTexts";
+import { dayAndTime, dayOfMoment, timeSpan } from "../dateTexts";
+import { timeOf } from "../dates";
 import { number, t } from "../i18n";
+import { datesOf, withDate } from "../eventDates";
 import { ageBandText, guestName, sameGuests, withGuests } from "../guests";
 import { LANGUAGES } from "../languages";
 import { color, font, gradient, gutter, radius } from "../theme";
@@ -44,14 +46,14 @@ export function EventScreen({ event: opened, backTo, onBack, onOpenChat, onClose
           right={!isBlocked && <LikeEventButton event={event} size={28} onLiked={(likedByMe) => setEvent({ ...event, likedByMe })} />} />
       </View>
       {!data && !!error && <View style={sidePadding}><Notice>{error}</Notice></View>}
-      {data && <Content key={entry ? "going" : "open"} event={event} entry={entry} isBlocked={isBlocked} onChange={setEvent} onOverlay={setOverlay} onOpenChat={onOpenChat} onClosed={onClosed} />}
+      {data && <Content key={entry ? `going ${event.occurrenceId}` : "open"} event={event} entry={entry} going={data.entries} isBlocked={isBlocked} onChange={setEvent} onOverlay={setOverlay} onOpenChat={onOpenChat} onClosed={onClosed} />}
       {overlay}
     </Page>
   );
 }
 
-function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onClosed }: {
-  event: EventCard; entry: CalendarEntry | undefined; /** The User blocked its Provider. */ isBlocked: boolean; onChange: (event: EventCard) => void;
+function Content({ event, entry, going, isBlocked, onChange, onOverlay, onOpenChat, onClosed }: {
+  event: EventCard; entry: CalendarEntry | undefined; /** The whole calendar. */ going: CalendarEntry[]; /** The User blocked its Provider. */ isBlocked: boolean; onChange: (event: EventCard) => void;
   onOverlay: (overlay: ReactNode) => void; onOpenChat: (chatId: string) => void; onClosed: (occurrenceId: string) => void;
 }) {
   const { run } = useStore();
@@ -59,14 +61,20 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
   const saved = entry?.guests ?? [];
   const [guests, setGuests] = useState<Draft[]>(saved);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const [isClosed, setIsClosed] = useState(false);
+  /** The date the server no longer lets this User accept. */
+  const [closed, setClosed] = useState<string | null>(null);
 
+  const { occurrenceId, provider } = event;
+  const isClosed = closed === occurrenceId;
   const isGoing = !!entry;
   const complete = guests.every(isComplete);
   const isChanged = !complete || !sameGuests(guests as Guest[], saved);
   // Someone who is going may still change their Guests when the Event is full.
   const canGo = !event.isCancelled && !isClosed && (isGoing || !event.isFull);
-  const { occurrenceId, provider } = event;
+  const pickDate = (id: string) => {
+    setRefusal(null);
+    onChange(withDate(event, id));
+  };
   // Beside date and place there is only room for something like "8 €"; Providers may write whole sentences.
   const price = priceOf(event);
   const isShortPrice = price.length <= 8;
@@ -81,7 +89,7 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
     }));
     setRefusal(isNowClosed ? null : problem);
     if (isNowClosed) {
-      setIsClosed(true);
+      setClosed(occurrenceId);
       onClosed(occurrenceId);
     }
   };
@@ -145,10 +153,13 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
         </LinearGradient>
         <View style={styles.behindSheet}>
         <LinearGradient colors={gradient.sheet} style={styles.sheet}>
+          {!!event.moreDates?.length && (
+            <Dates event={event} isGoingTo={(id) => going.some((other) => other.occurrenceId === id)} onPick={pickDate} />
+          )}
           {api.canMeet && isGoing && !event.isCancelled && (
             <>
               <Heading>{t("meet.title")}</Heading>
-              <MeetSection occurrenceId={occurrenceId} onOverlay={onOverlay} onOpenChat={onOpenChat} />
+              <MeetSection key={occurrenceId} occurrenceId={occurrenceId} onOverlay={onOverlay} onOpenChat={onOpenChat} />
             </>
           )}
           {/* Also after withdrawing, which someone may do because of the other person. */}
@@ -239,6 +250,33 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
         )}
       </View>
     </>
+  );
+}
+
+const FEW_DATES = 6;
+
+/** The dates of an Event that takes place more than once. Each is accepted on its own. */
+function Dates({ event, isGoingTo, onPick }: { event: EventCard; isGoingTo: (occurrenceId: string) => boolean; onPick: (occurrenceId: string) => void }) {
+  const dates = datesOf(event);
+  const [showsAll, setShowsAll] = useState(false);
+  const shown = dates.filter(({ occurrenceId }, index) => showsAll || index < FEW_DATES || occurrenceId === event.occurrenceId);
+  const sameTime = dates.every(({ startsAt }) => timeOf(startsAt) === timeOf(event.startsAt));
+  return (
+    <View style={{ marginBottom: 20 }}>
+      <Heading>{t("event.dates")}</Heading>
+      <T style={[onOrange, { marginBottom: 10 }]}>{t("event.datesText")}</T>
+      <View style={styles.chips}>
+        {shown.map(({ occurrenceId, startsAt }) => {
+          const label = sameTime ? dayOfMoment(startsAt) : dayAndTime(startsAt);
+          const isMine = isGoingTo(occurrenceId);
+          return (
+            <Chip key={occurrenceId} label={label} spoken={isMine ? t("event.dateGoing", { date: label }) : label} icon={isMine ? "tick" : undefined}
+              on={occurrenceId === event.occurrenceId} onPress={() => onPick(occurrenceId)} />
+          );
+        })}
+      </View>
+      {shown.length < dates.length && <Link label={t("event.allDates", { count: dates.length })} onPress={() => setShowsAll(true)} />}
+    </View>
   );
 }
 

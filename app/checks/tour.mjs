@@ -46,7 +46,7 @@ const stepsOf = (page, language) => {
 
 /** Every page of the demo about finding an Event, at 360 x 640. */
 export const eventsTour = (language) => async (page) => {
-  const { check, evaluate, has, hasButton, pickDay, say, size, tap, write } = page;
+  const { check, evaluate, goBack, has, hasButton, pickDay, say, size, tap, write } = page;
   const { look, overlay, tab } = stepsOf(page, language);
   await size(360, 640);
   await check("the page tells its language", () => evaluate((language) => document.documentElement.lang === language, language));
@@ -66,6 +66,12 @@ export const eventsTour = (language) => async (page) => {
     await tap(say(`category.${id}.name`));
     await look(`feed ${id}`);
   }
+  await tap(say("category.culture_stage.name"));
+  await tap(say("event.open", { title: "Wohnzimmerkonzert" }));
+  await check("its dates are there", () => has(new RegExp(say("event.datesText"))));
+  await evaluate((text) => [...document.querySelectorAll("div")].findLast((element) => element.innerText === text).scrollIntoView({ block: "center" }), say("event.datesText"));
+  await look("recurring event");
+  await goBack();
   await overlay("ai explains", `${say("request.aiReads")} ${say("ai.title")}`);
   await write(say("request.title"), say("request.examples.music"));
   await tap(say("request.send"));

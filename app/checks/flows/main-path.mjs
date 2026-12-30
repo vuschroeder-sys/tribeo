@@ -22,7 +22,7 @@ export default async ({ check, evaluate, events, goBack, has, hasButton, pickDay
 
   await check("Liked Provider on top", async () => {
     const isLiked = (await events()).map(({ text }) => text.includes("Provider you like"));
-    return isLiked[0] && isLiked[1] && !isLiked.slice(2).includes(true);
+    return isLiked[0] && isLiked.lastIndexOf(true) < isLiked.indexOf(false);
   });
   await picture("feed");
   await check("full Event left out of Search", !await lists("Waffelabend"));

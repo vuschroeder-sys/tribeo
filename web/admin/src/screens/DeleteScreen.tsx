@@ -20,8 +20,6 @@ interface Plan {
   warnings: Warning[];
   /** Harassment reported after a Warning, newest first. */
   later: Report[];
-  /** Open Reports whose chat goes with the deletion. */
-  openChatReports: number;
   back: { href: string; label: string };
   done: string;
   /** `ground` is only null when no Login is deleted. */
@@ -36,7 +34,7 @@ async function planFor(api: Api, kind: string, id: string, occurrenceId: string 
     const later = await Promise.all(reportsAfterWarning({ warnings, reportsAgainst }).sort((a, b) => b.filedAt.localeCompare(a.filedAt)).slice(0, 5).map(({ reportId }) => api.getReport({ reportId })));
     const name = email ?? firstName ?? providerName ?? "without an email";
     return {
-      title: "Delete a Login", action: "Delete the Login", isLogin: true, email, warnings, later, openChatReports: upcoming.openChatReports, done: `The Login ${name} is deleted.`, back: { href: to("login", id), label: name },
+      title: "Delete a Login", action: "Delete the Login", isLogin: true, email, warnings, later, done: `The Login ${name} is deleted.`, back: { href: to("login", id), label: name },
       what: `Your Login with ${[user && "your User account", provider && "your Provider account"].filter(Boolean).join(" and ") || "everything in it"}.`,
       reader: email ? `Sent by email to ${email}, because the person can no longer sign in.` : "No email address is known, so nothing can be sent.",
       effects: [
@@ -55,7 +53,7 @@ async function planFor(api: Api, kind: string, id: string, occurrenceId: string 
   const reader = `Shown to ${event.provider.name} in the Provider Dashboard. No email is sent.`;
   if (kind === "event") {
     return {
-      title: "Delete an Event", action: "Delete the Event", isLogin: false, email: null, warnings: [], later: [], openChatReports: upcoming.reduce((sum, one) => sum + one.openChatReports, 0), done: `The Event “${event.title}” is deleted.`, back, reader, what: `The whole Event “${event.title}”.`,
+      title: "Delete an Event", action: "Delete the Event", isLogin: false, email: null, warnings: [], later: [], done: `The Event “${event.title}” is deleted.`, back, reader, what: `The whole Event “${event.title}”.`,
       effects: [`The Event will be gone, with ${count(upcoming.length, "upcoming date")}. ${told(upcoming.reduce((sum, { acceptedCount }) => sum + acceptedCount, 0))}`, "The Provider keeps the account and the other Events."],
       run: (open, statement) => open.deleteEvent({ eventId: id, statement }),
     };
@@ -63,7 +61,7 @@ async function planFor(api: Api, kind: string, id: string, occurrenceId: string 
   const occurrence = upcoming.find((other) => other.occurrenceId === occurrenceId);
   if (kind !== "occurrence" || !occurrence) return null;
   return {
-    title: "Delete one date", action: "Delete this date", isLogin: false, email: null, warnings: [], later: [], openChatReports: occurrence.openChatReports, done: `${moment(occurrence.startsAt)} of “${event.title}” is deleted.`, back, reader, what: `Only the date ${moment(occurrence.startsAt)} of “${event.title}”. The other dates stay.`,
+    title: "Delete one date", action: "Delete this date", isLogin: false, email: null, warnings: [], later: [], done: `${moment(occurrence.startsAt)} of “${event.title}” is deleted.`, back, reader, what: `Only the date ${moment(occurrence.startsAt)} of “${event.title}”. The other dates stay.`,
     effects: [`Only ${moment(occurrence.startsAt)} will be gone. ${told(occurrence.acceptedCount)}`, `${count(upcoming.length - 1, "other upcoming date")} will stay.`],
     run: (open, statement) => open.deleteOccurrence({ occurrenceId: occurrence.occurrenceId, statement }),
   };
@@ -126,12 +124,6 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
         <h2>What will happen</h2>
         <ul>{plan.effects.map((effect) => <li key={effect}>{effect}</li>)}</ul>
       </section>
-      {plan.openChatReports > 0 && (
-        <p className="note">
-          <strong>{count(plan.openChatReports, "open Report")} {plan.openChatReports === 1 ? "names" : "name"} a chat that will be gone.</strong> Read and decide {plan.openChatReports === 1 ? "it" : "them"} first.
-          {reportId && ` The Report you came from may be ${plan.openChatReports === 1 ? "this one" : "one of them"}.`} You find open Reports under <a href={to("reports")}>Reports</a>.
-        </p>
-      )}
       {plan.isLogin && !plan.email && <p className="note"><strong>The person cannot be told.</strong> No email address is known for this Login, so the Statement of Reasons cannot be sent.</p>}
       <div className="two">
         <form ref={form} noValidate onSubmit={(event) => { event.preventDefault(); check(); }}>

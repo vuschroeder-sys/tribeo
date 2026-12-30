@@ -1,8 +1,9 @@
 // What the Admin Console needs from the server. Agreed with the server on 2026-12-30, except where it says "proposal".
 //
 // These types are also the promise of what an Admin sees (SPEC.md, Moderation). They must never carry the
-// Pairing Profile, the Dating Section, gender, year of birth or the Search Area. A chat comes with a Report
-// that names it and nowhere else, and it does not say whether a Pair met for Dating or to get in touch.
+// Pairing Profile, the Dating Section, gender, year of birth or the Search Area, and never
+// a chat message. A Report only names the kind of chat it came from, the Event and its date, and does not say
+// whether a Pair met for Dating or to get in touch.
 
 export const USER_REASONS = ["harassment", "fake", "underage", "spam", "other"] as const;
 export const EVENT_REASONS = ["not_an_event", "misleading", "unsafe", "illegal", "other"] as const;
@@ -62,19 +63,6 @@ export interface Warning {
   keptUntil: string;
 }
 
-export interface ChatMessage { /** null: that account is deleted. */ from: string | null; isReported: boolean; sentAt: string; text: string }
-/**
- * Not decided yet. The demo shows a copy of the whole chat, made when the Report was filed and deleted with
- * it. The server keeps no copy: while the chat exists it sends the messages of the reporter and the reported
- * person, afterwards null.
- */
-export interface NamedChat {
-  kind: "event" | "pair";
-  eventTitle: string;
-  startsAt: string;
-  messages: ChatMessage[];
-}
-
 export interface EventFacts {
   whoIsItFor: string;
   minAge: number;
@@ -105,8 +93,7 @@ export interface Report extends ReportLine {
   /** null: filed by an Admin, or the reporter deleted the account since. */
   reporter: LoginLine | null;
   adminName: string | null;
-  chat: NamedChat | null;
-  /** The chat the User was reported from, also when `chat` is null because it no longer exists. */
+  /** Where the User was reported from, never what was written there. */
   from: { kind: "event" | "pair"; eventTitle: string; startsAt: string } | null;
   /** null: the Report is about a person, or older than this field. */
   eventAsReported: EventAsReported | null;
@@ -132,11 +119,7 @@ export interface LoginDetails extends LoginLine {
     likeCount: number; events: EventLine[];
   } | null;
   /** How many dates the deletion would cancel, and how many acceptances with them. */
-  upcoming: {
-    dates: number; accepted: number;
-    /** Open Reports that name a chat which would be gone. */
-    openChatReports: number;
-  };
+  upcoming: { dates: number; accepted: number };
   reportsAgainst: ReportLine[];
   reportsBy: ReportLine[];
   sanctions: Sanction[];
@@ -146,7 +129,7 @@ export interface LoginDetails extends LoginLine {
 
 export interface EventDetails extends EventLine, EventFacts {
   provider: { loginId: string; name: string };
-  occurrences: (PlaceFacts & { occurrenceId: string; startsAt: string; endsAt: string; acceptedCount: number; isCancelled: boolean; isDeleted: boolean; /** Open Reports that name a chat of this date. */ openChatReports: number })[];
+  occurrences: (PlaceFacts & { occurrenceId: string; startsAt: string; endsAt: string; acceptedCount: number; isCancelled: boolean; isDeleted: boolean; })[];
   reports: ReportLine[];
 }
 

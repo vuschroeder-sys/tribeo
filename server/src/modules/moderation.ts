@@ -9,7 +9,6 @@ import { photoVersion } from "../core/photo-links.ts";
 import { eraseEvent, eraseLogin, eraseOccurrence } from "./deletion.ts";
 import { hasRunningMembership } from "./memberships.ts";
 import { pageSize } from "./paging.ts";
-import { isOpen, pairLasts } from "./pairs.ts";
 import { EVENT_REASONS, reportText, USER_REASONS } from "./reports.ts";
 import { type EventAsReported, readForReport, SNAPSHOT, type StoredEvent } from "./reported-event.ts";
 import { type CATEGORIES, KEPT, keptUntil, text } from "./values.ts";
@@ -48,22 +47,13 @@ export interface ReportLine {
   /** null: still open. */
   resolvedAt: string | null;
 }
-export interface NamedChat {
-  kind: "event" | "pair";
-  eventTitle: string;
-  startsAt: string;
-  /** Oldest first, only from the reporter and the reported person. from null: that account is deleted. */
-  messages: { from: string | null; isReported: boolean; sentAt: string; text: string }[];
-}
 export interface Report extends ReportLine {
   description: string;
   /** null: filed by an Admin, or the reporter's Login is deleted. */
   reporter: LoginLine | null;
   adminName: string | null;
-  /** Which chat a User was reported from. */
+  /** Where a User was reported from. Never what was written there: chats are private to their members. */
   from: { kind: "event" | "pair"; eventTitle: string; startsAt: string } | null;
-  /** That chat itself. null: there is none, or it is gone. */
-  chat: NamedChat | null;
   /** The reported Event as it was when the Report was filed. null: the Report is about a person, or older than this field. */
   eventAsReported: EventAsReported | null;
   /** Did its texts, picture, dates or places change since, whether through the Provider or an Admin who deleted a date? null: cannot be said, or the Event is deleted. */
@@ -108,11 +98,7 @@ export interface LoginDetails extends LoginLine {
     likeCount: number; events: EventLine[];
   } | null;
   /** What a deletion would cancel. */
-  upcoming: {
-    dates: number; accepted: number;
-    /** Open Reports that name a chat which would be gone, and with it what an Admin can read there. */
-    openChatReports: number;
-  };
+  upcoming: { dates: number; accepted: number };
   /** Also about this Provider's Events. */
   reportsAgainst: ReportLine[];
   reportsBy: ReportLine[];
@@ -137,8 +123,6 @@ export interface EventDetails extends EventLine {
     occurrenceId: string; startsAt: string; endsAt: string; venueName: string; address: string | null;
     townName: string; latitude: number; longitude: number; howToFindUs: string | null;
     acceptedCount: number; isCancelled: boolean; isDeleted: boolean;
-    /** Open Reports that name a chat of this date. Deleting the date takes the chat away. */
-    openChatReports: number;
   }[];
   reports: ReportLine[];
 }
@@ -261,50 +245,20 @@ export const getReport = query({
       );
       return {
         row, others, event, reporter: row.reporterLoginId ? (await readLoginLines(db, [row.reporterLoginId]))[0] : undefined,
-        chat: await readNamedChat(db, reportId, now), warnings: await readWarnings(db, row.loginId, now),
+        warnings: await readWarnings(db, row.loginId, now),
         sanctions: await readSanctions(db, row.eventId ? "event_id = $1" : "login_id = $1", row.eventId ?? row.loginId),
       };
     });
-    const { row, others, event, reporter, chat, warnings, sanctions } = found;
+    const { row, others, event, reporter, warnings, sanctions } = found;
     const emails = await emailsOf(context, row.loginId, reporter?.loginId);
     return {
       ...toReportLine(row, emails), description: row.description, reporter: reporter ? withEmail(reporter, emails) : null,
-      adminName: row.adminName, chat, eventAsReported: toEventAsReported(context, reportId, event), eventHasChanged: event.hasChanged, outcome: row.outcome, resolvedBy: row.resolvedBy, warnings, sanctions,
+      adminName: row.adminName, eventAsReported: toEventAsReported(context, reportId, event), eventHasChanged: event.hasChanged, outcome: row.outcome, resolvedBy: row.resolvedBy, warnings, sanctions,
       from: row.chatKind && { kind: row.chatKind, eventTitle: row.chatEventTitle, startsAt: row.chatStartsAt.toISOString() },
       others: others.map((other) => toReportLine(other, emails)),
     };
   },
 });
-
-/**
- * The chat a Report names, as long as it exists, and only what the two people concerned wrote.
- *
- * Not decided by the user yet: whether a Report keeps a copy, because a Pair Chat is gone as soon as one
- * of the two opts out. This is the one place to add it: reportUser would store what this returns, and
- * getReport would show the stored copy. deleteOldRecords would delete it together with the Report.
- */
-async function readNamedChat(db: ClientBase, reportId: string, now: Date): Promise<NamedChat | null> {
-  const { rows: [chat] } = await db.query(
-    `SELECT c.id, r.reporter_member_id AS reporter, r.reported_member_id AS reported,
-            r.chat_kind AS kind, r.chat_event_title AS "eventTitle", r.chat_starts_at AS "startsAt"
-     FROM tribeo.reports r JOIN tribeo.chat_members m ON m.id = r.reported_member_id
-     JOIN tribeo.chats c ON c.id = m.chat_id JOIN tribeo.occurrences o ON o.id = c.occurrence_id
-     LEFT JOIN tribeo.pairs p ON p.id = c.pair_id
-     WHERE r.id = $1 AND ${isOpen("$2")} AND (p.id IS NULL OR ${pairLasts("$2")})`,
-    [reportId, now],
-  );
-  if (!chat) return null;
-  const { rows } = await db.query(
-    `SELECT u.first_name AS "from", m.id = $3 AS "isReported", msg.sent_at AS "sentAt", msg.text
-     FROM tribeo.messages msg JOIN tribeo.chat_members m ON m.id = msg.member_id
-     LEFT JOIN tribeo.accepted_events a ON a.id = m.accepted_event_id LEFT JOIN tribeo.users u ON u.id = a.user_id
-     WHERE msg.chat_id = $1 AND msg.member_id IN ($2, $3) AND msg.text IS NOT NULL
-     ORDER BY msg.position DESC LIMIT 500`,
-    [chat.id, chat.reporter, chat.reported],
-  );
-  const { kind, eventTitle, startsAt } = chat;
-  return { kind, eventTitle, startsAt: startsAt.toISOString(), messages: rows.reverse().map((row) => ({ ...row, sentAt: row.sentAt.toISOString() })) };
-}
 
 /** Events that `where` finds, with `values` from $2 up ($1 is the time); newest first. */
 async function readEventLines(db: ClientBase, now: Date, where: string, values: unknown[], limit = 1_000) {
@@ -349,16 +303,6 @@ export const getEvents = query({
   }),
 });
 
-/** SQL: open Reports that name a chat which still exists, and its Occurrence o. */
-const CHAT_REPORTS = `
-  FROM tribeo.reports r JOIN tribeo.chat_members m ON m.id = r.reported_member_id
-  JOIN tribeo.chats c ON c.id = m.chat_id JOIN tribeo.occurrences o ON o.id = c.occurrence_id
-  WHERE r.resolved_at IS NULL`;
-/** SQL: a deletion cancels Occurrence o, because it is not over yet at time $1. */
-const WILL_BE_CANCELLED = "(o.cancelled_at IS NULL AND o.ends_at > $1::timestamptz)";
-const countChatReports = async (db: ClientBase, now: Date, where: string, values: unknown[]): Promise<number> =>
-  (await db.query(`SELECT count(*)::int AS count ${CHAT_REPORTS} AND (${where})`, [now, ...values])).rows[0].count;
-
 export const getEvent = query({
   access: "admin",
   input: z.strictObject({ eventId: z.uuid() }),
@@ -376,10 +320,9 @@ export const getEvent = query({
       `SELECT id AS "occurrenceId", starts_at AS "startsAt", ends_at AS "endsAt", venue_name AS "venueName", address,
               town_name AS "townName", latitude, longitude, how_to_find_us AS "howToFindUs",
               (SELECT count(*)::int FROM tribeo.accepted_events a WHERE a.occurrence_id = date.id) AS "acceptedCount",
-              (SELECT count(*)::int ${CHAT_REPORTS} AND o.id = date.id AND ${WILL_BE_CANCELLED}) AS "openChatReports",
               cancelled_at IS NOT NULL AS "isCancelled", deleted_at IS NOT NULL AS "isDeleted"
-       FROM tribeo.occurrences date WHERE event_id = $2 ORDER BY starts_at, id`,
-      [now, eventId],
+       FROM tribeo.occurrences date WHERE event_id = $1 ORDER BY starts_at, id`,
+      [eventId],
     );
     const { rows: reports } = await db.query(`${REPORT} WHERE r.event_id = $1 ORDER BY r.filed_at DESC, r.id`, [eventId]);
     const { imagePath, alt, loginId, ...texts } = event;
@@ -416,12 +359,9 @@ export const getLogin = query({
          LEFT JOIN tribeo.accepted_events a ON a.occurrence_id = o.id WHERE e.provider_id = $1`,
         [row.providerId, now],
       );
-      const openChatReports = await countChatReports(db, now,
-        `(${WILL_BE_CANCELLED} AND o.event_id IN (SELECT id FROM tribeo.events WHERE provider_id = $2))
-         OR c.pair_id IN (SELECT pair_id FROM tribeo.pair_members WHERE user_id = $3 AND is_open)`, [row.providerId, row.userId]);
       const ofTheirs = "event_id IN (SELECT e.id FROM tribeo.events e JOIN tribeo.providers p ON p.id = e.provider_id WHERE p.login_id = $1)";
       return {
-        line, row, upcoming: { ...upcoming, openChatReports }, events: row.providerId ? await readEventLines(db, now, "p.id = $2", [row.providerId]) : [],
+        line, row, upcoming, events: row.providerId ? await readEventLines(db, now, "p.id = $2", [row.providerId]) : [],
         against: (await db.query(`${REPORT} WHERE r.login_id = $1 OR r.${ofTheirs} ORDER BY r.filed_at DESC, r.id`, [loginId])).rows,
         by: (await db.query(`${REPORT} WHERE r.reporter_login_id = $1 ORDER BY r.filed_at DESC, r.id`, [loginId])).rows,
         sanctions: await readSanctions(db, `login_id = $1 OR ${ofTheirs}`, loginId), warnings: await readWarnings(db, loginId, now),

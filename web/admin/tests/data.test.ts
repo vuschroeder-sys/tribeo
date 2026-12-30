@@ -32,7 +32,7 @@ test("the password alone opens nothing, and neither does a wrong code", async ()
   assert.ok((await api.getReports({})).open.length);
 });
 
-test("no answer carries the matching parts of a Profile, and a chat only comes with its Report", async () => {
+test("no answer carries the matching parts of a Profile, and none carries a chat message", async () => {
   const api = await signedIn();
   const { open, resolved } = await api.getReports({});
   const { events } = await api.getEvents({});
@@ -59,13 +59,11 @@ test("no answer carries the matching parts of a Profile, and a chat only comes w
   });
   const withoutEvents = reports.map(({ eventAsReported: _, ...report }) => report);
   assert.deepEqual(keysIn([withoutEvents, withoutFacts]).filter((key) => forbidden.test(key)), []);
-  assert.ok(keysIn(reports).includes("messages"));
-  // Outside of a Report only how many Reports name a chat, never the chat.
-  assert.deepEqual([...new Set(keysIn(rest).filter((key) => /messages|chat/i.test(key)))], ["openChatReports"]);
-  const counts = [...events.map(({ eventId }) => api.getEvent({ eventId }).then(({ occurrences }) => occurrences)), ...logins.map(({ loginId }) => api.getLogin({ loginId }).then(({ upcoming }) => [upcoming]))];
-  assert.ok((await Promise.all(counts)).flat().every(({ openChatReports }) => typeof openChatReports === "number"));
-  // A Report about an Event names no chat.
-  assert.ok(reports.every(({ target, chat }) => target.kind === "login" || chat === null));
+  // No Admin reads chats: a Report only names the kind of chat, the Event and its date.
+  assert.deepEqual(keysIn([reports, rest]).filter((key) => /message|chat/i.test(key)), []);
+  const origins = reports.flatMap(({ target, from }) => { assert.ok(target.kind === "login" || from === null); return from ?? []; });
+  assert.ok(origins.length);
+  for (const from of origins) assert.deepEqual(Object.keys(from).sort(), ["eventTitle", "kind", "startsAt"]);
 });
 
 test("nothing is deleted without a complete Statement of Reasons", async () => {
@@ -93,11 +91,11 @@ test("deleting a Login takes its Events along, keeps the Statement for six month
   assert.deepEqual([own.reporter, own.resolvedAt], [null, null]);
 });
 
-test("messages of a deleted Login stay without the name, and the Report stays open", async () => {
+test("the Report about a deleted Login stays open and still says where it came from", async () => {
   const api = await signedIn();
   await api.deleteLogin({ loginId: "login-tobias", ground: "criminal_conduct", statement });
-  const { chat, target, resolvedAt, sanctions } = await api.getReport({ reportId: "r-102" });
-  assert.deepEqual([...new Set(chat!.messages.map(({ from }) => from))], [null, "Mara"]);
+  const { from, target, resolvedAt, sanctions } = await api.getReport({ reportId: "r-102" });
+  assert.deepEqual([from!.kind, from!.eventTitle], ["pair", "Offener Spieleabend"]);
   assert.deepEqual([target.isDeleted, resolvedAt, sanctions.length], [true, null, 1]);
 });
 
@@ -139,17 +137,6 @@ test("after a deletion no name is left, and the email only when an Admin deleted
   const targetOf = async (reportId: string) => (await api.getReport({ reportId })).target;
   assert.deepEqual(await targetOf("r-102"), { kind: "login", loginId: "login-tobias", name: null, email: "tobias@made-up.example", isDeleted: true });
   assert.deepEqual(await targetOf("r-88"), { kind: "login", loginId: "login-left", name: null, email: null, isDeleted: true });
-});
-
-test("a deletion says how many open Reports lose their chat", async () => {
-  const api = await signedIn();
-  const datesOf = async (eventId: string) => (await api.getEvent({ eventId })).occurrences.map(({ openChatReports }) => openChatReports);
-  const ofLogin = async (loginId: string) => (await api.getLogin({ loginId })).upcoming.openChatReports;
-  assert.deepEqual(await datesOf("spieleabend"), [0, 2, 0, 0]);
-  // The café by its Events, Tobias by the Pair, Jonas not at all: a group chat goes on without him.
-  assert.deepEqual([await ofLogin("login-zwoelfbohnen"), await ofLogin("login-tobias"), await ofLogin("login-jonas")], [3, 1, 0]);
-  await api.resolveReport({ reportId: "r-102", outcome: "Done" });
-  assert.deepEqual([await datesOf("spieleabend"), await ofLogin("login-tobias")], [[0, 1, 0, 0], 0]);
 });
 
 test("a Report about an Event shows what was reported, and whether it is still so", async () => {

@@ -45,7 +45,7 @@ export const reportUser = command({
     const found = await findPerson();
     if (found) await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR KEY SHARE", [found.loginId]);
     const { rows: [chat] } = await db.query(
-      `SELECT me.id AS "myId", p.id IS NOT NULL AS "isPair", e.title, o.starts_at AS "startsAt" ${myChats("", { evenIfLeft: true })} AND c.id = $3 FOR KEY SHARE OF c`,
+      `SELECT p.id IS NOT NULL AS "isPair", e.title, o.starts_at AS "startsAt" ${myChats("", { evenIfLeft: true })} AND c.id = $3 FOR KEY SHARE OF c`,
       [userId, now, input.chatId],
     );
     if (!chat) throw chatGone();
@@ -54,10 +54,10 @@ export const reportUser = command({
     if (!person) throw new CoreError("not_found", "person_gone", "This person is no longer going to this Event.");
     const { rowCount } = await db.query(
       `INSERT INTO tribeo.reports (login_id, reason, description, filed_at, reporter_login_id,
-                                   chat_kind, chat_event_title, chat_starts_at, reporter_member_id, reported_member_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING`,
+                                   chat_kind, chat_event_title, chat_starts_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`,
       [person.loginId, input.reason, input.description, now, loginId,
-        chat.isPair ? "pair" : "event", chat.title, chat.startsAt, chat.myId, input.personId],
+        chat.isPair ? "pair" : "event", chat.title, chat.startsAt],
     );
     if (!rowCount) throw alreadyReported();
     await db.query(

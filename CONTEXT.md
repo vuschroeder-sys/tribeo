@@ -19,7 +19,7 @@ A separate account type for a venue, organizer or business that publishes Events
 _Avoid_: Host, vendor, partner, organizer account
 
 **Admin**:
-A Tribeo employee with full power: can delete Logins, Events and Occurrences. Never acts on a single account and never suspends; a sanction is a deletion of the whole Login or of an Event. Handles Reports by hand. Has an Admin Login created by Tribeo by hand, never by registration and never inside the Admin Console, and works only there; an Admin does not use Tribeo as a User or Provider under that Login. Sees about a Login only what some other person on Tribeo could see (first name, photos, blurb, Events, and an Event Chat or Pair Chat when a Report names it) plus account data, Reports and sanctions; never the matching parts of a Profile.
+A Tribeo employee with full power: can delete Logins, Events and Occurrences. Never acts on a single account and never suspends; a sanction is a deletion of the whole Login or of an Event. Handles Reports by hand. Has an Admin Login created by Tribeo by hand, never by registration and never inside the Admin Console, and works only there; an Admin does not use Tribeo as a User or Provider under that Login. Sees about a Login only what some other person on Tribeo could see (first name, photos, blurb, Events) plus account data, Reports and sanctions; never a chat message or the matching parts of a Profile.
 _Avoid_: Moderator, operator account
 
 ### Events
@@ -54,7 +54,7 @@ An Event a User has marked as "I am going", together with the User's Guests. The
 _Avoid_: Booking, RSVP, registration
 
 **Event Chat**:
-The group chat of every User who has accepted one Event, chosen Get in touch and wants to meet others there. One per Event, formed without any matching. Members see each other's first name and one photo, nothing else. Deleted 24 hours after the Event ends. There is no Event Chat for Dating.
+The group chat of every User who has accepted one Event, chosen Get in touch and wants to meet others there. One per Event, formed without any matching. Members see each other's first name and one photo, nothing else. Only members can read it, never an Admin. Deleted 24 hours after the Event ends. There is no Event Chat for Dating.
 _Avoid_: Group chat, Gathering, group
 
 **Pairing**:
@@ -66,7 +66,7 @@ Two Users with the same Intent at one Event whom Pairing has put together, shown
 _Avoid_: Match, Suggested Companion, candidate
 
 **Pair Chat**:
-The private chat of one Pair, the only one-to-one chat on Tribeo. Deleted 24 hours after the Event ends, or at once when one of the two opts out.
+The private chat of one Pair, the only one-to-one chat on Tribeo. Only the two can read it, never an Admin. Deleted 24 hours after the Event ends, or at once when one of the two opts out.
 _Avoid_: Private chat, DM
 
 **Pairing Profile**:
@@ -129,12 +129,12 @@ A User's recorded agreement, given once at registration, to one purpose Tribeo m
 _Avoid_: Agreement, opt-in, permission, terms
 
 **Login Deletion**:
-An Admin's deletion of a whole Login with everything it owns, the only sanction against a person, used for criminal conduct, being under 18, a false identity, or harassment that continues after a Warning. Cascades like a self-service deletion, except that the Statement of Reasons and the Login's contact are kept for six months as the audit trail. Contested by email to the published contact address and handled by hand; nothing is restored, the person may register again, and nothing stops them.
+An Admin's deletion of a whole Login with everything it owns, the only sanction against a person, used for criminal conduct, being under 18, or a false identity. Cascades like a self-service deletion, except that the Statement of Reasons and the Login's contact are kept for six months as the audit trail. Contested by email to the published contact address and handled by hand; nothing is restored, the person may register again, and nothing stops them.
 _Avoid_: Ban, suspension, account deletion (that is the User's or Provider's own act)
 
-**Warning**:
-An Admin's written notice to a person after a Report of harassment, sent by email: what they did, and that repeating it leads to Login Deletion. Restricts nothing and is not a sanction.
-_Avoid_: Strike, suspension
+**Block**:
+A User's own decision to have nothing more to do with another User or a Provider. Between Users it works both ways: no shared Pair and no messages from each other. A blocked Provider's Events leave the User's Search. Never told to the blocked side, can be undone, and involves no Admin.
+_Avoid_: Ban, mute, report
 
 **Data Export**:
 Everything Tribeo holds about one User, downloadable by that User in the app as one machine-readable file.

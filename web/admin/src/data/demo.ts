@@ -24,11 +24,6 @@ export function createDemoApi(pause = 120): Api {
   /** Can still be deleted: also a date that has begun. */
   const notOver = (event: StoredEvent) => event.occurrences.filter((occurrence) => !occurrence.isCancelled && occurrence.endsAt > now());
 
-  /** Open Reports whose chat goes with one of these dates or, when `loginId` is given, with that person's Pairs. */
-  const openChatReports = (dates: { title: string; startsAt: string }[], loginId: string | null = null) => reports.filter(({ chat, resolvedAt, targetLogin, reporterLogin }) => chat && !resolvedAt && (
-    dates.some(({ title, startsAt }) => title === chat.eventTitle && startsAt === chat.startsAt) || (loginId && chat.kind === "pair" && [targetLogin, reporterLogin].includes(loginId)))).length;
-  const datesOf = (event: StoredEvent) => notOver(event).map(({ startsAt }) => ({ title: event.title, startsAt }));
-
   const loginLine = ({ loginId, email, user, provider }: StoredLogin): LoginLine => ({ loginId, email, firstName: user?.firstName ?? null, providerName: provider?.name ?? null });
   const eventLine = (event: StoredEvent): EventLine => ({
     eventId: event.eventId, title: event.title, category: event.category, publishedAt: event.publishedAt, providerName: loginWith(event.loginId)?.provider?.name ?? "",
@@ -83,11 +78,7 @@ export function createDemoApi(pause = 120): Api {
       const reporter = report.reporterLogin && loginWith(report.reporterLogin);
       return {
         ...reportLine(report), description: report.description, reporter: reporter ? loginLine(reporter) : null, adminName: report.adminName,
-        chat: report.chat && {
-          ...report.chat,
-          messages: report.chat.messages.map(({ loginId, from, ...message }) => ({ ...message, from: loginWith(loginId) ? from : null, isReported: loginId === report.targetLogin })),
-        },
-        from: report.chat && { kind: report.chat.kind, eventTitle: report.chat.eventTitle, startsAt: report.chat.startsAt },
+        from: report.from,
         eventAsReported: report.eventAsReported,
         eventHasChanged: report.eventAsReported && report.targetEvent && eventWith(report.targetEvent) ? JSON.stringify(report.eventAsReported) !== JSON.stringify(snapshotOf(eventWith(report.targetEvent)!)) : null,
         outcome: report.outcome, resolvedBy: report.resolvedBy,
@@ -101,7 +92,7 @@ export function createDemoApi(pause = 120): Api {
         ? { targetEvent: target.eventId, targetLogin: null, targetName: must(eventWith(target.eventId), "Event").title, targetEmail: "" }
         : (({ user, provider, email }) => ({ targetEvent: null, targetLogin: target.loginId, targetName: user?.firstName ?? provider?.name ?? email, targetEmail: email }))(must(loginWith(target.loginId), "Login"));
       const reportId = `r-${++lastId}`;
-      reports = [...reports, { ...about, reportId, reason, description: description.trim(), filedAt: now(), reporterLogin: null, adminName: admin, chat: null, eventAsReported: about.targetEvent ? snapshotOf(eventWith(about.targetEvent)!) : null, resolvedAt: null, resolvedBy: null, outcome: null }];
+      reports = [...reports, { ...about, reportId, reason, description: description.trim(), filedAt: now(), reporterLogin: null, adminName: admin, from: null, eventAsReported: about.targetEvent ? snapshotOf(eventWith(about.targetEvent)!) : null, resolvedAt: null, resolvedBy: null, outcome: null }];
       return { reportId };
     },
     async resolveReport({ reportId, outcome }) {
@@ -137,7 +128,7 @@ export function createDemoApi(pause = 120): Api {
       const { loginId, ...texts } = event;
       return {
         ...texts, ...usual(event), ...eventLine(event),
-        occurrences: event.occurrences.map((one) => ({ ...one, ...townOf, openChatReports: openChatReports(datesOf(event).filter(({ startsAt }) => startsAt === one.startsAt)) })),
+        occurrences: event.occurrences.map((one) => ({ ...one, ...townOf })),
         provider: { loginId, name: loginWith(loginId)?.provider?.name ?? "" }, reports: reports.filter((report) => report.targetEvent === eventId).map(reportLine) };
     },
     async getLogin({ loginId }) {
@@ -147,7 +138,7 @@ export function createDemoApi(pause = 120): Api {
       return {
         ...loginLine(login), registeredAt: login.registeredAt, declaredAdultAt: login.declaredAdultAt, user: login.user,
         provider: login.provider && { ...login.provider, events: newestFirst(own, (event) => event.publishedAt).map(eventLine) },
-        upcoming: { dates: dates.length, accepted: dates.reduce((sum, { acceptedCount }) => sum + acceptedCount, 0), openChatReports: openChatReports(own.flatMap(datesOf), loginId) },
+        upcoming: { dates: dates.length, accepted: dates.reduce((sum, { acceptedCount }) => sum + acceptedCount, 0) },
         reportsAgainst: reports.filter((report) => report.targetLogin === loginId || own.some(({ eventId }) => eventId === report.targetEvent)).map(reportLine),
         reportsBy: reports.filter((report) => report.reporterLogin === loginId).map(reportLine),
         sanctions: sanctions.filter(({ targetId }) => targetId === loginId || own.some(({ eventId }) => eventId === targetId)).map(sanction),

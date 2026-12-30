@@ -1,6 +1,6 @@
 import { addDays, berlinMoment, sixMonthsAfter, today } from "../dates.ts";
 import { CONTEST } from "../lists.ts";
-import type { ChatMessage, EventAsReported, ReportReason, Sanction, Warning } from "./api.ts";
+import type { EventAsReported, Report, ReportReason, Sanction, Warning } from "./api.ts";
 
 // Everything here is made up. Days count from today, so the demo never runs out.
 // Names, portraits and some Events also appear in the demos of the app and the Provider Dashboard.
@@ -22,7 +22,7 @@ export interface StoredEvent {
 export interface StoredReport {
   reportId: string; targetEvent: string | null; targetLogin: string | null; targetName: string; targetEmail: string;
   reason: ReportReason; description: string; filedAt: string; reporterLogin: string | null; adminName: string | null;
-  chat: { kind: "event" | "pair"; eventTitle: string; startsAt: string; messages: (Omit<ChatMessage, "isReported" | "from"> & { loginId: string; from: string })[] } | null;
+  from: Report["from"];
   resolvedAt: string | null; resolvedBy: string | null; outcome: string | null;
   eventAsReported: EventAsReported | null;
 }
@@ -89,10 +89,9 @@ export const demoEvents = (): StoredEvent[] => [
   }, CAFE, ["18:30", "20:00"], [[-7, 12], [7, 11], [14, 5], [21, 2], [28, 0, "deleted"]]),
 ];
 
-const message = (name: string, inDays: number, time: string, text: string) => ({ loginId: `login-${name}`, from: name[0]!.toUpperCase() + name.slice(1), sentAt: at(inDays, time), text });
 const about = (name: string) => ({ targetEvent: null, targetLogin: `login-${name}`, targetName: name[0]!.toUpperCase() + name.slice(1), targetEmail: `${name}@made-up.example` });
 const aboutEvent = (eventId: string, title: string) => ({ targetEvent: eventId, targetLogin: null, targetName: title, targetEmail: "" });
-const open = { adminName: null, chat: null, eventAsReported: null, resolvedAt: null, resolvedBy: null, outcome: null };
+const open = { adminName: null, from: null, eventAsReported: null, resolvedAt: null, resolvedBy: null, outcome: null };
 
 /** The same for all Events of the demo. */
 export const usual = (event: StoredEvent) => ({ minAge: 0, maxAge: null, openToGender: "all" as const, isFree: event.priceNote === null });
@@ -124,17 +123,7 @@ export const demoReports = (): StoredReport[] => [
   {
     ...open, reportId: "r-102", ...about("tobias"), reason: "harassment", filedAt: at(-1, "22:47"), reporterLogin: "login-mara",
     description: "Er hört nicht auf, obwohl ich nein gesagt habe, und er weiß, wo ich arbeite. Das macht mir Angst.",
-    chat: {
-      kind: "pair", eventTitle: "Offener Spieleabend", startsAt: at(6, "19:00"), messages: [
-        message("tobias", -2, "18:02", "Hallo Mara, schön! Bist du öfter bei den Spieleabenden?"),
-        message("mara", -2, "18:40", "Hallo! Zum ersten Mal. Ich mag kooperative Spiele."),
-        message("tobias", -1, "20:11", "Komm doch vorher zu mir, dann sind wir unter uns."),
-        message("mara", -1, "20:15", "Nein danke, ich möchte dich erst beim Event treffen."),
-        message("tobias", -1, "20:16", "Stell dich nicht so an. Ich habe gesehen, wo du arbeitest. Dann komme ich eben dort vorbei."),
-        message("mara", -1, "20:20", "Bitte lass das."),
-        message("tobias", -1, "22:31", "Du wirst schon sehen."),
-      ],
-    },
+    from: { kind: "pair", eventTitle: "Offener Spieleabend", startsAt: at(6, "19:00") },
   },
   {
     ...open, reportId: "r-103", ...aboutEvent("reich", "Reich in 30 Tagen"), reason: "misleading", filedAt: at(-1, "12:30"), reporterLogin: "login-elif", eventAsReported: snapshot("reich"),
@@ -142,31 +131,15 @@ export const demoReports = (): StoredReport[] => [
   },
   {
     ...open, reportId: "r-104", ...about("jonas"), reason: "spam", filedAt: at(0, "00:20"), reporterLogin: "login-lotte", description: "Er will nur seine alten Spiele verkaufen.",
-    chat: {
-      kind: "event", eventTitle: "Offener Spieleabend", startsAt: at(6, "19:00"), messages: [
-        message("lotte", -2, "17:05", "Ich freue mich auf euch! Wer bringt ein Spiel mit?"),
-        message("jonas", -2, "17:22", "Ich! Und falls jemand mag: Ich gebe zwei alte Spiele ab, 5 Euro das Stück."),
-        message("samir", -2, "17:30", "Eins nehme ich gern."),
-        message("jonas", -2, "17:31", "Super, bringe ich mit."),
-      ],
-    },
+    from: { kind: "event", eventTitle: "Offener Spieleabend", startsAt: at(6, "19:00") },
   },
   {
     ...open, reportId: "r-105", ...about("samir"), reason: "fake", filedAt: at(0, "00:35"), reporterLogin: "login-kofi", description: "Beim Kickerabend kam jemand ganz anderes als auf dem Foto.",
-    chat: { kind: "pair", eventTitle: "Kickerabend für Einzelstarter", startsAt: at(-1, "20:00"), messages: [
-      message("samir", -2, "19:10", "Hallo Kofi, dann bis morgen am Tresen!"),
-      message("kofi", -2, "19:25", "Gern. Ich habe einen grünen Schal an."),
-      message("samir", -2, "19:26", "Und ich die blaue Jacke."),
-    ] },
+    from: { kind: "pair", eventTitle: "Kickerabend für Einzelstarter", startsAt: at(-1, "20:00") },
   },
   {
     ...open, reportId: "r-106", ...about("ida"), reason: "harassment", filedAt: at(0, "00:50"), reporterLogin: "login-lotte", description: "Sie beschimpft mich wieder, wie schon beim letzten Mal.",
-    chat: { kind: "event", eventTitle: "English Conversation Table", startsAt: at(7, "18:30"), messages: [
-      message("lotte", -1, "21:02", "Hello everybody! Is there a topic for next week?"),
-      message("ida", -1, "21:10", "Du schon wieder. Dein Englisch ist peinlich, bleib einfach zu Hause."),
-      message("lotte", -1, "21:14", "Bitte hör auf damit."),
-      message("ida", -1, "21:15", "Niemand will dich hier haben, du Heulsuse."),
-    ] },
+    from: { kind: "event", eventTitle: "English Conversation Table", startsAt: at(7, "18:30") },
   },
   {
     ...open, reportId: "r-88", ...aboutSomeoneGone, reason: "spam", filedAt: at(-12, "19:20"), reporterLogin: "login-samir", description: "Verkauft Nahrungsergänzung im Chat.",

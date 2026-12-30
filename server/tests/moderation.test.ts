@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createCore } from "../src/core/core.ts";
+import { describeError } from "../src/core/errors.ts";
 import { command } from "../src/core/operation.ts";
 import { clearLeftovers } from "../src/modules/deletion.ts";
-import type { Api } from "../src/operations.ts";
+import { type Api, operations } from "../src/operations.ts";
 import { JPEG } from "./images.ts";
 import { NOW, PAIRING_PROFILE, PASSWORD, QUIZ, readable, startTribeo, STATEMENT } from "./tribeo.ts";
 
@@ -67,7 +68,7 @@ test("a reported Event stays as it is until an Admin decides, and the reporter i
   const { reportId } = open[0]!;
   expect(await run("getReport", { reportId })).toMatchObject({
     description: "It is not right.", reporter: { loginId: await loginOf(user), email: expect.stringContaining("@") },
-    adminName: null, from: null, chat: null, outcome: null, resolvedBy: null, others: [], sanctions: [], warnings: [],
+    adminName: null, from: null, outcome: null, resolvedBy: null, others: [], sanctions: [], warnings: [],
   });
 
   await run("resolveReport", { reportId, outcome: "The Provider corrected it." });
@@ -89,30 +90,84 @@ test("a reported Event stays as it is until an Admin decides, and the reporter i
   expect((await run("getReport", { reportId })).others).toHaveLength(1);
 });
 
-test("a person is reported from a chat, and the Admin sees only what the two of them wrote", async () => {
+test("a person is reported from a chat, and the Admin learns from which, but not what was written", async () => {
   const { occurrenceId } = await tribeo.event({ title: "Quiz night" });
-  const [kim, bo, mia] = [await guest(occurrenceId, "Kim"), await guest(occurrenceId, "Bo"), await guest(occurrenceId, "Mia")];
+  const [kim, bo] = [await guest(occurrenceId, "Kim"), await guest(occurrenceId, "Bo")];
   await kim.write("rude");
-  await mia.write("not concerned");
-  await bo.write("stop");
   await reportPerson(bo, "Kim");
   const [line] = await openReports();
   expect(line!.target).toEqual({ kind: "login", loginId: kim.loginId, name: "Kim", email: kim.email, isDeleted: false });
   const read = () => run("getReport", { reportId: line!.reportId });
-  expect(await read()).toMatchObject({
-    reporter: { firstName: "Bo", email: bo.email }, from: { kind: "event", eventTitle: "Quiz night", startsAt: "2027-01-10T19:00:00.000Z" },
-    chat: { kind: "event", eventTitle: "Quiz night", startsAt: "2027-01-10T19:00:00.000Z", messages: [{ from: "Kim", isReported: true, text: "rude" }, { from: "Bo", isReported: false, text: "stop" }] },
-  });
-  expect(JSON.stringify(await read())).not.toContain("not concerned");
+  const from = { kind: "event", eventTitle: "Quiz night", startsAt: "2027-01-10T19:00:00.000Z" };
+  expect(await read()).toMatchObject({ reporter: { firstName: "Bo", email: bo.email }, from });
   // The reported person notices nothing.
   expect(await run("getNotices", {}, kim.token)).toEqual({ notices: [] });
   expect((await run("getChats", {}, kim.token)).chats).toHaveLength(1);
-
-  // Without a copy, the chat is gone with the Event.
+  // Where it came from is still known when the chat is gone.
   tribeo.clock.now = new Date("2027-01-11T22:00:00Z");
-  expect(await read()).toMatchObject({ chat: null, from: { kind: "event" } });
   await tribeo.core.runScheduled("deleteOldChats");
-  expect(await read()).toMatchObject({ chat: null, from: { eventTitle: "Quiz night" } });
+  expect((await read()).from).toEqual(from);
+});
+
+test("no Admin query gives away a message, also from a chat that still exists and was reported", async () => {
+  const provider = await tribeo.provider();
+  const { eventId, occurrenceId } = await tribeo.event({ title: "Quiz" }, provider);
+  const [kim, bo] = [await guest(occurrenceId, "Kim"), await guest(occurrenceId, "Bo")];
+  for (const { token } of [kim, bo]) {
+    await run("savePairingProfile", { ...PAIRING_PROFILE, whoAreYou: "Konzert", lookingFor: "Konzert" }, token);
+    await run("setIntents", { occurrenceId, intents: ["get_in_touch"], pairingOn: true }, token);
+  }
+  await tribeo.core.runScheduled("runPairingCycles");
+  const { pair } = (await run("getMeeting", { occurrenceId }, bo.token))!;
+  if (pair.state !== "paired") throw new Error(pair.state);
+  const said = ["Zitrone", "Pflaume"];
+  for (const { token, write } of [kim, bo]) {
+    await write(`${said[0]} im Event Chat`);
+    await run("sendMessage", { chatId: pair.chatId, text: `${said[1]} im Pair Chat` }, token);
+  }
+  await run("reportUser", { chatId: pair.chatId, personId: pair.person.id, reason: "harassment", ...FAITH }, bo.token);
+  await reportPerson(kim, "Bo");
+  await run("reportEvent", { eventId, reason: "other", ...FAITH }, kim.token);
+  const reports = await openReports();
+  expect(reports).toHaveLength(3);
+  const [{ reportId: warned }] = [reports.find((report) => report.target.kind === "login")!];
+  await run("warnLogin", { reportId: warned, conduct: "x" });
+
+  const asked: { [N in keyof Api]?: Api[N]["input"][] } = {
+    getAdmin: [{}], getReports: [{}], getReport: reports.map(({ reportId }) => ({ reportId })), getEvents: [{}], getEvent: [{ eventId }],
+    getLogin: await Promise.all([kim, bo, provider].map(async ({ token }) => ({ loginId: await loginOf(token) }))),
+    find: [{ text: "Kim" }, ...said.map((text) => ({ text }))], getSanctions: [{}],
+  };
+  const all = Object.entries(operations).filter(([, { access, kind }]) => access === "admin" && kind === "query").map(([name]) => name);
+  expect(Object.keys(asked).sort()).toEqual(all.sort()); // a new query has to be added here
+  const answers = [];
+  for (const [name, inputs] of Object.entries(asked)) for (const input of inputs!) answers.push(await run(name as "getReport", input as never));
+  expect((answers.filter((answer) => "from" in answer) as Api["getReport"]["output"][]).map((report) => report.from?.kind ?? null).sort()).toEqual(["event", "pair", null].sort());
+  for (const word of [...said, "Event Chat", "Pair Chat"]) {
+    expect(JSON.stringify(answers)).not.toContain(word);
+    expect(JSON.stringify(tribeo.emails)).not.toContain(word);
+  }
+  // The chats are still there, and only their members can open them.
+  for (const chatId of [bo.chatId, pair.chatId]) {
+    expect((await run("getChat", { chatId }, bo.token))!.messages).toHaveLength(2);
+    for (const name of ["getChat", "getChatMembers"] as const) await expect(run(name, { chatId })).rejects.toMatchObject({ reason: "user_account_required" });
+  }
+  // Nor does a Report point to a chat in the database.
+  const { rows } = await tribeo.pool.query(
+    "SELECT confrelid::regclass::text AS target FROM pg_constraint WHERE conrelid = 'tribeo.reports'::regclass AND contype = 'f'");
+  expect(rows).toEqual([{ target: "tribeo.logins" }]);
+});
+
+test("a message that cannot be saved does not end up in the server's log", async () => {
+  const { occurrenceId } = await tribeo.event();
+  const kim = await guest(occurrenceId, "Kim");
+  await tribeo.pool.query(`
+    CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused: %', NEW.text USING DETAIL = NEW.text; END $$;
+    CREATE TRIGGER refuse BEFORE INSERT ON tribeo.messages FOR EACH ROW EXECUTE FUNCTION refuse()`);
+  const error = await kim.write("Zitrone").then(() => null, (reason: Error) => reason);
+  expect(error!.message).toContain("Zitrone");
+  expect(describeError(error)).toContain("code P0001");
+  expect(describeError(error)).not.toContain("Zitrone");
 });
 
 test("only someone in the same chat can be reported, and not oneself", async () => {
@@ -139,42 +194,11 @@ test("someone who left the Event Chat because of a person can still report them,
   await run("leaveEventChat", { occurrenceId }, bo.token);
   await report();
   const { reportId } = (await openReports())[0]!;
-  expect((await run("getReport", { reportId })).chat!.messages).toMatchObject([{ from: "Mia", text: "rude" }]);
   // Leaving still means leaving.
   expect(await run("getChat", { chatId: bo.chatId }, bo.token)).toBeNull();
   await run("resolveReport", { reportId, outcome: "Done" });
   tribeo.clock.now = new Date("2027-01-11T22:00:00Z");
   await expect(report()).rejects.toMatchObject({ reason: "chat_gone" });
-});
-
-test("an Admin is told how many open Reports name a chat that a deletion would take away", async () => {
-  const provider = await tribeo.provider();
-  const { eventId, occurrenceId } = await tribeo.event({}, provider);
-  const [kim, bo] = [await guest(occurrenceId, "Kim"), await guest(occurrenceId, "Bo")];
-  const counts = async () => [
-    (await run("getEvent", { eventId })).occurrences[0]!.openChatReports,
-    ...await Promise.all([provider, kim, bo].map(async ({ token }) => (await run("getLogin", { loginId: await loginOf(token) })).upcoming.openChatReports)),
-  ];
-  await run("reportEvent", { eventId, reason: "other", ...FAITH }, kim.token); // names no chat
-  expect(await counts()).toEqual([0, 0, 0, 0]);
-  await reportPerson(bo, "Kim");
-  expect(await counts()).toEqual([1, 1, 0, 0]); // the Event Chat outlives its members
-  await run("resolveReport", { reportId: (await openReports()).find(({ target }) => target.kind === "login")!.reportId, outcome: "Done" });
-  expect(await counts()).toEqual([0, 0, 0, 0]);
-
-  // A Pair Chat goes with either of the two.
-  const { occurrenceId: other } = await tribeo.event();
-  await tribeo.pool.query("DELETE FROM tribeo.kept_apart");
-  for (const { token } of [kim, bo]) {
-    await run("savePairingProfile", { ...PAIRING_PROFILE, whoAreYou: "Konzert", lookingFor: "Konzert" }, token);
-    await run("acceptEvent", { occurrenceId: other }, token);
-    await run("setIntents", { occurrenceId: other, intents: ["get_in_touch"], pairingOn: true }, token);
-  }
-  await tribeo.core.runScheduled("runPairingCycles");
-  const { pair } = (await run("getMeeting", { occurrenceId: other }, bo.token))!;
-  if (pair.state !== "paired") throw new Error(pair.state);
-  await run("reportUser", { chatId: pair.chatId, personId: pair.person.id, reason: "spam", ...FAITH }, bo.token);
-  expect(await counts()).toEqual([0, 0, 1, 1]);
 });
 
 test("after a Report the two are never paired again, at no Event", async () => {
@@ -547,7 +571,6 @@ test("a deleted Login is gone with both accounts, the person learns why, and may
     resolvedAt: null, target: { kind: "login", name: kim.email, email: kim.email, isDeleted: true },
     sanctions: [{ kind: "login", target: kim.email, ground: "criminal_conduct", ...STATEMENT, decidedBy: "Ada Admin", keptUntil: "2027-07-01T08:00:00.000Z" }],
   });
-  expect(deleted.chat!.messages).toMatchObject([{ from: null, isReported: true, text: "rude" }]);
   const about = (await openReports()).find(({ target }) => target.kind === "event")!;
   expect(about.target).toMatchObject({ title: "Kim's party", isDeleted: true });
   expect(await run("getReport", { reportId: about.reportId })).toMatchObject({ reporter: null, filedByAdmin: false });

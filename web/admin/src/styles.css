@@ -83,10 +83,7 @@ h1 + .facts { margin-top: 20px; }
 .person { display: flex; gap: 22px; align-items: center; }
 .person img { width: 96px; height: 96px; border-radius: 8px; object-fit: cover; }
 
-.chat { max-width: 820px; max-height: 420px; overflow: auto; padding: 6px 18px; background: #fff; border: 1px solid var(--line); }
-.chat li { padding: 10px 0 10px 14px; border-bottom: 1px solid var(--line); border-left: 4px solid transparent; margin-left: -14px; }
-.chat li:last-child { border-bottom: 0; }
-.chat .reported { border-left-color: var(--danger); }
+.account { max-width: 820px; margin: 0 0 12px; padding: 16px 20px; background: #fff; border: 1px solid var(--line); border-radius: 12px; font-size: 19px; line-height: 1.5; }
 .from { color: var(--quiet); font-size: 14.5px; }
 .from strong { color: var(--body); font-size: 16px; }
 

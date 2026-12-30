@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { type EventAsReported, MAX_OUTCOME, type Report } from "../data/api.ts";
-import { IS_DEMO } from "../data/index.ts";
 import { dayOf, shortDay, sixMonthsAfter, whenText } from "../dates.ts";
 import { agesText, categoryName, count, languageName, openToName, placeOf, reasonName } from "../lists.ts";
 import { to } from "../router.ts";
@@ -26,7 +25,7 @@ export function ReportsScreen() {
 export function ReportScreen({ reportId }: { reportId: string }) {
   const { answer: report, refusal } = useAnswer(`report ${reportId}`, (api) => api.getReport({ reportId }));
   if (!report) return <Waiting refusal={refusal} />;
-  const { target, reporter, chat, from } = report;
+  const { target, reporter, from } = report;
   const isEvent = target.kind === "event";
   return (
     <>
@@ -39,34 +38,21 @@ export function ReportScreen({ reportId }: { reportId: string }) {
           {target.kind === "login" && target.name && `, ${target.email}`}{target.isDeleted && (target.kind === "event" || target.email) && ". Deleted since."}
         </dd>
         <dt>Reason</dt><dd>{reasonName[report.reason]}</dd>
-        <dt>Description</dt><dd className="as-typed">{report.description}</dd>
+        {from && <><dt>Reported from</dt><dd>{from.kind === "pair" ? "A Pair Chat" : "The Event Chat"} of “{from.eventTitle}”, {moment(from.startsAt)}</dd></>}
         <dt>Filed</dt>
         <dd>
           {moment(report.filedAt)}, by {report.adminName ? `${report.adminName}, Admin` : reporter ? <a href={to("login", reporter.loginId, reportId)}>{reporter.firstName ?? reporter.email ?? "a Login"}</a> : "someone who has deleted the account since"}, in good faith
         </dd>
       </dl>
 
+      {/* All an Admin has about what happened between people. */}
+      <section>
+        <h2>{report.adminName ? "What the Admin wrote" : "What the reporter wrote"}</h2>
+        <blockquote className="account as-typed">{report.description}</blockquote>
+        {!isEvent && <p className="hint">Chats are private and nobody at Tribeo can open them in the Admin Console, so your decision rests on {report.adminName ? "this text" : "what the reporter wrote"}.</p>}
+      </section>
+
       {report.eventAsReported && <AsReported report={report} event={report.eventAsReported} />}
-
-      {chat && (
-        <section>
-          <h2>The {chat.kind === "pair" ? "Pair Chat" : "Event Chat"} this Report names</h2>
-          <p className="hint">“{chat.eventTitle}”, {moment(chat.startsAt)}. {IS_DEMO ? `Copy kept with this Report, as the chat was on ${moment(report.filedAt)}.` : "Only what the reporter and the reported person wrote, as long as the chat exists."}</p>
-          {/* Focusable, because it scrolls. */}
-          <div className="chat" role="region" aria-label="Chat" tabIndex={0}>
-            <ol>
-              {chat.messages.map((message, index) => (
-                <li key={index} className={message.isReported ? "reported" : ""}>
-                  <p className="from"><strong>{message.from ?? "Deleted User"}</strong>{message.isReported && " (reported)"} · {moment(message.sentAt)}</p>
-                  <p className="as-typed">{message.text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-      )}
-
-      {!chat && from && <section><h2>The {from.kind === "pair" ? "Pair Chat" : "Event Chat"} this Report names</h2><p>“{from.eventTitle}”, {moment(from.startsAt)}. The chat no longer exists.</p></section>}
 
       {report.warnings.length > 0 && <><h2>Earlier Warnings to this User</h2><WarningList warnings={report.warnings} /></>}
       {report.others.length > 0 && <><h2>Other Reports about the same {isEvent ? "Event" : "User"}</h2><ReportTable caption="Other Reports" reports={report.others} /></>}

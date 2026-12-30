@@ -65,9 +65,9 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 ## Reports and Admins
 
 - Users report an Event, or a person from a chat they share. Nothing happens until an Admin decides, and nobody but Admins learns of a Report. The reporter reads the outcome in `getNotices`, where Users also learn that an Event they had accepted is off. Two people of whom one reported the other are never paired again.
-- A Report from an Event Chat is also possible after leaving it. Before an Admin deletes something, `getEvent` and `getLogin` say how many open Reports name a chat that would be gone with it (`openChatReports`). When `getLogin` gives no email address, the person cannot be sent the Statement; `deleteLogin` answers that with `hasAddress`.
+- A Report from an Event Chat is also possible after leaving it. When `getLogin` gives no email address, the person cannot be sent the Statement; `deleteLogin` answers that with `hasAddress`.
 - A Report about an Event keeps its texts, dates and places as they were when it was filed (`eventAsReported`), and tells the Admin whether anything changed since. That copy goes with the Report. So does the picture: when the Event stops using it, the clock first moves it to where only the core can read it, and only Admins can open it from then on.
-- An Admin sees the chat a Report names only while it exists, and only what the two people concerned wrote. Whether a Report keeps a copy is not decided; `readNamedChat` in `src/modules/moderation.ts` is the one place where it would be added.
+- Chats are private to their members: no Admin can read one, and a Report never contains or copies a message. The user decided this on 2026-12-30. A Report about a person says only from which kind of chat it came, with the Event and its date; the database keeps no link to the chat.
 - A Warning needs an open Report of harassment and goes out by email. Deleting a Login needs one of four grounds; continued harassment needs a Report filed after a Warning.
 - Deleting a Login, an Event or a date needs a Statement of Reasons, saved in the same step. For a Login it goes out by email; for the rest the Provider reads it with `getStatementsOfReasons`.
 - `src/modules/deletion.ts` holds what a deletion takes along. What outside services must delete, sign-in accounts and pictures, is noted in `leftovers` first, and only the clock passes it on, so a deleted sign-in account is gone within about a minute.
@@ -108,7 +108,8 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - The questions put to the judge for Pairing are a proposal and have not been tried on Jev. The privacy notice must name the Pairing Profile as something it reads.
 - Memberships from the launch phase have no end. Before a price is switched on, they need one.
 - Users cannot delete their own account yet, only Providers can. `eraseLogin` in `src/modules/deletion.ts` does most of it. `SPEC.md` wants open Reports against them to be closed; now they stay open, also when a Provider goes.
-- A Provider who cancels, moves or deletes takes the Event Chat away, also when an open Report names it.
+- Tribeo's own programs show messages to nobody but the members of a chat, but whoever can read the database can read them. Give that access to as few people as possible, and to no Admin.
+- The database's own log must not contain messages. PostgreSQL writes a refused row in full, and with [`log_min_duration_statement`](https://www.postgresql.org/docs/current/runtime-config-logging.html) slow commands with their values. Set `log_error_verbosity = terse` and `log_parameter_max_length = 0`, and check that Supabase allows both. Backups contain the messages of the chats that existed at that time.
 - There is no limit on calls to the geocoder: publishing makes one, correcting a long series up to 110. Set one before a geocoder is used that costs money.
 - A long list of changed dates keeps one of the five upload places while the geocoder looks up its addresses. Before a real, slower geocoder is used, give the place back once such a request has been read, or limit the calls.
 - A picture that was reported is kept for Admins until six months after the Report is resolved. Some kinds of illegal pictures may not be kept at all: the lawyer has to say which, and what to do with them instead.

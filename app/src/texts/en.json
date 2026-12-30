@@ -274,6 +274,8 @@
     "hasEnded": "Your Match with {{name}} has ended.",
     "noMatch": "No match found yet",
     "noMatchText": "Tribeo looks for a Match once every 24 hours until the Event. When there is one, you both see it here.",
+    "paused": "Matching is paused",
+    "pausedText": "There is no photo of you right now. Add one, and Tribeo goes on looking for a Match.",
     "writeBy": "Write to each other by {{when}}. If you have not both written within 24 hours, the Match ends.",
     "bothWrote": "You have both written, so your Match stays until the Event."
   },

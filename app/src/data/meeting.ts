@@ -66,6 +66,8 @@ export type PairState =
   /** `endedWith`: the Pair before this search ended. Why is never said. */
   | { state: "looking"; endedWith: string | null }
   | { state: "nobody_fits" }
+  /** Pairing is on, but waits: Tribeo has removed the User's photo. The reason is in an email, and the app does not know it. */
+  | { state: "photo_missing" }
   /** `endsAt`: when the Pair ends by itself. null: both have written, so it stays until the Event. */
   | { state: "paired"; person: Person; /** What both of them picked. Only these two see it. */ intent: Intent; chatId: string; endsAt: string | null };
 

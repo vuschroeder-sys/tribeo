@@ -67,6 +67,9 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
   // Someone who is going may still change their Guests when the Event is full.
   const canGo = !event.isCancelled && !isClosed && (isGoing || !event.isFull);
   const { occurrenceId, provider } = event;
+  // Beside date and place there is only room for something like "8 €"; Providers may write whole sentences.
+  const price = priceOf(event);
+  const isShortPrice = price.length <= 8;
   const ages = event.maxAge !== null ? t("event.agesBetween", { min: event.minAge, max: event.maxAge }) : event.minAge ? t("event.agesFrom", { min: event.minAge }) : null;
 
   const accept = async () => {
@@ -136,8 +139,9 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
             <T as="strong" style={onOrange}>{dayOfMoment(event.startsAt)}, {timeSpan(event.startsAt, event.endsAt)}</T>
             <T style={[onOrange, styles.fact]}>{event.venueName}</T>
             <T style={[onOrange, styles.fact]}>{placeOf(event)}</T>
+            {!isShortPrice && <T as="strong" style={onOrange}>{price}</T>}
           </View>
-          <T as="title" style={[onOrange, { fontSize: 30 }]}>{priceOf(event)}</T>
+          {isShortPrice && <T as="title" style={[onOrange, { fontSize: 30 }]}>{price}</T>}
         </LinearGradient>
         <View style={styles.behindSheet}>
         <LinearGradient colors={gradient.sheet} style={styles.sheet}>

@@ -17,9 +17,11 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
   const { run } = useStore();
   const [problem, setProblem] = useState<string | null>(null);
   const { data: meeting } = useQuery((api) => api.getMeeting({ occurrenceId }), [occurrenceId], { everySeconds: 10 });
-  const { data: profile } = useQuery((api) => api.getMeetingProfile({}), []);
-  if (!meeting || !profile) return null;
+  const { data: given } = useQuery((api) => api.getMeetingProfile({}), []);
+  if (!meeting || !given) return null;
   const { intents, pairingOn, eventChat, pair } = meeting;
+  // The photo can go while this page is open. The Meeting is asked for again and again, the profile is not.
+  const profile = pair.state === "photo_missing" && given.card ? { ...given, card: { ...given.card, photo: null } } : given;
   const close = () => onOverlay(null);
 
   const apply = async (next: { intents: Intent[]; pairingOn: boolean }) => {
@@ -43,6 +45,7 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
       apply(next);
     }
   };
+  const addPhoto = () => onOverlay(<MeetSetup groups={["card"]} profile={profile} needsPhoto onDone={close} onClose={close} />);
   const join = async () => setProblem(await run((api) => api.joinEventChat({ occurrenceId })));
   const toggle = (intent: Intent) => choose({
     intents: (["get_in_touch", "dating"] as const).filter((other) => (other === intent ? !intents.includes(other) : intents.includes(other))),
@@ -78,7 +81,7 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
         <T style={onOrange}>{t("meet.noGroupChat")}</T>
       )}
 
-      <PairCard pair={pair} onOpenChat={onOpenChat} />
+      <PairCard pair={pair} onOpenChat={onOpenChat} onAddPhoto={addPhoto} />
       {api.meetingDemo && intents.length > 0 && (
         <DemoStrip demo={api.meetingDemo} occurrenceId={occurrenceId} jumps={pair.state === "off" ? [] : ["findPair", "dayLater"]} />
       )}
@@ -86,9 +89,18 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
   );
 }
 
-/** The same words from the first moment until there is a Pair, whether or not Tribeo has looked already (SPEC.md, Chats and Pairing). */
-function PairCard({ pair, onOpenChat }: { pair: Meeting["pair"]; onOpenChat: (chatId: string) => void }) {
+/** Without a Pair, the same words from the first moment until there is a Pair, whether or not Tribeo has looked already (SPEC.md, Chats and Pairing). */
+function PairCard({ pair, onOpenChat, onAddPhoto }: { pair: Meeting["pair"]; onOpenChat: (chatId: string) => void; onAddPhoto: () => void }) {
   if (pair.state === "off") return null;
+  if (pair.state === "photo_missing") {
+    return (
+      <View style={styles.card} aria-live="polite">
+        <T as="heading" style={onOrange}>{t("meet.paused")}</T>
+        <T style={onOrange}>{t("meet.pausedText")}</T>
+        <Button title={t("setup.addPhoto")} onPress={onAddPhoto} />
+      </View>
+    );
+  }
   if (pair.state === "paired") {
     const { person, intent, chatId, endsAt } = pair;
     return (

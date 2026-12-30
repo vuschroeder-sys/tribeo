@@ -64,7 +64,7 @@ export default async ({ backend, check, evaluate, fitsWidth, goBack, has, hasBut
   await tap("About Ben");
   await tap("Report Ben");
   await report("Harassing or threatening", "Er schreibt mir Drohungen.");
-  await check("person reported", async () => await has(/Thank you/i) && await has(/will not pair the two of you again/));
+  await check("person reported", async () => await has(/Thank you/i) && await has(/will not match the two of you again/));
   await picture("small-reported");
   await tap("Close", { onTop: true });
   const reports = await backend.sql(

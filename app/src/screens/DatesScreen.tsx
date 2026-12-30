@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { addMonths, dayNumber, dayRange, firstOfMonth, monthAndYear, shortDay, today, weeksOf } from "../dates";
+import { dayRange, monthAndYear, shortDay, weekdays } from "../dateTexts";
+import { addMonths, dayNumber, firstOfMonth, today, weeksOf } from "../dates";
+import { t } from "../i18n";
 import { color, font, gradient } from "../theme";
 import { Button, Icon, Page, sidePadding, T } from "../ui";
 
@@ -21,14 +23,14 @@ export function DatesScreen({ dates: { from, to }, onChange, onNext }: {
     <Page tone="dates">
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
         <View style={sidePadding}>
-          <T as="title" style={{ marginTop: 20 }}>{"When do you\nhave time?"}</T>
+          <T as="title" style={{ marginTop: 20 }}>{t("dates.title")}</T>
           <View style={styles.month}>
-            <MonthButton label="Previous month" icon="back" disabled={isFirstMonth} onPress={() => setShown(addMonths(shown, -1))} />
+            <MonthButton label={t("dates.previousMonth")} icon="back" disabled={isFirstMonth} onPress={() => setShown(addMonths(shown, -1))} />
             <T as="strong" style={{ fontSize: 19, lineHeight: 26 }}>{monthAndYear(shown)}</T>
-            <MonthButton label="Next month" icon="next" onPress={() => setShown(addMonths(shown, 1))} />
+            <MonthButton label={t("dates.nextMonth")} icon="next" onPress={() => setShown(addMonths(shown, 1))} />
           </View>
           <View style={styles.week}>
-            {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((name) =>
+            {weekdays().map((name) =>
               <T key={name} style={styles.weekday}>{name}</T>)}
           </View>
           {weeksOf(shown).map((week, row) => (
@@ -51,9 +53,9 @@ export function DatesScreen({ dates: { from, to }, onChange, onNext }: {
             </View>
           ))}
           <T as="label" style={styles.summary}>
-            {!from ? "Pick the first day." : !to ? `From ${shortDay(from)}. Now pick the last day, or tap it again for one day.` : dayRange(from, to)}
+            {!from ? t("dates.pickFirst") : !to ? t("dates.pickLast", { day: shortDay(from) }) : dayRange(from, to)}
           </T>
-          <Button title="Next" disabled={!from || !to} onPress={onNext} />
+          <Button title={t("common.next")} disabled={!from || !to} onPress={onNext} />
         </View>
         <View style={{ flex: 1, justifyContent: "flex-end", paddingTop: 16 }}>
           <Svg width="100%" height={130} viewBox="0 0 400 170" preserveAspectRatio="none">

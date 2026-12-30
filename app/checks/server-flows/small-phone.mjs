@@ -26,7 +26,7 @@ export default async (page) => {
   await write("Your password", backend.password);
   await tap("Sign in");
   await look("about you", "Next");
-  await tap("I am: Divers");
+  await tap("I am: Non-binary");
   await write("Year of birth", "1990");
   await tap("I am 18 or older");
   await tap("Next");
@@ -68,9 +68,9 @@ export default async (page) => {
   await tap("Chat with Kofi");
   await look("pair chat", "Send");
   await tap("More");
-  await look("end the pair", "End this Pair");
-  await tap("End this Pair");
-  await tap("Stay a Pair");
+  await look("end the pair", "End this Match");
+  await tap("End this Match");
+  await tap("Keep the Match");
   await goBack();
   await tap("Open Event Chat");
   await look("event chat", "Send");

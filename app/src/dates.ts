@@ -1,7 +1,5 @@
 // Days are texts such as "2027-01-31", as in the server's search. Events take place in this time zone.
 const TIME_ZONE = "Europe/Berlin";
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const berlinClock = new Intl.DateTimeFormat("en-GB", {
   timeZone: TIME_ZONE, hourCycle: "h23",
@@ -37,17 +35,8 @@ export const addDays = (day: string, count: number) => {
 };
 
 export const dayNumber = (day: string) => utc(day).getUTCDate();
-export const weekday = (day: string) => WEEKDAYS[utc(day).getUTCDay()]!;
-export const month = (day: string) => MONTHS[utc(day).getUTCMonth()]!;
-export const monthAndYear = (day: string) => `${month(day)} ${day.slice(0, 4)}`;
-/** "Tue 12 Jan" */
-export const shortDay = (day: string) => `${weekday(day)} ${dayNumber(day)} ${month(day).slice(0, 3)}`;
-export const dayRange = (from: string, to: string) => {
-  if (from === to) return shortDay(from);
-  return from.slice(0, 7) === to.slice(0, 7)
-    ? `${weekday(from)} ${dayNumber(from)} – ${shortDay(to)}`
-    : `${shortDay(from)} – ${shortDay(to)}`;
-};
+/** 0 is Sunday. */
+export const weekdayNumber = (day: string) => utc(day).getUTCDay();
 
 export const firstOfMonth = (day: string) => `${day.slice(0, 7)}-01`;
 export const addMonths = (first: string, count: number) => {

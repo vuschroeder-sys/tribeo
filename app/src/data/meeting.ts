@@ -111,7 +111,7 @@ export type UserReason = (typeof USER_REASONS)[number];
 
 /** For the demo only: jumps to what would take hours. Each answers with a line of explanation, or "" when the screen shows what happened. */
 export interface MeetingDemo {
-  note: string;
+  note: () => string;
   /** Drawings to take instead of an own photo. */
   portraits: ImageSourcePropType[];
   findPair(occurrenceId: string): Promise<string>;

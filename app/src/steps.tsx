@@ -1,7 +1,8 @@
 import type { PropsWithChildren, ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { t } from "./i18n";
 import { color } from "./theme";
-import { Button, Chip, Icon, Page, sidePadding, StillMissing, T, TopLine } from "./ui";
+import { Button, Chip, Icon, Page, sidePadding, StillMissing, T, titleSize, TopLine } from "./ui";
 
 /** One step of several questions: progress on top, one button at the bottom that names what is missing. */
 export function StepPage({ index, count, back, onBack, title, missing = [], problem, action, onNext, below, children }: PropsWithChildren<{
@@ -13,7 +14,7 @@ export function StepPage({ index, count, back, onBack, title, missing = [], prob
       <View style={sidePadding}>
         <TopLine back={back} onBack={onBack} />
         {count > 1 && (
-          <View style={styles.progress} role="progressbar" aria-valuenow={index + 1} aria-valuemax={count} aria-label={`Step ${index + 1} of ${count}`}>
+          <View style={styles.progress} role="progressbar" aria-valuenow={index + 1} aria-valuemax={count} aria-label={t("common.stepOf", { step: index + 1, count })}>
             {Array.from({ length: count }, (_, i) => <View key={i} style={[styles.dot, i <= index && { backgroundColor: color.accent }]} />)}
           </View>
         )}
@@ -21,7 +22,7 @@ export function StepPage({ index, count, back, onBack, title, missing = [], prob
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {/* A new key starts each step at the top. */}
         <ScrollView key={index} keyboardShouldPersistTaps="handled" contentContainerStyle={[sidePadding, { gap: 18, paddingBottom: 20 }]}>
-          <T as="title" style={{ fontSize: 33, lineHeight: 35 }}>{title}</T>
+          <T as="title" style={titleSize(title, 33)}>{title}</T>
           {children}
         </ScrollView>
         <View style={[sidePadding, { paddingVertical: 12 }]}>
@@ -38,15 +39,15 @@ export function StepPage({ index, count, back, onBack, title, missing = [], prob
 /** What is missing, out of pairs of "is it there?" and its name. */
 export const unless = (...needs: [isThere: boolean, name: string][]) => needs.flatMap(([isThere, name]) => (isThere ? [] : [name]));
 
-export function Choice<V extends string>({ label, names, options, value, onChange }: {
-  label: string; names: Record<V, string>; options: readonly V[]; value: V | null; onChange: (value: V | null) => void;
+export function Choice<V extends string>({ label, nameOf, options, value, onChange }: {
+  label: string; nameOf: (option: V) => string; options: readonly V[]; value: V | null; onChange: (value: V | null) => void;
 }) {
   return (
     <View style={{ gap: 8 }}>
       <T as="label">{label}</T>
       <View style={optionList}>
         {options.map((option) => (
-          <Chip key={option} label={names[option]} spoken={`${label}: ${names[option]}`} on={value === option} onPress={() => onChange(value === option ? null : option)} />
+          <Chip key={option} label={nameOf(option)} spoken={`${label}: ${nameOf(option)}`} on={value === option} onPress={() => onChange(value === option ? null : option)} />
         ))}
       </View>
     </View>

@@ -3,8 +3,9 @@ import { FlatList, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions
 import { categoryLook, DRAWING_RATIO } from "../categories";
 import type { Category, EventCard } from "../data/api";
 import { useQuery } from "../data/hooks";
-import { dayRange } from "../dates";
+import { shortRange } from "../dateTexts";
 import type { FeedRequest } from "../feedRequest";
+import { t } from "../i18n";
 import { color } from "../theme";
 import { Button, EventRow, Notice, Page, sidePadding, T, titleSize, TopLine } from "../ui";
 import { AiExplanation } from "./AiExplanation";
@@ -26,7 +27,7 @@ export function FeedsScreen({ from, to, categories, request, shown, onShow, onBa
   const { data, error } = useQuery((api) => api.search({ from, to, categories, pageSize }), [from, to, categories, pageSize]);
   const { data: profile } = useQuery((api) => api.getMyProfile({}), []);
   const { width } = useWindowDimensions();
-  const look = categoryLook[shown];
+  const name = t(`category.${shown}.name`);
 
   const eventsOf = (category: Category): EventCard[] => {
     const events = data?.feeds.find((feed) => feed.category === category)?.events ?? [];
@@ -47,13 +48,13 @@ export function FeedsScreen({ from, to, categories, request, shown, onShow, onBa
   const nothing = () => {
     if (error) return <Notice>{error}</Notice>;
     if (!data) return undefined;
-    if (!answer) return <Notice>There are no Events here on these days. Try other dates or another category.</Notice>;
-    if (!elsewhere.length) return <Notice>Nothing in this Search fits your words. Change them, or clear them to see all Events again.</Notice>;
+    if (!answer) return <Notice>{t("feeds.noEvents")}</Notice>;
+    if (!elsewhere.length) return <Notice>{t("feeds.nothingFits")}</Notice>;
     return (
       <View style={{ gap: 10 }}>
-        <Notice>Nothing here fits your words, but there is something in:</Notice>
+        <Notice>{t("feeds.fitsElsewhere")}</Notice>
         {elsewhere.map((category) => (
-          <Button key={category} title={categoryLook[category].name} detail={`${eventsOf(category).length}`} onPress={() => onShow(category)} />
+          <Button key={category} title={t(`category.${category}.name`)} detail={`${eventsOf(category).length}`} onPress={() => onShow(category)} />
         ))}
       </View>
     );
@@ -62,20 +63,20 @@ export function FeedsScreen({ from, to, categories, request, shown, onShow, onBa
   return (
     <Page tone="list">
       <View style={sidePadding}>
-        <TopLine back={dayRange(from, to)} onBack={onBack}
-          right={profile && `${profile.town.name}, ${profile.radiusKm} km`} />
+        <TopLine back={shortRange(from, to)} onBack={onBack}
+          right={profile && t("feeds.area", { town: profile.town.name, km: profile.radiusKm })} />
       </View>
       <FeedRequestPanel request={request} search={{ from, to, categories }} onExplain={() => setIsExplaining(true)} />
       <View style={styles.tabs}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[sidePadding, { gap: 18 }]}>
           {categories.map((category) => {
-            const { name, short } = categoryLook[category];
+            const name = t(`category.${category}.name`);
             const count = answer ? eventsOf(category).length : null;
             return (
               <Pressable key={category} role="tab" aria-selected={category === shown}
-                accessibilityLabel={count === null ? name : `${name}, ${count} fitting`}
+                accessibilityLabel={count === null ? name : t("feeds.tabCount", { name, count })}
                 onPress={() => onShow(category)} style={[styles.tab, category === shown && styles.tabShown]}>
-                <T as="label" style={{ color: category === shown ? color.ink : color.soft }}>{short}{count === null ? "" : ` ${count}`}</T>
+                <T as="label" style={{ color: category === shown ? color.ink : color.soft }}>{t(`category.${category}.short`)}{count === null ? "" : ` ${count}`}</T>
               </Pressable>
             );
           })}
@@ -86,14 +87,14 @@ export function FeedsScreen({ from, to, categories, request, shown, onShow, onBa
         style={isWaiting && { opacity: 0.4 }} contentContainerStyle={[sidePadding, { paddingBottom: 16 }]}
         ListHeaderComponent={
           <View style={styles.head}>
-            <T as="title" style={[styles.title, titleSize(look.name, width < 400 ? 25 : 30)]}>{look.name}</T>
-            <Image source={look.drawing} alt="" style={styles.drawing} />
+            <T as="title" style={[styles.title, titleSize(name, width < 400 ? 25 : 30)]}>{name}</T>
+            <Image source={categoryLook[shown].drawing} alt="" style={styles.drawing} />
           </View>
         }
         renderItem={({ item }) => <EventRow event={item} onOpen={onOpen} />}
         ListEmptyComponent={nothing()}
         ListFooterComponent={!answer && nextCursor && pageSize < MOST
-          ? <View style={{ paddingTop: 16 }}><Button title="Show more" onPress={() => setPageSize(Math.min(pageSize + PAGE, MOST))} /></View> : undefined} />
+          ? <View style={{ paddingTop: 16 }}><Button title={t("common.showMore")} onPress={() => setPageSize(Math.min(pageSize + PAGE, MOST))} /></View> : undefined} />
       {isExplaining && <AiExplanation about="request" onClose={() => setIsExplaining(false)} />}
     </Page>
   );

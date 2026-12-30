@@ -1,5 +1,6 @@
 import type { Account, AccountState, Api, CategoryFeed, EventCard, JudgedFeeds, Notice } from "./api";
 import { ApiError } from "./api";
+import { t } from "../i18n";
 import type { ChatSummary, Meeting, MeetingProfile, Message, PairState, Person } from "./meeting";
 
 // Talks to the core in server/, over the entry point in server/src/http.ts.
@@ -36,7 +37,7 @@ type ServerMeeting = Omit<Meeting, "pair"> & {
 /** The largest page the server gives. */
 const MOST_AT_ONCE = 100;
 
-const nameOf = ({ firstName }: { firstName: string | null }) => firstName ?? "Deleted account";
+const nameOf = ({ firstName }: { firstName: string | null }) => firstName ?? t("common.deletedAccount");
 const toSource = (photo: ServerPhoto) => photo && { uri: photo.url };
 const toPerson = (person: ServerPerson): Person => ({ id: person.id, firstName: nameOf(person), photo: toSource(person.photo) });
 const toMessage = (message: ServerMessage): Message => ({ ...message, from: message.from && toPerson(message.from) });
@@ -50,7 +51,7 @@ async function toBase64(uri: string): Promise<string> {
   return new Promise((done, fail) => {
     const reader = new FileReader();
     reader.onload = () => done((reader.result as string).split(",")[1]!);
-    reader.onerror = () => fail(new ApiError("photo_not_readable", "This photo cannot be read. Please pick another one."));
+    reader.onerror = () => fail(new ApiError("photo_not_readable"));
     reader.readAsDataURL(photo);
   });
 }
@@ -83,18 +84,18 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
       });
       body = await response.json();
     } catch {
-      throw new ApiError("not_reachable", "Tribeo cannot be reached right now. Please try again later.");
+      throw new ApiError("not_reachable");
     } finally {
       clearTimeout(timer);
     }
     if (response.ok) return body;
-    const { reason = "internal", message = "Something went wrong." } = body?.error ?? {};
+    const { reason = "internal" } = body?.error ?? {};
     // An answer to an older token says nothing about who is signed in now.
     if (usedToken === accessToken) {
       if (reason === "not_signed_in") become("signed_out");
       if (reason === "user_account_required") become("no_user_account");
     }
-    throw new ApiError(reason, message);
+    throw new ApiError(reason);
   }
   const query = <Output>(name: string, input: object) => call<Output>("queries", name, input);
   const command = (name: string) => (input: object) => call<{}>("commands", name, input);
@@ -124,8 +125,7 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
       await command("registerUser")(input);
       become("ready");
     },
-    emailNote: /^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(serverUrl)
-      ? "Test server: no email is sent. The link is printed in the window where the server runs." : undefined,
+    isTestServer: /^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(serverUrl),
   };
 
   async function readMembers(chatId: string, pairedWith: ServerPerson | null): Promise<Person[]> {

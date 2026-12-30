@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { type Account, type MyProfile, RADII_KM } from "../data/api";
+import { messageOf } from "../data/hooks";
 import { GENDERS, type Gender } from "../data/meeting";
+import { t } from "../i18n";
 import { LANGUAGES } from "../languages";
 import { CheckBox, Choice, optionList, StepPage, unless } from "../steps";
 import { color } from "../theme";
-import { Button, Chip, Field, Page, sidePadding, T, TextButton, TopLine, useBackButton } from "../ui";
+import { Button, Chip, Field, Page, Rich, sidePadding, T, TextButton, TopLine, useBackButton } from "../ui";
 import { DATING_CONSENT_VERSION, DatingConsentText } from "./DatingConsentText";
+import { LanguageSwitch } from "./LanguageSwitch";
 
 /** Runs one request at a time. Tells whether it worked; what went wrong is in `problem`. */
 function useRequest() {
@@ -20,7 +23,7 @@ function useRequest() {
       await request();
       return true;
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "Something went wrong.");
+      setProblem(messageOf(error));
       return false;
     } finally {
       setIsBusy(false);
@@ -47,7 +50,7 @@ export function SignInScreens({ account }: { account: Account }) {
     if (await run(() => account.registerLogin({ email: email.trim() }))) setStep("check_email");
   };
   const emailField = (
-    <Field label="Your email address" value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
+    <Field label={t("signIn.email")} value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
       autoComplete="email" maxLength={254} />
   );
   const alert = !!problem && <T as="strong" accessibilityRole="alert">{problem}</T>;
@@ -55,34 +58,35 @@ export function SignInScreens({ account }: { account: Account }) {
   if (step === "sign_in") {
     const isReady = looksLikeEmail(email) && !!password;
     return (
-      <Entrance title={"Good to\nsee you"}>
+      <Entrance title={t("signIn.title")}>
         {emailField}
-        <Field label="Your password" value={password} onChange={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" maxLength={200}
+        <Field label={t("signIn.password")} value={password} onChange={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" maxLength={200}
           onSubmitEditing={() => isReady && signIn()} />
         {alert}
-        <Button title={isBusy ? "One moment …" : "Sign in"} disabled={!isReady || isBusy} onPress={signIn} />
-        <TextButton label="I’m new here" onPress={() => goTo("register")} />
+        <Button title={t(isBusy ? "common.oneMoment" : "signIn.action")} disabled={!isReady || isBusy} onPress={signIn} />
+        <TextButton label={t("signIn.newHere")} onPress={() => goTo("register")} />
+        <LanguageSwitch onPick={forgetProblem} />
       </Entrance>
     );
   }
   const back = () => goTo("sign_in");
   if (step === "register") {
     return (
-      <Entrance title={"Nice that\nyou’re here"} onBack={back}>
-        <T>We send you a link to confirm your address. There you choose your password.</T>
+      <Entrance title={t("signIn.registerTitle")} onBack={back}>
+        <T>{t("signIn.registerText")}</T>
         {emailField}
         {alert}
-        <Button title={isBusy ? "One moment …" : "Send me the link"} disabled={!looksLikeEmail(email) || isBusy} onPress={sendLink} />
+        <Button title={t(isBusy ? "common.oneMoment" : "signIn.sendLink")} disabled={!looksLikeEmail(email) || isBusy} onPress={sendLink} />
       </Entrance>
     );
   }
   return (
-    <Entrance title={"Check\nyour email"} onBack={back}>
-      <T>We wrote to <T as="strong">{email.trim()}</T>. Open the link in that email and choose your password. Then come back and sign in.</T>
-      {!!account.emailNote && <T style={styles.note}>{account.emailNote}</T>}
+    <Entrance title={t("signIn.sentTitle")} onBack={back}>
+      <Rich text="signIn.sentText" values={{ email: email.trim() }} />
+      {account.isTestServer && <T style={styles.note}>{t("signIn.testServerEmail")}</T>}
       {alert}
-      <Button title="Go to sign in" onPress={back} />
-      <TextButton label="Send the link again" onPress={sendLink} />
+      <Button title={t("signIn.goToSignIn")} onPress={back} />
+      <TextButton label={t("signIn.sendAgain")} onPress={sendLink} />
     </Entrance>
   );
 }
@@ -90,7 +94,7 @@ export function SignInScreens({ account }: { account: Account }) {
 function Entrance({ title, onBack, children }: { title: string; onBack?: () => void; children: React.ReactNode }) {
   return (
     <Page tone="dates">
-      {onBack && <View style={sidePadding}><TopLine back="Sign in" onBack={onBack} /></View>}
+      {onBack && <View style={sidePadding}><TopLine back={t("signIn.action")} onBack={onBack} /></View>}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[sidePadding, { gap: 18, paddingTop: onBack ? 0 : 48, paddingBottom: 20 }]}>
           <T as="title">{title}</T>
@@ -101,7 +105,6 @@ function Entrance({ title, onBack, children }: { title: string; onBack?: () => v
   );
 }
 
-const genderName: Record<Gender, string> = { female: "Woman", male: "Man", divers: "Divers" };
 const STEPS = 4;
 
 /** The four things every User gives, and the one consent screen. */
@@ -124,33 +127,33 @@ export function NewUserScreen({ account }: { account: Account }) {
     declaresAdult: true, gender: gender!, yearOfBirth, languages, townId: town!.id, radiusKm: Number(radius) as (typeof RADII_KM)[number],
     datingConsentTextVersion: agreesToDating ? DATING_CONSENT_VERSION : null,
   }));
-  const page = { index, count: STEPS, back: index ? "Back" : "Sign in", onBack: back, problem, action: "Next", onNext: () => setIndex(index + 1) };
+  const page = { index, count: STEPS, back: t(index ? "common.back" : "signIn.action"), onBack: back, problem, action: t("common.next"), onNext: () => setIndex(index + 1) };
 
   if (index === 0) {
     return (
-      <StepPage {...page} title="About you" missing={unless(
-        [!!gender, "your gender"], [yearOfBirth >= 1900 && yearOfBirth <= thisYear - 18, `your year of birth, up to ${thisYear - 18}`], [isAdult, "that you are 18 or older"])}>
-        <Choice label="I am" names={genderName} options={GENDERS} value={gender} onChange={setGender} />
-        <Field label="Year of birth" value={year} onChange={(text) => setYear(text.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={4} />
-        <CheckBox label="I am 18 or older" text="I am 18 or older." isOn={isAdult} onChange={setIsAdult} />
-        <T style={{ color: color.soft }}>No other User sees this. Tribeo uses it to leave out Events that are not meant for you.</T>
+      <StepPage {...page} title={t("newUser.aboutTitle")} missing={unless(
+        [!!gender, t("newUser.missing.gender")], [yearOfBirth >= 1900 && yearOfBirth <= thisYear - 18, t("newUser.missing.year", { year: thisYear - 18 })], [isAdult, t("newUser.missing.adult")])}>
+        <Choice label={t("newUser.iAm")} nameOf={(gender) => t(`newUser.gender.${gender}`)} options={GENDERS} value={gender} onChange={setGender} />
+        <Field label={t("newUser.yearOfBirth")} value={year} onChange={(text) => setYear(text.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={4} />
+        <CheckBox label={t("newUser.adult")} text={t("newUser.adultText")} isOn={isAdult} onChange={setIsAdult} />
+        <T style={{ color: color.soft }}>{t("newUser.aboutHint")}</T>
       </StepPage>
     );
   }
   if (index === 1) {
     return (
-      <StepPage {...page} title="Where do you go out?" missing={unless([!!town, "your town"], [!!radius, "how far you would go"])}>
+      <StepPage {...page} title={t("newUser.townTitle")} missing={unless([!!town, t("newUser.missing.town")], [!!radius, t("newUser.missing.radius")])}>
         <TownField account={account} town={town} onChange={setTown} />
-        <Choice label="How far would you go?" options={RADII_KM.map((km) => `${km}` as const)} value={radius} onChange={setRadius}
-          names={Object.fromEntries(RADII_KM.map((km) => [km, `${km} km`])) as Record<`${(typeof RADII_KM)[number]}`, string>} />
+        <Choice label={t("newUser.howFar")} options={RADII_KM.map((km) => `${km}` as const)} value={radius} onChange={setRadius}
+          nameOf={(km) => t("newUser.km", { km })} />
       </StepPage>
     );
   }
   if (index === 2) {
     const toggle = (code: string) => setLanguages(Object.keys(LANGUAGES).filter((other) => languages.includes(other) !== (other === code)));
     return (
-      <StepPage {...page} title="Which languages do you speak?" missing={unless([languages.length > 0, "at least one language"])}>
-        <T>You see Events in these languages.</T>
+      <StepPage {...page} title={t("newUser.languagesTitle")} missing={unless([languages.length > 0, t("newUser.missing.language")])}>
+        <T>{t("newUser.languagesText")}</T>
         <View style={optionList}>
           {Object.entries(LANGUAGES).map(([code, name]) => <Chip key={code} label={name} on={languages.includes(code)} onPress={() => toggle(code)} />)}
         </View>
@@ -158,12 +161,12 @@ export function NewUserScreen({ account }: { account: Account }) {
     );
   }
   return (
-    <StepPage {...page} title="What Tribeo keeps" action={isBusy ? "One moment …" : "Create my account"} onNext={register}>
-      <T>To show you Events, Tribeo needs your gender, your year of birth, your town with the distance, and your languages. Nothing about your searches is kept.</T>
+    <StepPage {...page} title={t("newUser.keepsTitle")} action={t(isBusy ? "common.oneMoment" : "newUser.create")} onNext={register}>
+      <T>{t("newUser.keepsText")}</T>
       <View style={styles.dating}>
-        <T as="heading">Dating, only if you like</T>
+        <T as="heading">{t("newUser.datingTitle")}</T>
         <DatingConsentText />
-        <CheckBox label="I agree to this for dating" text="I agree to this for dating. I can also decide later." isOn={agreesToDating} onChange={setAgreesToDating} />
+        <CheckBox label={t("newUser.agree")} text={t("newUser.agreeText")} isOn={agreesToDating} onChange={setAgreesToDating} />
       </View>
     </StepPage>
   );
@@ -185,7 +188,7 @@ function TownField({ account, town, onChange }: { account: Account; town: MyProf
         setFound({ for: startsWith, towns });
         setProblem(null);
       },
-      (error: Error) => isCurrent && setProblem(error.message),
+      (error: Error) => isCurrent && setProblem(messageOf(error)),
     ), 250);
     return () => {
       isCurrent = false;
@@ -195,7 +198,7 @@ function TownField({ account, town, onChange }: { account: Account; town: MyProf
 
   return (
     <View style={{ gap: 4 }}>
-      <Field label="Your town" value={typed} autoCorrect={false} maxLength={100} onChange={(text) => {
+      <Field label={t("newUser.town")} value={typed} autoCorrect={false} maxLength={100} onChange={(text) => {
         setTyped(text);
         onChange(null);
       }} />
@@ -208,7 +211,7 @@ function TownField({ account, town, onChange }: { account: Account; town: MyProf
           <T as="strong">{option.name}</T>
           <T style={{ fontSize: 14, lineHeight: 18 }}>{option.region}</T>
         </Pressable>
-      )) : <T style={styles.region}>No town in the list begins like this.</T>)}
+      )) : <T style={styles.region}>{t("newUser.noTown")}</T>)}
       {!!problem && <T as="strong" accessibilityRole="alert">{problem}</T>}
     </View>
   );

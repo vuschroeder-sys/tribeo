@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Category, JudgedFeeds } from "./data/api";
 import { api } from "./data/index";
+import { t } from "./i18n";
 
 type Fitting = Partial<Record<Category, string[]>>;
 
@@ -86,20 +87,22 @@ export function useFeedRequest({ from, to, categories, isOpen }: {
   };
 }
 
-const EXAMPLES: { text: string; suits: Category[] }[] = [
-  { text: "etwas Sportliches, nichts zu Lautes", suits: ["sport_outdoors", "going_out_social"] },
-  { text: "Leute kennenlernen, kein Alkohol", suits: ["going_out_social", "business_networking", "learning_creative"] },
-  { text: "nachmittags mit meiner Tochter", suits: ["kids_family"] },
-  { text: "abends Musik, aber nichts Lautes", suits: ["culture_stage", "community_engagement"] },
-  { text: "in Ruhe etwas mit den Händen machen", suits: ["learning_creative", "community_engagement"] },
-  { text: "vormittags raus in die Natur", suits: ["sport_outdoors", "community_engagement"] },
-  { text: "etwas Sinnvolles, bei dem ich helfen kann", suits: ["community_engagement"] },
-  { text: "berufliche Kontakte am Vormittag", suits: ["business_networking"] },
-  { text: "etwas mit Pflanzen oder Blumen", suits: ["other", "community_engagement"] },
-];
+/** Their words are in texts/. */
+const EXAMPLES = {
+  sporty: ["sport_outdoors", "going_out_social"],
+  people: ["going_out_social", "business_networking", "learning_creative"],
+  daughter: ["kids_family"],
+  music: ["culture_stage", "community_engagement"],
+  hands: ["learning_creative", "community_engagement"],
+  nature: ["sport_outdoors", "community_engagement"],
+  useful: ["community_engagement"],
+  contacts: ["business_networking"],
+  plants: ["other", "community_engagement"],
+} satisfies Record<string, Category[]>;
 
 /** Up to three examples that suit the picked categories. */
 export function examplesFor(search: { from: string; to: string; categories: Category[] }): string[] {
-  const texts = EXAMPLES.filter(({ suits }) => suits.some((category) => search.categories.includes(category))).map(({ text }) => text);
+  const texts = (Object.keys(EXAMPLES) as (keyof typeof EXAMPLES)[])
+    .filter((name) => EXAMPLES[name].some((category) => search.categories.includes(category))).map((name) => t(`request.examples.${name}`));
   return (api.examplesThatFit?.({ ...search, texts }) ?? texts).slice(0, 3);
 }

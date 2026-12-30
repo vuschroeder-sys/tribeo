@@ -57,7 +57,7 @@ export default async (page) => {
   await check("the Pair takes its place", async () => !await has(/No match found yet/i));
   await check("24-hour rule is told", () => has(/within 24 hours/));
   await check("both see what they picked", () => has(/You both picked Dating/));
-  await check("no reasons, no score", !/match|%|partnership/i.test((await text()).split(/About/i)[0]));
+  await check("no reasons, no score", !/%|score|because|partnership/i.test((await text()).split(/About/i)[0]));
   await picture("pair-found");
   await tap(`Chat with ${first}`);
   await check("also in the Pair Chat", () => has(/You both picked Dating/));
@@ -65,7 +65,7 @@ export default async (page) => {
   await tap("Demo: 24 hours later");
   await check("silent for 24 hours: chat gone", () => has(/This chat is gone/));
   await tap("Back", { onTop: true });
-  await check("Pair ended, looking again", () => has(new RegExp(`Pair with ${first} has ended`)));
+  await check("Pair ended, looking again", () => has(new RegExp(`Match with ${first} has ended`)));
   await picture("pair-ended");
 
   const second = await findPair();
@@ -76,15 +76,15 @@ export default async (page) => {
   await check("both wrote: Pair stays", () => has(/You have both written/));
   await picture("pair-chat");
   await tap("Demo: 24 hours later");
-  await check("24 hours later it is still there", async () => await has(/the Pair stays/) && await has(/zum ersten Mal/));
+  await check("24 hours later it is still there", async () => await has(/the Match stays/) && await has(/zum ersten Mal/));
 
   await goBack();
   await goBack();
   await tap("Chats");
-  await check("and in the list of chats", () => has(/Your Pair, Dating/));
+  await check("and in the list of chats", () => has(/Your Match, Dating/));
   await tap("Your details");
   await picture("your-details");
-  await tap("Change your Pairing Profile");
+  await tap("Change your Matching Profile");
   await check("profile can be changed, nothing lost", () => evaluate(() =>
     [...document.querySelectorAll("textarea")].some((field) => field.value.includes("neu in der Stadt"))));
   await tap("Back to Not now");
@@ -108,9 +108,9 @@ export default async (page) => {
   await tap("Keep it");
   await tap(`Chat with ${third}`);
   await tap("More");
-  await tap("End this Pair");
+  await tap("End this Match");
   await picture("opt-out");
-  await tap("End the Pair");
+  await tap("End the Match");
   await check("opted out, looking again", () => has(/No match found yet/i));
   await findPair();
   await tap("Withdraw");

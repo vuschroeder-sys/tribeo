@@ -51,8 +51,8 @@ export default async ({ check, evaluate, fitsWidth, goBack, has, open, pickDay, 
     return !!event && tabBar.getBoundingClientRect().y - event.getBoundingClientRect().y > 100;
   }));
   await picture("small-feed-request");
-  await tap("Example: nachmittags mit meiner Tochter");
-  await check("example chip sends", async () => await has(/Events that fit/) && await has(/Tochter/));
+  await tap("Example: afternoon with my daughter");
+  await check("example chip sends", async () => await has(/Events that fit/) && await has(/daughter/));
   await check("nothing too wide", fitsWidth);
   await tap("An AI reads your words. How it works");
   await picture("small-how-it-works");

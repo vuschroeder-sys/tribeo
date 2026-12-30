@@ -6,7 +6,7 @@ export const canPickPhoto = Platform.OS === "web";
 /** Longer sides are made smaller: enough for a phone, and far below what the server takes. */
 const LONGEST_SIDE = 1200;
 
-/** The picked photo, made smaller, in the memory of this browser tab. null: none picked. */
+/** The picked photo, made smaller, in the memory of this browser tab. null: none picked. Throws when it cannot be read. */
 export async function pickPhoto(): Promise<ImageSourcePropType | null> {
   const file = await new Promise<File | null>((resolve) => {
     const input = document.createElement("input");
@@ -18,7 +18,7 @@ export async function pickPhoto(): Promise<ImageSourcePropType | null> {
   });
   if (!file) return null;
   const photo = await drawSmaller(file).catch(() => null);
-  if (!photo) throw new Error("This photo cannot be read. Please pick a JPEG or PNG.");
+  if (!photo) throw new Error("not a readable photo");
   return { uri: URL.createObjectURL(photo) };
 }
 

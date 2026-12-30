@@ -1,18 +1,18 @@
 import { spawn } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { sayIn } from "./texts.mjs";
 
 /** How long something may take to appear. */
 const PATIENCE = 5000;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const berlinDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
-/** The calendar's label of a day, such as "Tue 12 Jan". 0 is today in Berlin. */
-function dayLabel(daysAhead) {
+/** The calendar's label of a day, such as "Tue 12 Jan" or "Di., 12. Jan.". 0 is today in Berlin. */
+function dayLabel(daysAhead, language) {
   const date = new Date(`${berlinDay.format(new Date())}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + daysAhead);
-  const part = (options) => date.toLocaleDateString("en-US", { timeZone: "UTC", ...options });
-  return `${part({ weekday: "short" })} ${date.getUTCDate()} ${part({ month: "short" })}`;
+  return date.toLocaleDateString(language === "de" ? "de-DE" : "en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 }
 
 // Runs in the page before the app does.
@@ -34,7 +34,7 @@ const inPage = () => {
 };
 
 /** Opens the app in a Chrome of its own. What comes back is all that a flow works with. */
-export async function openApp({ chrome, profile, url, report, pictures }) {
+export async function openApp({ chrome, profile, url, report, pictures, language = "en" }) {
   const browser = spawn(chrome, [
     "--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
     "--disable-background-networking", "--remote-debugging-port=0", "about:blank",
@@ -65,14 +65,15 @@ export async function openApp({ chrome, profile, url, report, pictures }) {
       socket.onopen = done;
       socket.onerror = () => fail(new Error("Chrome does not answer."));
     });
-    return { ...await createPage({ socket, url, report, pictures }), close };
+    return { ...await createPage({ socket, url, report, pictures, language }), close };
   } catch (error) {
     await close();
     throw error;
   }
 }
 
-async function createPage({ socket, url, report, pictures }) {
+async function createPage({ socket, url, report, pictures, language }) {
+  const say = sayIn(language);
   /** Every error and warning of the browser console. */
   const problems = [];
   /** Everything the app asked the network for. */
@@ -175,10 +176,10 @@ async function createPage({ socket, url, report, pictures }) {
 
   /** Taps a day of the calendar, after turning to its month. */
   const pickDay = async (daysAhead) => {
-    const label = dayLabel(daysAhead);
+    const label = dayLabel(daysAhead, language);
     if (!await hasButton(label)) {
-      while (!(await tap("Previous month")).isOff);
-      while (!await hasButton(label)) await tap("Next month");
+      while (!(await tap(say("dates.previousMonth"))).isOff);
+      while (!await hasButton(label)) await tap(say("dates.nextMonth"));
     }
     await tap(label);
   };
@@ -194,21 +195,28 @@ async function createPage({ socket, url, report, pictures }) {
   const size = (width, height) =>
     send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: pictures ? 2 : 1, mobile: false });
 
+  /** What the browser says its user speaks, such as "de-DE,en". Counts from the next reload on. */
+  const setLanguages = async (acceptLanguage) => {
+    const { userAgent } = await send("Browser.getVersion");
+    await send("Emulation.setUserAgentOverride", { userAgent, acceptLanguage });
+  };
+
   await send("Runtime.enable");
   await send("Page.enable");
   await send("Network.enable");
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${inPage})()` });
+  await setLanguages(language);
   await size(400, 862);
   await open();
 
   return {
-    problems, requests, url, evaluate, until, check, text, has, hasButton, tap, write, written, pressEnter, open, size, sleep,
+    problems, requests, url, say, setLanguages, evaluate, until, check, text, has, hasButton, tap, write, written, pressEnter, open, size, sleep,
     events: () => evaluate(() => window.checks.events()),
     titles: () => evaluate(() => window.checks.events().map(({ title }) => title)),
     /** The rest of every label on the screen that starts like this. */
     labels: (start) => evaluate((start) => window.checks.labels(start), start),
     /** Taps the arrow at the top, wherever it leads. */
-    goBack: async () => tap(`Back to ${await evaluate(() => window.checks.labels("Back to ").at(-1))}`),
+    goBack: async () => tap(await evaluate((start) => start + window.checks.labels(start).at(-1), say("common.backTo", { page: "" }))),
     pickDay,
     /** From the first screen to the Feeds. */
     search: async (first, last, categories) => {
@@ -233,6 +241,30 @@ async function createPage({ socket, url, report, pictures }) {
         this.dispatchEvent(new Event("change"));
       };
     }, data, type),
+    /** Whatever is cut off, sticks out of the screen or is broken in the middle of a word. For a small phone in every language. */
+    misfits: () => evaluate(() => {
+      const found = [];
+      const scrolls = (element) => element && (/auto|scroll/.test(getComputedStyle(element).overflowX) || scrolls(element.parentElement));
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const element = node.parentElement;
+        // The first words of a message may be cut off.
+        if (!element.offsetParent || !node.data.trim() || element.closest("[data-testid=preview]")) continue;
+        const { textOverflow, whiteSpace } = getComputedStyle(element);
+        if (textOverflow === "ellipsis" && whiteSpace === "nowrap" && element.scrollWidth > element.clientWidth + 1) found.push(`cut off: ${node.data}`);
+        for (const { 0: word, index } of node.data.matchAll(/[^\s\u2013-]+/g)) {
+          range.setStart(node, index);
+          range.setEnd(node, index + word.length);
+          const lines = new Set([...range.getClientRects()].filter(({ width }) => width > 0).map(({ top }) => Math.round(top)));
+          if (lines.size > 1) found.push(`broken word: ${word}`);
+          const box = range.getBoundingClientRect();
+          if ((box.right > window.innerWidth + 1 || box.left < -1) && !scrolls(element.parentElement)) found.push(`outside: ${word}`);
+        }
+      }
+      return [...new Set(found)];
+    }),
     fitsWidth: () => evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     /** Everything a browser would still have after a reload. */
     stored: () => evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie, location.href])),

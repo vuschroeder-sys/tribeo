@@ -118,8 +118,8 @@ export interface Api extends MeetingApi {
   canMeet: boolean;
   /** Whether people and Providers can be blocked. */
   canBlock: boolean;
-  /** Shown at the Feed Request when it is known from the start that no real AI answers. The server says so only with its answer. */
-  standInNote?: string;
+  /** It is known from the start that no real AI answers a Feed Request. The server says so only with its answer. */
+  isStandIn?: boolean;
   /** Of these example requests, the ones that find something in this Search. Only a stand-in can tell without asking the AI. */
   examplesThatFit?(input: { texts: string[]; from: string; to: string; categories: Category[] }): string[];
   getMyProfile(input: {}): Promise<MyProfile>;
@@ -169,15 +169,18 @@ export interface Account {
     declaresAdult: true; gender: MyProfile["gender"]; yearOfBirth: number; languages: string[]; townId: number;
     radiusKm: (typeof RADII_KM)[number]; datingConsentTextVersion: string | null;
   }): Promise<void>;
-  /** Where to find the email while nothing is really sent. */
-  emailNote?: string;
+  /** No email is really sent; the link is printed where the server runs. */
+  isTestServer: boolean;
 }
 
-/** A refusal with a text for the User, like the server's CoreError. */
+/** A refusal, like the server's CoreError. What the User reads is in texts/, under `refusal` and this reason. */
 export class ApiError extends Error {
   readonly reason: string;
-  constructor(reason: string, message: string) {
-    super(message);
+  /** What the text names. */
+  readonly values: Record<string, string>;
+  constructor(reason: string, values: Record<string, string> = {}) {
+    super(reason);
     this.reason = reason;
+    this.values = values;
   }
 }

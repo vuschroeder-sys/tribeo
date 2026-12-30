@@ -14,17 +14,19 @@ export const ASK_OFTEN = [["everySeconds * 1000", "everySeconds * 250"]];
 const taken = new Set();
 /**
  * An Event in Hamburg for everyone, every time another one. `without`: whose Intents there must be none, those
- * of "anyone" or only of those who look for a "pair"; the made-up Users would mix in otherwise.
+ * of "anyone" or only of those who look for a "pair"; the made-up Users would mix in otherwise. Without it,
+ * one that is of no use to the others.
  */
-export async function findEvent(backend, { without }) {
+export async function findEvent(backend, { without = "nobody" } = {}) {
   const events = await backend.sql(
     `SELECT o.id AS "occurrenceId", e.id AS "eventId", e.title FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id
      WHERE o.town_name = 'Hamburg' AND o.cancelled_at IS NULL AND o.starts_at > now() + interval '2 days' AND e.open_to_gender = 'all' AND (e.capacity IS NULL OR e.capacity >= 30)
        AND e.min_age <= 18 AND e.max_age IS NULL AND e.language = 'de'
-       AND NOT EXISTS (SELECT 1 FROM tribeo.accepted_events a JOIN tribeo.intents i ON i.accepted_event_id = a.id
-                       WHERE a.occurrence_id = o.id AND ($1 = 'anyone' OR i.pairing_since IS NOT NULL))
+       AND ($1 = 'nobody' OR NOT EXISTS (SELECT 1 FROM tribeo.accepted_events a JOIN tribeo.intents i ON i.accepted_event_id = a.id
+                       WHERE a.occurrence_id = o.id AND ($1 = 'anyone' OR i.pairing_since IS NOT NULL)))
      -- Those without any Intents are few, so they are left for who needs them.
-     ORDER BY $1 = 'pair' AND NOT EXISTS (SELECT 1 FROM tribeo.accepted_events a JOIN tribeo.intents i ON i.accepted_event_id = a.id WHERE a.occurrence_id = o.id),
+     ORDER BY $1 = 'nobody' AND NOT EXISTS (SELECT 1 FROM tribeo.accepted_events a JOIN tribeo.intents i ON i.accepted_event_id = a.id WHERE a.occurrence_id = o.id AND i.pairing_since IS NOT NULL),
+       $1 <> 'anyone' AND NOT EXISTS (SELECT 1 FROM tribeo.accepted_events a JOIN tribeo.intents i ON i.accepted_event_id = a.id WHERE a.occurrence_id = o.id),
        o.starts_at, o.id`, [without]);
   const event = events.find(({ eventId }) => !taken.has(eventId));
   if (!event) throw new Error("the made-up data has no Event for this");
@@ -49,3 +51,23 @@ export const pairChat = async ({ query }, occurrenceId) => (await query("getMeet
 /** As if everyone had been paired a day earlier. */
 export const letADayPass = (backend, occurrenceId) =>
   backend.sql("UPDATE tribeo.pairs SET created_at = created_at - interval '25 hours' WHERE occurrence_id = $1 AND ended_at IS NULL", [occurrenceId]);
+
+/** The Provider of this date, signed in as in the Provider Dashboard. */
+export async function providerOf(backend, occurrenceId) {
+  const [{ email }] = await backend.sql(
+    `SELECT l.email FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.providers p ON p.id = e.provider_id
+     JOIN local_stand_in.accounts l ON l.login_id = p.login_id WHERE o.id = $1`, [occurrenceId]);
+  const provider = await backend.signIn(email, "made-up-data"); // the password of all made-up Logins
+  const DAY = 86_400_000;
+  return {
+    ...provider,
+    moveOneDay: async (id, venueName) => {
+      const [date] = await backend.sql("SELECT starts_at, ends_at, address, latitude, longitude FROM tribeo.occurrences WHERE id = $1", [id]);
+      const { address, latitude, longitude } = date;
+      await provider.command("updateOccurrences", { movedIds: [id], changes: [{
+        occurrenceId: id, venueName, location: address ? { address } : { latitude, longitude },
+        startsAt: new Date(date.starts_at.getTime() + DAY).toISOString(), endsAt: new Date(date.ends_at.getTime() + DAY).toISOString(),
+      }] });
+    },
+  };
+}

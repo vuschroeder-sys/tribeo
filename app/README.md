@@ -9,6 +9,16 @@ The User App, built with Expo. It runs as a demo with made-up data, or with the 
 
 Blocking with the server is checked from both sides, except for one rare case: a blocked person deleting the account.
 
+## Languages
+
+The app is in German and English. It starts in the phone's language, or in English when it speaks none of the phone's languages; people can change it before signing in and in the Profile (in the demo: Chats, "Your details").
+
+- All texts are in `src/texts/en.json` and `de.json`, in the format of i18next, as on the Provider website. No text stands in a screen. Dates and numbers come from `Intl`, in `src/dateTexts.ts` and `src/i18n.ts`.
+- What the server refuses is said by its reason, under `refusal`. A new reason needs a text there.
+- A further language needs its file in `src/texts/`, a line in `APP_LANGUAGES`, its code in `checks/texts.mjs` and a tour in `checks/flows/`, and someone who speaks it well.
+- `npm run check` fails when a text is missing in one language, unused or written directly in a screen. The tours open every page at 360 x 640 in both languages and look for words that are cut off or broken. Overviews are in `design/languages/`.
+- Not tried on a phone yet: whether Hermes gives German dates and plurals like the browser does.
+
 ## The Tribeo figures
 
 One character per category, in `assets/drawings/`. The ones there now are placeholders. New files with the same names replace them everywhere: category screen, Feed header, Events without a photo and chats.

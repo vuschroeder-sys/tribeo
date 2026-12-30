@@ -79,7 +79,7 @@ function toPage(cards: EventCard[], pageSize = 20, after?: string) {
 const isUpcoming = (occurrence: Occurrence) => occurrence.startsAt > new Date().toISOString() && !occurrence.cancelled;
 function find(occurrenceId: string): Occurrence {
   const occurrence = occurrences.find(({ id }) => id === occurrenceId);
-  if (!occurrence) throw new ApiError("event_not_found", "This Event does not exist.");
+  if (!occurrence) throw new ApiError("event_not_found");
   return occurrence;
 }
 
@@ -104,7 +104,7 @@ export const demoApi: Api = {
   ...meeting.api,
   canMeet: true,
   canBlock: true,
-  standInNote: "Demo: simple word matching, not the real AI yet",
+  isStandIn: true,
   examplesThatFit({ texts, from, to, categories }) {
     const cards = inSearch(from, to, categories).slice(0, MOST_CANDIDATES);
     return texts.filter((text) => judge(text, cards).length);
@@ -122,7 +122,7 @@ export const demoApi: Api = {
   async judgeFeedRequest({ text, from, to, categories }) {
     await new Promise((resolve) => setTimeout(resolve, 900));
     // The only way to see this state in the demo: send the single word "Störung".
-    if (text.trim().toLowerCase() === "störung") throw new ApiError("judge_unavailable", "The AI cannot be reached right now.");
+    if (text.trim().toLowerCase() === "störung") throw new ApiError("judge_unavailable");
     const cards = inSearch(from, to, categories);
     const fitting = judge(text, cards.slice(0, MOST_CANDIDATES));
     return {
@@ -162,16 +162,16 @@ export const demoApi: Api = {
   },
   async acceptEvent({ occurrenceId, guests }) {
     const occurrence = find(occurrenceId);
-    if (!isUpcoming(occurrence)) throw new ApiError("event_started", "This Event has already started.");
-    if (!isEligible(occurrence)) throw new ApiError("event_not_available", "This Event is not available to you.");
+    if (!isUpcoming(occurrence)) throw new ApiError("event_started");
+    if (!isEligible(occurrence)) throw new ApiError("event_not_available");
     if (occurrence.event.places !== undefined && 1 + guests.length > occurrence.event.places) {
-      throw new ApiError("event_full", "There are not enough places left.");
+      throw new ApiError("event_full");
     }
     accepted.set(occurrenceId, guests);
     return {};
   },
   async reportEvent({ eventId }) {
-    if (reportedEvents.has(eventId)) throw new ApiError("already_reported", "You have reported this already. We are looking into it.");
+    if (reportedEvents.has(eventId)) throw new ApiError("already_reported");
     reportedEvents.add(eventId);
     return {};
   },

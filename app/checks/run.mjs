@@ -8,6 +8,7 @@ import { openApp } from "./browser.mjs";
 import { checkClockChange } from "./clock-change.mjs";
 import { startServer } from "./local-server.mjs";
 import { serve } from "./server.mjs";
+import { checkTexts } from "./texts.mjs";
 
 const AT_ONCE = 5;
 const MOST_SECONDS = 90;
@@ -57,7 +58,7 @@ async function runFlow(name, { flows, chrome, build, pictures, backend }) {
   try {
     server = await serve(build, flow.edits);
     cleanUps.push(server.close);
-    page = await openApp({ chrome, profile: join(folder, `chrome-${name}`), url: server.url, report, pictures });
+    page = await openApp({ chrome, profile: join(folder, `chrome-${name}`), url: server.url, report, pictures, language: flow.language });
     cleanUps.push(page.close);
     const tooLong = new Promise((_, fail) => {
       timer = setTimeout(() => fail(new Error(`not done after ${MOST_SECONDS} seconds`)), MOST_SECONDS * 1000);
@@ -105,6 +106,10 @@ try {
   const wrong = checkClockChange();
   console.log([`${wrong.length ? "FAIL" : "ok  "} the nights of the clock change`, ...wrong].join("\n     "));
   const results = [{ passed: wrong.length ? 0 : 1, failed: wrong.length ? 1 : 0 }];
+  for (const [name, faults] of checkTexts()) {
+    console.log([`${faults.length ? "FAIL" : "ok  "} ${name}`, ...faults].join("\n     "));
+    results.push({ passed: faults.length ? 0 : 1, failed: faults.length ? 1 : 0 });
+  }
   const runAll = async (names, atOnce) => {
     const worker = async () => {
       for (let name = names.shift(); name && !isStopping; name = names.shift()) results.push(await runFlow(name, { flows, chrome, build, pictures, backend }));
@@ -114,7 +119,10 @@ try {
   // Stops the server the others need.
   const isLast = (name) => name === "server-away";
   const chosen = wanted.length ? wanted : known;
-  await runAll(chosen.filter((name) => !isLast(name)), AT_ONCE);
+  // The longest ones first, so that none is left over at the end.
+  const LONG = ["feed-request", "feed-request-examples", "block", "event-chat-and-pairing"];
+  const order = (name) => (LONG.includes(name) ? LONG.indexOf(name) : LONG.length);
+  await runAll(chosen.filter((name) => !isLast(name)).sort((a, b) => order(a) - order(b)), AT_ONCE);
   await runAll(chosen.filter(isLast), 1);
   const sum = (key) => results.reduce((total, result) => total + result[key], 0);
   console.log(`\n${sum("passed")} passed, ${sum("failed")} failed, ${((Date.now() - started) / 1000).toFixed(0)} s`);

@@ -1,25 +1,13 @@
-import { findEvent } from "../server-meeting.mjs";
+import { findEvent, providerOf } from "../server-meeting.mjs";
 
 /** A Provider moves the date of an Accepted Event; the User learns of it and accepts the new one. On a small phone. */
 export default async ({ backend, check, evaluate, fitsWidth, goBack, has, hasButton, isInView, picture, size, tap, text, write }) => {
   await size(360, 640);
-  const { occurrenceId, title } = await findEvent(backend, { without: "pair" });
+  const { occurrenceId, title } = await findEvent(backend);
   const ruth = await backend.person("Ruth", { gender: "female", yearOfBirth: 1985 });
   await ruth.command("acceptEvent", { occurrenceId, guests: [{ kind: "friend" }] });
-  const [{ email }] = await backend.sql(
-    `SELECT l.email FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.providers p ON p.id = e.provider_id
-     JOIN local_stand_in.accounts l ON l.login_id = p.login_id WHERE o.id = $1`, [occurrenceId]);
-  const provider = await backend.signIn(email, "made-up-data"); // the password of all made-up Logins
-  const DAY = 86_400_000;
-  /** Through the Provider's own command, as in the Provider Dashboard. */
-  const moveOneDay = async (id, venueName) => {
-    const [date] = await backend.sql("SELECT starts_at, ends_at, address, latitude, longitude FROM tribeo.occurrences WHERE id = $1", [id]);
-    const { address, latitude, longitude } = date;
-    await provider.command("updateOccurrences", { movedIds: [id], changes: [{
-      occurrenceId: id, venueName, location: address ? { address } : { latitude, longitude },
-      startsAt: new Date(date.starts_at.getTime() + DAY).toISOString(), endsAt: new Date(date.ends_at.getTime() + DAY).toISOString(),
-    }] });
-  };
+  const provider = await providerOf(backend, occurrenceId);
+  const moveOneDay = (id, venueName) => provider.moveOneDay(id, venueName);
   const newDate = async () => (await ruth.query("getNotices")).notices[0].movedTo;
   const going = async () => (await ruth.query("getCalendar")).entries;
   const comeBack = () => evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));

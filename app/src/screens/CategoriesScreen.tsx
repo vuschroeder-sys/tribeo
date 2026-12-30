@@ -1,6 +1,7 @@
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { categoryLook, DRAWING_RATIO } from "../categories";
 import { CATEGORIES, type Category } from "../data/api";
+import { t } from "../i18n";
 import { categoryColor, color, font } from "../theme";
 import { Button, Icon, Page, sidePadding, T, TopLine } from "../ui";
 
@@ -19,17 +20,17 @@ export function CategoriesScreen({ dates, picked, onChange, onBack, onNext }: {
     <Page tone="categories">
       <View style={sidePadding}><TopLine back={dates} onBack={onBack} /></View>
       <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
-        <View style={sidePadding}><T as="title" style={{ marginBottom: 8 }}>{"What are\nyou up for?"}</T></View>
+        <View style={sidePadding}><T as="title" style={{ marginBottom: 8 }}>{t("categories.title")}</T></View>
         <View style={styles.grid}>
           {CATEGORIES.map((category) => {
-            const { name, lines, drawing, pickedDrawing, label } = categoryLook[category];
+            const { drawing, pickedDrawing, label } = categoryLook[category];
             const isPicked = picked.includes(category);
             return (
-              <Pressable key={category} role="checkbox" aria-checked={isPicked} accessibilityLabel={name}
+              <Pressable key={category} role="checkbox" aria-checked={isPicked} accessibilityLabel={t(`category.${category}.name`)}
                 onPress={() => toggle(category)} style={styles.item}>
                 <Image source={isPicked ? pickedDrawing : drawing} alt="" style={styles.drawing} />
                 <View style={[styles.label, { left: `${label.x * 100 - 50}%`, top: `${label.y * 100 - 50}%` }]}>
-                  <T style={{ fontFamily: font.label, textAlign: "center", color: categoryColor[category].labelInk, fontSize: label.size * scale, lineHeight: label.size * scale * 1.1 }}>{lines}</T>
+                  <T style={{ fontFamily: font.label, textAlign: "center", color: categoryColor[category].labelInk, fontSize: label.size * scale, lineHeight: label.size * scale * 1.1 }}>{t(`category.${category}.lines`)}</T>
                 </View>
                 {isPicked && <View style={styles.tick}><Icon name="tick" size={17} tint={color.onAccent} weight={3} /></View>}
               </Pressable>
@@ -38,7 +39,7 @@ export function CategoriesScreen({ dates, picked, onChange, onBack, onNext }: {
         </View>
       </ScrollView>
       <View style={[sidePadding, { paddingVertical: 10 }]}>
-        <Button title={picked.length ? "Show Events" : "Pick at least one"} disabled={!picked.length} onPress={onNext} />
+        <Button title={picked.length ? t("categories.show") : t("categories.pickOne")} disabled={!picked.length} onPress={onNext} />
       </View>
     </Page>
   );

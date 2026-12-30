@@ -2,7 +2,8 @@ import { type ReactNode, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import type { Api } from "../data/api";
 import { useQuery, useStore } from "../data/hooks";
-import { dayOf, shortDay } from "../dates";
+import { dayOfMoment } from "../dateTexts";
+import { t } from "../i18n";
 import { color } from "../theme";
 import { Chip, Notice, Page, sidePadding, T, TopLine, useBackButton } from "../ui";
 import { EarlierPairs } from "./EarlierPairs";
@@ -22,30 +23,30 @@ export function BlockedScreen({ backTo, onBack }: { backTo: string; onBack: () =
     <Page tone="list">
       <View style={sidePadding}><TopLine back={backTo} onBack={onBack} /></View>
       <ScrollView contentContainerStyle={[sidePadding, { gap: 14, paddingBottom: 20 }]}>
-        <T as="title">Blocked</T>
-        <T>Nobody here is told that you blocked them, or that you undo it.</T>
+        <T as="title">{t("block.title")}</T>
+        <T>{t("block.listText")}</T>
         {!!message && <Notice>{message}</Notice>}
         {data && (
           <>
             <View style={styles.card}>
-              <T as="heading">People</T>
+              <T as="heading">{t("block.people")}</T>
               {data.people.map(({ blockId, firstName, eventTitle, startsAt }) => (
-                <Line key={blockId} name={firstName ?? "Deleted account"} detail={`${eventTitle}, ${shortDay(dayOf(startsAt))}`}
+                <Line key={blockId} name={firstName ?? t("common.deletedAccount")} detail={`${eventTitle}, ${dayOfMoment(startsAt)}`}
                   onUndo={() => undo((api) => api.unblockUser({ blockId }))} />
               ))}
-              {!data.people.length && <T>You have not blocked anyone.</T>}
+              {!data.people.length && <T>{t("block.noPeople")}</T>}
             </View>
             <View style={styles.card}>
-              <T as="heading">Providers</T>
+              <T as="heading">{t("block.providers")}</T>
               {data.providers.map(({ providerId, name }) => (
                 <Line key={providerId} name={name} onUndo={() => undo((api) => api.unblockProvider({ providerId }))} />
               ))}
-              {!data.providers.length && <T>You have not blocked any Provider.</T>}
+              {!data.providers.length && <T>{t("block.noProviders")}</T>}
             </View>
             {!!ended?.pairs.length && (
               <View style={styles.card}>
-                <T as="heading">Earlier Pairs</T>
-                <T>You can still block or report someone after your Pair has ended.</T>
+                <T as="heading">{t("earlierPairs.title")}</T>
+                <T>{t("earlierPairs.text")}</T>
                 <EarlierPairs pairs={ended.pairs} onOverlay={setOverlay} />
               </View>
             )}
@@ -64,7 +65,7 @@ function Line({ name, detail, onUndo }: { name: string; detail?: string; onUndo:
         <T as="strong">{name}</T>
         {!!detail && <T style={{ fontSize: 14.5, lineHeight: 20 }}>{detail}</T>}
       </View>
-      <Chip label="Unblock" spoken={`Unblock ${name}`} onPress={onUndo} />
+      <Chip label={t("block.unblock")} spoken={t("block.unblockName", { name })} onPress={onUndo} />
     </View>
   );
 }

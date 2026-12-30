@@ -21,7 +21,7 @@ export default async (page) => {
   await tap(`About ${person}`);
   await tap(`Block ${person}`);
   await check("says what happens, and that they are not told", async () => await has(/no longer get each other’s messages/) && await has(/is not told that you blocked them, and can still come to the Event/));
-  await check("no Pair here, so nothing about one", async () => !await has(/Your Pair ends/));
+  await check("no Pair here, so nothing about one", async () => !await has(/Your Match ends/));
   await check("the question fits", async () => await fitsWidth() && await isInView("Cancel") && await isInView(`Block ${person}`));
   await picture("block-person");
   await tap("Cancel");
@@ -52,11 +52,11 @@ export default async (page) => {
   await tap(`Chat with ${pair}`);
   await tap("More");
   await tap(`Block ${pair}`);
-  await check("says that the Pair ends", () => has(/Your Pair ends at once, and this chat is deleted for you both/));
+  await check("says that the Pair ends", () => has(/Your Match ends at once, and this chat is deleted for you both/));
   await picture("block-pair");
   await tap(`Block ${pair}`, { onTop: true });
   await check("back on the Event, the Pair is over", async () => await hasButton("Open Event Chat") && !await hasButton(`Chat with ${pair}`));
-  await check("someone already blocked is not offered again", !await hasButton("Something wrong with an earlier Pair?"));
+  await check("someone already blocked is not offered again", !await hasButton("Something wrong with an earlier Match?"));
 
   // A Pair that has ended, and its chat with it
   const earlier = await findPair();
@@ -64,8 +64,8 @@ export default async (page) => {
   await tap("Demo: 24 hours later");
   await check("the Pair is over", async () => !await hasButton(`Chat with ${earlier}`));
   await switchPairing();
-  await check("the way stays when Pairing is off", () => hasButton("Something wrong with an earlier Pair?"));
-  await tap("Something wrong with an earlier Pair?");
+  await check("the way stays when Pairing is off", () => hasButton("Something wrong with an earlier Match?"));
+  await tap("Something wrong with an earlier Match?");
   await check("it fits", async () => await fitsWidth() && await isInView(`Block ${earlier}`) && await isInView(`Report ${earlier}`));
   await picture("earlier-pairs");
   await tap(`Report ${earlier}`);
@@ -76,7 +76,7 @@ export default async (page) => {
   await check("reported, and nothing about a chat that is gone", async () => await has(/Thank you/i) && !await has(/leave this chat/));
   await tap(`Block ${earlier}`);
   await tap(`Block ${earlier}`, { onTop: true });
-  await check("blocked, and no longer offered", async () => !await hasButton("Something wrong with an earlier Pair?"));
+  await check("blocked, and no longer offered", async () => !await hasButton("Something wrong with an earlier Match?"));
   await goBack();
 
   // A Provider
@@ -131,12 +131,12 @@ export default async (page) => {
   const last = await findPair();
   await tap("Withdraw");
   await tap("Withdraw", { onTop: true });
-  await check("the way stays on the Event page", () => hasButton("Something wrong with an earlier Pair?"));
+  await check("the way stays on the Event page", () => hasButton("Something wrong with an earlier Match?"));
   await goBack();
   await tap("Chats");
   await tap("Your details");
   await tap("Block or unblock");
-  await check("and beside the blocked people, though the Event is off the calendar", async () => await has(/Earlier Pairs/i) && await hasButton(`Block ${last}`));
+  await check("and beside the blocked people, though the Event is off the calendar", async () => await has(/Earlier Matches/i) && await hasButton(`Block ${last}`));
   await check("that fits", fitsWidth);
   await picture("earlier-pairs-after-withdrawing");
   await tap(`Block ${last}`);

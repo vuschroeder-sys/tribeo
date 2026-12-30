@@ -83,7 +83,7 @@ export default async ({
   await goBack();
   await tap(CULTURE);
   await tap("Show Events");
-  await check("a changed Search keeps the text", () => has(/„abends“/));
+  await check("a changed Search keeps the text", () => has(/“abends”/));
   await open();
   await check("nothing is stored in the browser", !(await stored()).includes("abends"));
 };

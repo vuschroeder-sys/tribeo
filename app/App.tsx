@@ -5,12 +5,13 @@ import { StatusBar } from "expo-status-bar";
 import { type PropsWithChildren, useEffect, useState, useSyncExternalStore } from "react";
 import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { categoryLook } from "./src/categories";
 import type { Account, Category, EventCard } from "./src/data/api";
 import { StoreProvider } from "./src/data/hooks";
 import { account, api } from "./src/data/index";
-import { dayRange } from "./src/dates";
+import { dayRange } from "./src/dateTexts";
 import { useFeedRequest } from "./src/feedRequest";
+import { t } from "./src/i18n";
+import { useLanguage } from "./src/language";
 import { BlockedScreen } from "./src/screens/BlockedScreen";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { CategoriesScreen } from "./src/screens/CategoriesScreen";
@@ -27,11 +28,11 @@ import { color, font, page } from "./src/theme";
 import { Icon, T } from "./src/ui";
 
 const TABS = [
-  { id: "search", name: "Search", icon: "search" },
-  { id: "liked", name: "Liked", icon: "heart" },
-  { id: "calendar", name: "Calendar", icon: "calendar" },
-  { id: "chats", name: "Chats", icon: "chat", isHidden: !api.canMeet },
-  { id: "you", name: "You", icon: "person", isHidden: !account },
+  { id: "search", icon: "search" },
+  { id: "liked", icon: "heart" },
+  { id: "calendar", icon: "calendar" },
+  { id: "chats", icon: "chat", isHidden: !api.canMeet },
+  { id: "you", icon: "person", isHidden: !account },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -40,7 +41,8 @@ export default function App() {
     BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold,
     Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold,
   });
-  if (!fontsLoaded && !fontError) return null;
+  const { isReady } = useLanguage();
+  if (!isReady || (!fontsLoaded && !fontError)) return null;
   return (
     <SafeAreaProvider>
       <StoreProvider>
@@ -115,15 +117,15 @@ function Main() {
         <TabBar current={tab} onChange={setTab} />
         <Notices closedTo={closedTo} onOpen={setEvent} onOpenBlocked={() => setShowsBlocked(true)} />
       </View>
-      {showsBlocked && <BlockedScreen backTo="Good to know" onBack={() => setShowsBlocked(false)} />}
+      {showsBlocked && <BlockedScreen backTo={t("notices.title")} onBack={() => setShowsBlocked(false)} />}
       {event && (
         <View style={[{ flex: 1 }, chatId && { display: "none" }]}>
           <EventScreen event={event} onBack={() => setEvent(null)} onOpenChat={setChatId}
             onClosed={(occurrenceId) => setClosedTo((before) => [...before, occurrenceId])}
-            backTo={tab === "search" && step === "feeds" ? categoryLook[event.category].short : TABS.find(({ id }) => id === tab)!.name} />
+            backTo={tab === "search" && step === "feeds" ? t(`category.${event.category}.short`) : t(`tabs.${tab}`)} />
         </View>
       )}
-      {!!chatId && <ChatScreen key={chatId} chatId={chatId} backTo={event ? event.title : "Chats"} onBack={() => setChatId(null)} />}
+      {!!chatId && <ChatScreen key={chatId} chatId={chatId} backTo={event ? event.title : t("tabs.chats")} onBack={() => setChatId(null)} />}
     </View>
   );
 }
@@ -132,7 +134,8 @@ function TabBar({ current, onChange }: { current: Tab; onChange: (tab: Tab) => v
   const { bottom } = useSafeAreaInsets();
   return (
     <View role="tablist" style={[styles.tabBar, { paddingBottom: Math.max(bottom, 8) }]}>
-      {TABS.filter((tab) => !("isHidden" in tab && tab.isHidden)).map(({ id, name, icon }) => {
+      {TABS.filter((tab) => !("isHidden" in tab && tab.isHidden)).map(({ id, icon }) => {
+        const name = t(`tabs.${id}`);
         const isCurrent = id === current;
         const tint = isCurrent ? color.ink : color.soft;
         return (

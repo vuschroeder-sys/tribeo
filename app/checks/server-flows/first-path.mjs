@@ -18,7 +18,7 @@ export default async ({
   await picture("sign-in");
   await check("nothing typed, no go", (await tap("Sign in")).isOff);
   await signIn(EMAIL, PASSWORD);
-  await check("unknown address is refused, without saying why", () => has(/Email address or password is wrong, or the address is not confirmed yet/));
+  await check("unknown address is refused, without saying why", () => has(/email address or the password is not right, or the address is not confirmed yet/));
 
   await tap("I’m new here");
   await check("the refusal does not follow", async () => await has(/Nice that/i) && !await has(/password is wrong/));

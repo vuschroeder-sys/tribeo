@@ -5,12 +5,14 @@ import { useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
 import type { Api } from "../data/api";
 import type { Chat, Message, Person } from "../data/meeting";
-import { dayOf, shortDay, timeOf } from "../dates";
+import { dayAndTime, dayOfMoment } from "../dateTexts";
+import { timeOf } from "../dates";
+import { t } from "../i18n";
 import { color, font, noBrowserFrame } from "../theme";
 import { Button, Confirm, Icon, Notice, Page, Portrait, Sheet, sidePadding, T, TextButton, TopLine } from "../ui";
 import { BlockUser } from "./Block";
 import { DemoStrip } from "./DemoStrip";
-import { intentName, pairRule } from "./MeetSection";
+import { pairRule } from "./MeetSection";
 import { ReportUser } from "./ReportSheet";
 
 /** So many messages are shown at first, and so many more each time. */
@@ -30,7 +32,7 @@ export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo:
   const report = (person: Person) => setOverlay(<ReportUser chatId={chatId} person={person} onBlock={() => block(person)} onClose={close} />);
   const block = (person: Person) => setOverlay(
     <BlockUser chatId={chatId} person={person} isPair={!!pairedWith} onDone={pairedWith ? onBack : close} onClose={close} />);
-  const blockButton = (person: Person) => api.canBlock && <TextButton label={`Block ${person.firstName}`} onPress={() => block(person)} />;
+  const blockButton = (person: Person) => api.canBlock && <TextButton label={t("block.name", { name: person.firstName })} onPress={() => block(person)} />;
   const endWith = async (command: (api: Api) => Promise<unknown>) => {
     close();
     const refusal = await run(command);
@@ -41,15 +43,15 @@ export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo:
   const choosePerson = ({ members, messages }: Chat) => {
     const people = new Map([...messages.flatMap(({ from }) => from ?? []), ...members].map((person) => [person.id, person]));
     setOverlay(
-      <Sheet title="Who is it about?" onClose={close}>
+      <Sheet title={t("chat.whoIsItAbout")} onClose={close}>
         {[...people.values()].map((person) => (
-          <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`Choose ${person.firstName}`} onPress={() => showPerson(person)}
+          <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={t("chat.choose", { name: person.firstName })} onPress={() => showPerson(person)}
             style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 }}>
             <Portrait person={person} size={44} />
             <T as="strong">{person.firstName}</T>
           </Pressable>
         ))}
-        {!people.size && <T>Nobody else is in this chat.</T>}
+        {!people.size && <T>{t("chat.nobodyElse")}</T>}
       </Sheet>,
     );
   };
@@ -57,43 +59,43 @@ export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo:
     if (!chat) return;
     const { occurrenceId } = chat.event;
     setOverlay(pairedWith ? (
-      <Confirm title={`End your Pair with ${pairedWith.firstName}?`} action="End the Pair" stay="Stay a Pair" onClose={close}
-        lines={[`The chat is deleted at once, for you and for ${pairedWith.firstName}.`, "You will not be paired with each other at this Event again. Tribeo keeps looking for someone else for you."]}
+      <Confirm title={t("chat.askEndPair", { name: pairedWith.firstName })} action={t("chat.endPair")} stay={t("chat.stayPair")} onClose={close}
+        lines={[t("chat.endPairDeletes", { name: pairedWith.firstName }), t("chat.endPairForGood")]}
         onConfirm={() => endWith((api) => api.optOut({ chatId }))} />
     ) : (
-      <Confirm title="Leave this chat?" action="Leave" lines={["You can come back from the Event’s page while the Event is open."]} onClose={close}
+      <Confirm title={t("chat.askLeave")} action={t("chat.leave")} lines={[t("chat.leaveText")]} onClose={close}
         onConfirm={() => endWith((api) => api.leaveEventChat({ occurrenceId }))}>
         {/* Whoever leaves because of someone should not have to come back to block or report them. */}
-        <TextButton label={api.canBlock ? "Block or report someone" : "Report someone"} onPress={() => choosePerson(chat)} />
+        <TextButton label={t(api.canBlock ? "chat.blockOrReport" : "chat.reportSomeone")} onPress={() => choosePerson(chat)} />
       </Confirm>
     ));
   };
   const more = () => pairedWith && setOverlay(
     <Sheet title={pairedWith.firstName} onClose={close}>
-      <Button title="End this Pair" onPress={leave} />
+      <Button title={t("chat.endThisPair")} onPress={leave} />
       {blockButton(pairedWith)}
-      <TextButton label={`Report ${pairedWith.firstName}`} onPress={() => report(pairedWith)} />
+      <TextButton label={t("report.title", { about: pairedWith.firstName })} onPress={() => report(pairedWith)} />
     </Sheet>,
   );
   const showPerson = (person: Person) => setOverlay(
     <Sheet title={person.firstName} onClose={close}>
       <View style={{ alignItems: "center", paddingVertical: 8 }}><Portrait person={person} size={160} /></View>
       {blockButton(person)}
-      <TextButton label={`Report ${person.firstName}`} onPress={() => report(person)} />
+      <TextButton label={t("report.title", { about: person.firstName })} onPress={() => report(person)} />
     </Sheet>,
   );
 
   return (
     <Page tone="list">
       <View style={sidePadding}>
-        <TopLine back={backTo} onBack={onBack} right={chat && <TextButton label={pairedWith ? "More" : "Leave chat"} onPress={pairedWith ? more : leave} />} />
+        <TopLine back={backTo} onBack={onBack} right={chat && <TextButton label={t(pairedWith ? "chat.more" : "chat.leaveChat")} onPress={pairedWith ? more : leave} />} />
       </View>
       {!!problem && <T as="strong" accessibilityRole="alert" style={[sidePadding, { paddingBottom: 8 }]}>{problem}</T>}
       {!data && !!error && <View style={sidePadding}><Notice>{error}</Notice></View>}
       {data && !chat && (
         <View style={sidePadding}>
-          <Notice>This chat is gone. When a Pair ends, its chat is deleted for both.</Notice>
-          <Button title="Back" onPress={onBack} />
+          <Notice>{t("chat.gone")}</Notice>
+          <Button title={t("common.back")} onPress={onBack} />
         </View>
       )}
       {chat && <Conversation chat={chat} onPerson={showPerson} onOlder={() => setNewest(newest + PAGE)} />}
@@ -138,19 +140,19 @@ function Conversation({ chat, onPerson, onOlder }: { chat: Chat; onPerson: (pers
             <Portrait person={pairedWith} size={72} />
             <View style={{ flex: 1 }}>
               <T as="title" style={{ fontSize: 28, lineHeight: 30 }}>{pairedWith.firstName}</T>
-              <T>You both picked {intentName[intent!]}</T>
-              <T>{event.title}, {shortDay(dayOf(event.startsAt))}</T>
+              <T>{t("chat.bothPicked", { intent: t(`intent.${intent!}`) })}</T>
+              <T>{event.title}, {dayOfMoment(event.startsAt)}</T>
             </View>
           </View>
         ) : (
           <>
             <View style={sidePadding}>
               <T as="title" style={{ fontSize: 26, lineHeight: 28 }}>{event.title}</T>
-              <T>Event Chat · {shortDay(dayOf(event.startsAt))}, {timeOf(event.startsAt)}</T>
+              <T>{t("chat.eventChat", { when: dayAndTime(event.startsAt) })}</T>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[sidePadding, { gap: 14, paddingTop: 10 }]}>
               {members.map((person) => (
-                <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`About ${person.firstName}`} onPress={() => onPerson(person)} style={{ alignItems: "center", gap: 2 }}>
+                <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={t("chat.about", { name: person.firstName })} onPress={() => onPerson(person)} style={{ alignItems: "center", gap: 2 }}>
                   <Portrait person={person} size={52} />
                   <T style={{ fontSize: 13.5, lineHeight: 18 }}>{person.firstName}</T>
                 </Pressable>
@@ -162,9 +164,9 @@ function Conversation({ chat, onPerson, onOlder }: { chat: Chat; onPerson: (pers
 
       <ScrollView ref={list} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={[sidePadding, { paddingVertical: 14, gap: 10 }]}
         onContentSizeChange={showNewest}>
-        {hasOlder && <TextButton label="Show earlier messages" onPress={onOlder} />}
+        {hasOlder && <TextButton label={t("chat.earlier")} onPress={onOlder} />}
         {pairedWith && <T style={styles.rule}>{pairRule(endsAt)}</T>}
-        {pairedWith && !messages.length && <T as="strong" style={{ textAlign: "center", paddingVertical: 16 }}>Say hello to {pairedWith.firstName}!</T>}
+        {pairedWith && !messages.length && <T as="strong" style={{ textAlign: "center", paddingVertical: 16 }}>{t("chat.sayHelloTo", { name: pairedWith.firstName })}</T>}
         {messages.map((message) => <Bubble key={message.id} message={message} showName={!pairedWith} />)}
       </ScrollView>
 
@@ -172,9 +174,9 @@ function Conversation({ chat, onPerson, onOlder }: { chat: Chat; onPerson: (pers
         {api.meetingDemo && <DemoStrip demo={api.meetingDemo} occurrenceId={event.occurrenceId} jumps={pairedWith ? ["dayLater"] : []} />}
         {!!problem && <T as="strong" accessibilityRole="alert">{problem}</T>}
         <View style={styles.write}>
-          <TextInput value={text} onChangeText={setText} accessibilityLabel="Write a message" placeholder="Write a message" placeholderTextColor={color.soft}
+          <TextInput value={text} onChangeText={setText} accessibilityLabel={t("chat.write")} placeholder={t("chat.write")} placeholderTextColor={color.soft}
             maxLength={1000} submitBehavior="submit" returnKeyType="send" onSubmitEditing={send} style={styles.input} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!canSend} onPress={send} style={[styles.send, !canSend && { backgroundColor: color.range }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("chat.send")} disabled={!canSend} onPress={send} style={[styles.send, !canSend && { backgroundColor: color.range }]}>
             <Icon name="send" tint={canSend ? color.onAccent : color.ink} weight={2.6} />
           </Pressable>
         </View>

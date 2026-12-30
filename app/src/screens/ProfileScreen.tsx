@@ -3,32 +3,37 @@ import { ScrollView, View } from "react-native";
 import type { Account } from "../data/api";
 import { useQuery } from "../data/hooks";
 import { api } from "../data/index";
+import { t } from "../i18n";
 import { LANGUAGES } from "../languages";
 import { color } from "../theme";
-import { Button, Chip, Notice, Page, sidePadding, T } from "../ui";
+import { Button, Chip, Notice, Page, Rich, sidePadding, T } from "../ui";
 import { BlockedScreen } from "./BlockedScreen";
+import { LanguageSwitch } from "./LanguageSwitch";
 
 /** The User's own Profile. Changing the Search Area comes once the server can do it. */
 export function ProfileScreen({ account }: { account: Account }) {
   const { data: profile, error } = useQuery((api) => api.getMyProfile({}), []);
   const [showsBlocked, setShowsBlocked] = useState(false);
-  if (showsBlocked) return <BlockedScreen backTo="You" onBack={() => setShowsBlocked(false)} />;
+  if (showsBlocked) return <BlockedScreen backTo={t("tabs.you")} onBack={() => setShowsBlocked(false)} />;
   return (
     <Page tone="list">
       <ScrollView contentContainerStyle={[sidePadding, { gap: 14, paddingTop: 20, paddingBottom: 20 }]}>
-        <T as="title">You</T>
+        <T as="title">{t("you.title")}</T>
         {!!error && !profile && <Notice>{error}</Notice>}
         {profile && (
-          <View style={{ backgroundColor: color.sheet, borderRadius: 24, padding: 16, gap: 8 }}>
-            <T><T as="strong">You search in:</T> {profile.town.name}, up to {profile.radiusKm} km around</T>
-            <T><T as="strong">Your languages:</T> {profile.languages.map((code) => LANGUAGES[code] ?? code).join(", ")}</T>
-            <T><T as="strong">Year of birth:</T> {profile.yearOfBirth}</T>
-            <T style={{ color: color.soft }}>Only you see this.</T>
+          <View style={card}>
+            <Rich text="you.searchIn" values={{ town: profile.town.name, km: profile.radiusKm }} />
+            <Rich text="you.languages" values={{ languages: profile.languages.map((code) => LANGUAGES[code] ?? code).join(", ") }} />
+            <Rich text="you.yearOfBirth" values={{ year: profile.yearOfBirth }} />
+            <T style={{ color: color.soft }}>{t("you.onlyYou")}</T>
           </View>
         )}
-        {api.canBlock && <Chip label="Blocked people and Providers" onPress={() => setShowsBlocked(true)} />}
-        <Button title="Sign out" onPress={account.signOut} />
+        <View style={card}><LanguageSwitch /></View>
+        {api.canBlock && <Chip label={t("you.blocked")} onPress={() => setShowsBlocked(true)} />}
+        <Button title={t("you.signOut")} onPress={account.signOut} />
       </ScrollView>
     </Page>
   );
 }
+
+const card = { backgroundColor: color.sheet, borderRadius: 24, padding: 16, gap: 8 };

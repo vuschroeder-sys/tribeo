@@ -3,13 +3,12 @@ import { StyleSheet, Switch, View } from "react-native";
 import { useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
 import type { Intent, Meeting } from "../data/meeting";
-import { dayOf, shortDay, timeOf } from "../dates";
+import { dayAndTime } from "../dateTexts";
+import { t } from "../i18n";
 import { color } from "../theme";
-import { Button, Chip, Confirm, Portrait, T } from "../ui";
+import { Button, Chip, Confirm, Portrait, Rich, T } from "../ui";
 import { DemoStrip } from "./DemoStrip";
 import { MeetSetup, missingFor } from "./MeetSetup";
-
-export const intentName: Record<Intent, string> = { get_in_touch: "Get in touch", dating: "Dating" };
 
 /** Below an Accepted Event: whom to meet there. `onOverlay` shows something over the whole page. */
 export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
@@ -35,8 +34,8 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
     if (pair.state === "paired" && !(pair.intent === "dating" ? dating : pairing)) {
       const name = pair.person.firstName;
       onOverlay(
-        <Confirm title="Are you sure?" action="Yes, switch it off" stay="Keep it" onConfirm={() => apply(next)} onClose={close}
-          lines={[`Your Pair with ${name} ends, and the chat is deleted for you both.`]} />,
+        <Confirm title={t("meet.sure")} action={t("meet.switchOff")} stay={t("meet.keep")} onConfirm={() => apply(next)} onClose={close}
+          lines={[t("meet.pairEnds", { name })]} />,
       );
     } else if (groups.length) {
       onOverlay(<MeetSetup groups={groups} profile={profile} needsPhoto={pairing || dating} onDone={() => apply(next)} onClose={close} />);
@@ -52,10 +51,10 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
 
   return (
     <View style={{ gap: 12, marginBottom: 24 }}>
-      <T style={onOrange}>Going alone, or up for new faces? Pick one, both or none.</T>
+      <T style={onOrange}>{t("meet.text")}</T>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {(["get_in_touch", "dating"] as const).map((intent) => (
-          <Chip key={intent} label={intentName[intent]} grow icon={intents.includes(intent) ? "tick" : "plus"} on={intents.includes(intent)} onPress={() => toggle(intent)} />
+          <Chip key={intent} label={t(`intent.${intent}`)} grow icon={intents.includes(intent) ? "tick" : "plus"} on={intents.includes(intent)} onPress={() => toggle(intent)} />
         ))}
       </View>
 
@@ -63,20 +62,20 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
 
       {eventChat && (
         <View style={styles.card}>
-          <T as="strong" style={onOrange}>Event Chat</T>
-          <T style={onOrange}>{eventChat.isMember ? "For everyone who wants to get in touch at this Event." : "You left this chat. You can come back while the Event is open."}</T>
+          <T as="strong" style={onOrange}>{t("meet.eventChat")}</T>
+          <T style={onOrange}>{t(eventChat.isMember ? "meet.chatText" : "meet.chatLeft")}</T>
           {eventChat.isMember
-            ? <Button title="Open Event Chat" onPress={() => onOpenChat(eventChat.chatId)} />
-            : <Button title="Join again" onPress={() => join()} />}
+            ? <Button title={t("meet.openChat")} onPress={() => onOpenChat(eventChat.chatId)} />
+            : <Button title={t("meet.joinAgain")} onPress={() => join()} />}
           <View style={styles.switchLine}>
-            <T style={[onOrange, { flex: 1 }]}><T as="strong" style={onOrange}>Pairing:</T> also find me one person who suits me</T>
-            <Switch accessibilityLabel="Pairing" value={pairingOn} onValueChange={(on) => choose({ intents, pairingOn: on })}
+            <View style={{ flex: 1 }}><Rich text="meet.pairingText" style={onOrange} /></View>
+            <Switch accessibilityLabel={t("meet.pairing")} value={pairingOn} onValueChange={(on) => choose({ intents, pairingOn: on })}
               trackColor={{ true: color.accent, false: color.line }} thumbColor={color.onAccent} {...{ activeThumbColor: color.onAccent }} />
           </View>
         </View>
       )}
       {intents.includes("dating") && pair.state !== "paired" && (
-        <T style={onOrange}>For Dating there is no group chat.</T>
+        <T style={onOrange}>{t("meet.noGroupChat")}</T>
       )}
 
       <PairCard pair={pair} onOpenChat={onOpenChat} />
@@ -97,28 +96,26 @@ function PairCard({ pair, onOpenChat }: { pair: Meeting["pair"]; onOpenChat: (ch
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
           <Portrait person={person} size={84} />
           <View style={{ flex: 1 }}>
-            <T as="heading" style={onOrange}>You and {person.firstName}</T>
-            <T style={onOrange}>You both picked {intentName[intent]}.</T>
+            <T as="heading" style={onOrange}>{t("meet.youAnd", { name: person.firstName })}</T>
+            <T style={onOrange}>{t("meet.bothPicked", { intent: t(`intent.${intent}`) })}</T>
           </View>
         </View>
         <T style={onOrange}>{pairRule(endsAt)}</T>
-        <Button title={`Chat with ${person.firstName}`} onPress={() => onOpenChat(chatId)} />
+        <Button title={t("meet.chatWith", { name: person.firstName })} onPress={() => onOpenChat(chatId)} />
       </View>
     );
   }
   return (
     <View style={styles.card} aria-live="polite">
-      {pair.state === "looking" && !!pair.endedWith && <T style={onOrange}>Your Pair with {pair.endedWith} has ended.</T>}
-      <T as="heading" style={onOrange}>No match found yet</T>
-      <T style={onOrange}>Tribeo looks for a match once every 24 hours until the Event. When there is one, you both see it here.</T>
+      {pair.state === "looking" && !!pair.endedWith && <T style={onOrange}>{t("meet.hasEnded", { name: pair.endedWith })}</T>}
+      <T as="heading" style={onOrange}>{t("meet.noMatch")}</T>
+      <T style={onOrange}>{t("meet.noMatchText")}</T>
     </View>
   );
 }
 
 /** What happens to a Pair by itself. */
-export const pairRule = (endsAt: string | null) => (endsAt
-  ? `Write to each other by ${shortDay(dayOf(endsAt))}, ${timeOf(endsAt)}. If you have not both written within 24 hours, the Pair ends.`
-  : "You have both written, so your Pair stays until the Event.");
+export const pairRule = (endsAt: string | null) => (endsAt ? t("meet.writeBy", { when: dayAndTime(endsAt) }) : t("meet.bothWrote"));
 
 const onOrange = { color: color.eventInk };
 const styles = StyleSheet.create({

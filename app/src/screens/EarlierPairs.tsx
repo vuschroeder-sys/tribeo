@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import type { EndedPair } from "../data/api";
 import { api } from "../data/index";
-import { dayOf, shortDay } from "../dates";
+import { dayOfMoment } from "../dateTexts";
+import { t } from "../i18n";
 import { Chip, T } from "../ui";
 import { BlockUser } from "./Block";
 import { ReportUser } from "./ReportSheet";
@@ -21,11 +22,11 @@ export function EarlierPairs({ pairs, onOverlay }: { pairs: EndedPair[]; onOverl
       <View key={chatId} style={{ gap: 8 }}>
         <View>
           <T as="strong">{firstName}</T>
-          <T style={styles.small}>{eventTitle}, {shortDay(dayOf(startsAt))}</T>
+          <T style={styles.small}>{eventTitle}, {dayOfMoment(startsAt)}</T>
         </View>
         <View style={{ flexDirection: "row", gap: 8 }}>
-          {api.canBlock && <Chip label="Block" spoken={`Block ${firstName}`} onPress={block} grow />}
-          <Chip label="Report" spoken={`Report ${firstName}`} onPress={report} grow />
+          {api.canBlock && <Chip label={t("block.block")} spoken={t("block.name", { name: firstName })} onPress={block} grow />}
+          <Chip label={t("earlierPairs.report")} spoken={t("report.title", { about: firstName })} onPress={report} grow />
         </View>
       </View>
     );

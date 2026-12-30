@@ -4,18 +4,19 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLook, DRAWING_RATIO } from "../categories";
 import { ApiError, type CalendarEntry, CHILD_AGE_BANDS, type ChildAgeBand, type EventCard, type Guest, GUEST_KINDS, type GuestKind } from "../data/api";
-import { PROVIDER_BLOCKED, useIsBlocked, useQuery, useStore } from "../data/hooks";
+import { useIsBlocked, useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
-import { dayOf, shortDay, timeOf } from "../dates";
+import { dayOfMoment, timeSpan } from "../dateTexts";
+import { number, t } from "../i18n";
 import { ageBandText, guestName, sameGuests, withGuests } from "../guests";
+import { LANGUAGES } from "../languages";
 import { color, font, gradient, gutter, radius } from "../theme";
-import { Button, Chip, Confirm, Icon, LikeEventButton, Notice, Page, priceOf, Sheet, sidePadding, T, titleSize, TopLine } from "../ui";
+import { Button, Chip, Confirm, Icon, LikeEventButton, Notice, Page, priceOf, Rich, Sheet, sidePadding, T, titleSize, TopLine } from "../ui";
 import { BlockProvider } from "./Block";
 import { EarlierPairs } from "./EarlierPairs";
 import { MeetSection } from "./MeetSection";
 import { ReportEvent } from "./ReportSheet";
 
-const LANGUAGES: Record<string, string> = { de: "In German", en: "In English" };
 const MOST_GUESTS = 20;
 
 /** A Guest while being added: the age band of a child may still be missing. */
@@ -66,7 +67,7 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
   // Someone who is going may still change their Guests when the Event is full.
   const canGo = !event.isCancelled && !isClosed && (isGoing || !event.isFull);
   const { occurrenceId, provider } = event;
-  const ages = event.maxAge !== null ? `Ages ${event.minAge} to ${event.maxAge}` : event.minAge ? `From ${event.minAge} years` : null;
+  const ages = event.maxAge !== null ? t("event.agesBetween", { min: event.minAge, max: event.maxAge }) : event.minAge ? t("event.agesFrom", { min: event.minAge }) : null;
 
   const accept = async () => {
     if (!guests.every(isComplete)) return;
@@ -89,20 +90,20 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
   /** Warns first when the User would leave people behind. */
   const askToWithdraw = () => {
     const lines = event.isCancelled || !meeting ? [] : [
-      ...(meeting.eventChat?.isMember ? ["You leave the Event Chat."] : []),
+      ...(meeting.eventChat?.isMember ? [t("event.leaveChat")] : []),
       ...(meeting.pair.state === "paired"
-        ? [`Your Pair with ${meeting.pair.person.firstName} ends, and the chat is deleted for you both. ${meeting.pair.person.firstName} is told that it ended, not why.`]
-        : meeting.pair.state !== "off" ? ["Tribeo stops looking for a Pair for you here."] : []),
+        ? [t("event.pairEnds", { name: meeting.pair.person.firstName })]
+        : meeting.pair.state !== "off" ? [t("event.stopsLooking")] : []),
     ];
     if (!lines.length) return withdraw();
-    onOverlay(<Confirm title="Not going after all?" lines={lines} action="Withdraw" stay="I’m still going" onConfirm={withdraw} onClose={() => onOverlay(null)} />);
+    onOverlay(<Confirm title={t("event.askWithdraw")} lines={lines} action={t("event.withdraw")} stay={t("event.stillGoing")} onConfirm={withdraw} onClose={() => onOverlay(null)} />);
   };
   const report = () => onOverlay(<ReportEvent eventId={event.eventId} title={event.title} onClose={() => onOverlay(null)} />);
   const { data: ended } = useQuery((api) => api.getEndedPairs({}), []);
   const earlierPairs = ended?.pairs.filter((pair) => pair.occurrenceId === occurrenceId) ?? [];
   const showEarlierPairs = () => onOverlay(
-    <Sheet title="Earlier Pairs here" onClose={() => onOverlay(null)}>
-      <T>You can still block or report someone after your Pair has ended.</T>
+    <Sheet title={t("earlierPairs.titleHere")} onClose={() => onOverlay(null)}>
+      <T>{t("earlierPairs.text")}</T>
       <EarlierPairs pairs={earlierPairs} onOverlay={onOverlay} />
     </Sheet>,
   );
@@ -132,7 +133,7 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
         </LinearGradient>
         <LinearGradient colors={gradient.eventFacts} style={styles.facts}>
           <View style={{ flex: 1 }}>
-            <T as="strong" style={onOrange}>{shortDay(dayOf(event.startsAt))}, {timeOf(event.startsAt)} – {timeOf(event.endsAt)}</T>
+            <T as="strong" style={onOrange}>{dayOfMoment(event.startsAt)}, {timeSpan(event.startsAt, event.endsAt)}</T>
             <T style={[onOrange, styles.fact]}>{event.venueName}</T>
             <T style={[onOrange, styles.fact]}>{placeOf(event)}</T>
           </View>
@@ -142,16 +143,16 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
         <LinearGradient colors={gradient.sheet} style={styles.sheet}>
           {api.canMeet && isGoing && !event.isCancelled && (
             <>
-              <Heading>Meet people there</Heading>
+              <Heading>{t("meet.title")}</Heading>
               <MeetSection occurrenceId={occurrenceId} onOverlay={onOverlay} onOpenChat={onOpenChat} />
             </>
           )}
           {/* Also after withdrawing, which someone may do because of the other person. */}
-          {earlierPairs.length > 0 && <View style={styles.earlier}><Link label="Something wrong with an earlier Pair?" onPress={showEarlierPairs} /></View>}
-          <Heading>About</Heading>
+          {earlierPairs.length > 0 && <View style={styles.earlier}><Link label={t("earlierPairs.link")} onPress={showEarlierPairs} /></View>}
+          <Heading>{t("event.about")}</Heading>
           <T style={onOrange}>{event.description}</T>
           <T as="strong" style={[onOrange, { marginTop: 6 }]}>{event.whoIsItFor}</T>
-          <T style={[onOrange, { marginTop: 6 }]}>{[LANGUAGES[event.language], ages, `${event.distanceKm} km away`].filter(Boolean).join(" · ")}</T>
+          <T style={[onOrange, { marginTop: 6 }]}>{[languageOf(event), ages, t("event.kmAway", { km: number(event.distanceKm, event.distanceKm % 1 ? 1 : 0) })].filter(Boolean).join(" · ")}</T>
           {!!event.howToFindUs && <T style={[onOrange, { marginTop: 6 }]}>{event.howToFindUs}</T>}
           {!!event.notes && <T style={[onOrange, { marginTop: 6 }]}>{event.notes}</T>}
 
@@ -159,32 +160,32 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
             <View style={{ flex: 1 }}>
               <T as="strong" style={onOrange}>{provider.name}</T>
               <Rating rating={provider.rating} />
-              {isBlocked && isGoing && <T style={onOrange}>{PROVIDER_BLOCKED}</T>}
-              <T style={onOrange}>Liked by {provider.likeCount} {provider.likeCount === 1 ? "User" : "Users"}</T>
+              {isBlocked && isGoing && <T style={onOrange}>{t("refusal.provider_blocked")}</T>}
+              <T style={onOrange}>{t("event.likedBy", { count: provider.likeCount })}</T>
             </View>
-            {isBlocked ? <Chip label="Unblock" spoken={`Unblock ${provider.name}`} onPress={unblock} />
-              : <Chip label={provider.likedByMe ? "Liked" : "Like Provider"} icon="heart" on={provider.likedByMe} onPress={likeProvider} />}
+            {isBlocked ? <Chip label={t("block.unblock")} spoken={t("block.unblockName", { name: provider.name })} onPress={unblock} />
+              : <Chip label={t(provider.likedByMe ? "event.providerLiked" : "event.likeProvider")} icon="heart" on={provider.likedByMe} onPress={likeProvider} />}
           </View>
 
           <View style={styles.links}>
-            <Link label="Report this Event" onPress={report} />
-            {api.canBlock && !isBlocked && <Link label="Block this Provider" onPress={block} />}
+            <Link label={t("event.report")} onPress={report} />
+            {api.canBlock && !isBlocked && <Link label={t("event.blockProvider")} onPress={block} />}
           </View>
 
           {canGo && !(isBlocked && !isGoing) && (
             <>
-              <Heading>{isGoing ? "Your Guests" : "Bringing Guests?"}</Heading>
+              <Heading>{t(isGoing ? "event.yourGuests" : "event.bringingGuests")}</Heading>
               <View style={styles.chips}>
                 {GUEST_KINDS.map((kind) => (
-                  <Chip key={kind} label={guestName[kind]} spoken={`Add ${guestName[kind]}`} icon="plus" grow disabled={guests.length >= MOST_GUESTS}
+                  <Chip key={kind} label={guestName(kind)} spoken={t("event.addGuest", { guest: guestName(kind) })} icon="plus" half disabled={guests.length >= MOST_GUESTS}
                     onPress={() => setGuests([...guests, kind === "child" ? { kind, ageBand: null } : { kind }])} />
                 ))}
               </View>
               {guests.map((guest, index) => (
                 <View key={index} style={styles.guest}>
                   <View style={styles.guestLine}>
-                    <T as="strong" style={onOrange}>{guestName[guest.kind]}{guest.kind === "child" && !guest.ageBand ? ": how old?" : ""}</T>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${guestName[guest.kind]}`} style={styles.remove}
+                    <T as="strong" style={onOrange}>{guest.kind === "child" && !guest.ageBand ? t("event.howOld") : guestName(guest.kind)}</T>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t("event.removeGuest", { guest: guestName(guest.kind) })} style={styles.remove}
                       onPress={() => setGuests(guests.filter((_, other) => other !== index))}>
                       <Icon name="cross" size={18} tint={color.eventInk} />
                     </Pressable>
@@ -192,7 +193,7 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
                   {guest.kind === "child" && (
                     <View style={[styles.chips, { marginBottom: 10 }]}>
                       {CHILD_AGE_BANDS.map((ageBand) => (
-                        <Chip key={ageBand} label={ageBandText(ageBand)} spoken={`${ageBand} years`} grow on={guest.ageBand === ageBand}
+                        <Chip key={ageBand} label={ageBandText(ageBand)} spoken={t("event.years", { band: ageBand })} grow on={guest.ageBand === ageBand}
                           onPress={() => setGuests(guests.map((other, i) => (i === index ? { kind: "child", ageBand } : other)))} />
                       ))}
                     </View>
@@ -207,29 +208,29 @@ function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onC
 
       <View style={[styles.actions, { paddingBottom: Math.max(bottom, 16) }]}>
         {/* The line below says it already. */}
-        {!!refusal && !(isBlocked && refusal === PROVIDER_BLOCKED) && <T as="strong" accessibilityRole="alert" style={[onOrange, { textAlign: "center" }]}>{refusal}</T>}
+        {!!refusal && !(isBlocked && refusal === t("refusal.provider_blocked")) && <T as="strong" accessibilityRole="alert" style={[onOrange, { textAlign: "center" }]}>{refusal}</T>}
         {event.isCancelled ? (
-          <T as="strong" style={[onOrange, styles.status]}>This Event was cancelled.</T>
+          <T as="strong" style={[onOrange, styles.status]}>{t("event.isCancelled")}</T>
         ) : isClosed ? (
           // The reason stays unsaid, because it could be gender or age.
-          <T as="strong" accessibilityRole="alert" style={[onOrange, styles.status]}>This Event is no longer open to you.</T>
+          <T as="strong" accessibilityRole="alert" style={[onOrange, styles.status]}>{t("event.isClosed")}</T>
         ) : isBlocked && !isGoing ? (
-          <T as="strong" style={[onOrange, styles.status]}>{PROVIDER_BLOCKED}</T>
+          <T as="strong" style={[onOrange, styles.status]}>{t("refusal.provider_blocked")}</T>
         ) : !canGo ? (
-          <T as="strong" style={[onOrange, styles.status]}>This Event is full.</T>
+          <T as="strong" style={[onOrange, styles.status]}>{t("event.isFull")}</T>
         ) : !isGoing || isChanged ? (
-          <Button light title={isGoing ? "Save Guests" : "I’m going"} disabled={!complete} onPress={accept}
-            detail={complete ? withGuests(guests) : "Pick the child’s age"} />
+          <Button light title={t(isGoing ? "event.saveGuests" : "event.imGoing")} disabled={!complete} onPress={accept}
+            detail={complete ? withGuests(guests) : t("event.pickAge")} />
         ) : null}
         {isGoing && (
           <View style={styles.going}>
             {!event.isCancelled && (
               <View style={{ flex: 1 }}>
-                <T as="heading" style={onOrange}>You’re going</T>
+                <T as="heading" style={onOrange}>{t("event.youreGoing")}</T>
                 {saved.length > 0 && <T style={onOrange}>{withGuests(saved)}</T>}
               </View>
             )}
-            <Chip label={event.isCancelled ? "Remove from calendar" : "Withdraw"} onPress={askToWithdraw} grow={event.isCancelled} />
+            <Chip label={t(event.isCancelled ? "event.removeFromCalendar" : "event.withdraw")} onPress={askToWithdraw} grow={event.isCancelled} />
           </View>
         )}
       </View>
@@ -245,16 +246,19 @@ function Link({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
+/** null for a language the app has no word for. */
+const languageOf = ({ language }: EventCard) => (language in LANGUAGES ? t("event.inLanguage", { language: t(`spoken.${language as "de"}`) }) : null);
+
 /** Most addresses name the town already. */
 export const placeOf = ({ address, townName }: EventCard) => (!address ? townName : address.includes(townName) ? address : `${address}, ${townName}`);
 
 function Rating({ rating }: Pick<EventCard["provider"], "rating">) {
-  if (!rating) return <T style={onOrange}>Not enough ratings yet</T>;
-  const { average, count } = rating;
+  if (!rating) return <T style={onOrange}>{t("event.notRated")}</T>;
+  const shown = { average: number(rating.average, 1), count: rating.count };
   return (
-    <View accessible accessibilityLabel={`Rated ${average.toFixed(1)} of 5 stars, from ${count} ratings`} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+    <View accessible accessibilityLabel={t("event.rated", shown)} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
       <Icon name="star" size={17} tint={color.eventInk} weight={2} filled />
-      <T style={onOrange}><T as="strong" style={onOrange}>{average.toFixed(1)}</T> from {count} ratings</T>
+      <Rich text="event.rating" values={shown} style={onOrange} />
     </View>
   );
 }
@@ -277,7 +281,7 @@ const styles = StyleSheet.create({
   links: { flexDirection: "row", flexWrap: "wrap", columnGap: 24, marginBottom: 12 },
   earlier: { marginBottom: 16 },
   link: { minHeight: 44, justifyContent: "center" },
-  chips: { flexDirection: "row", gap: 7 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   guest: { marginTop: 6 },
   guestLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10 },

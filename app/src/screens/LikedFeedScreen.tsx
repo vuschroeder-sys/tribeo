@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FlatList, View } from "react-native";
 import type { EventCard } from "../data/api";
 import { useQuery } from "../data/hooks";
+import { t } from "../i18n";
 import { Button, EventRow, Notice, Page, sidePadding, T } from "../ui";
 
 const PAGE = 20;
@@ -17,15 +18,15 @@ export function LikedFeedScreen({ onOpen }: { onOpen: (event: EventCard) => void
         contentContainerStyle={[sidePadding, { paddingBottom: 16 }]}
         ListHeaderComponent={
           <View style={{ paddingTop: 20, paddingBottom: 8 }}>
-            <T as="title">Liked</T>
-            <T style={{ marginTop: 6 }}>Events you like, and all Events of Providers you like.</T>
+            <T as="title">{t("tabs.liked")}</T>
+            <T style={{ marginTop: 6 }}>{t("liked.text")}</T>
           </View>
         }
         renderItem={({ item }) => <EventRow event={item} onOpen={onOpen} />}
         ListEmptyComponent={error ? <Notice>{error}</Notice> : data
-          ? <Notice>Nothing here yet. Tap the heart on an Event, or like a Provider on an Event’s page.</Notice> : undefined}
+          ? <Notice>{t("liked.nothing")}</Notice> : undefined}
         ListFooterComponent={data?.nextCursor && pageSize < MOST
-          ? <View style={{ paddingTop: 16 }}><Button title="Show more" onPress={() => setPageSize(Math.min(pageSize + PAGE, MOST))} /></View> : undefined} />
+          ? <View style={{ paddingTop: 16 }}><Button title={t("common.showMore")} onPress={() => setPageSize(Math.min(pageSize + PAGE, MOST))} /></View> : undefined} />
     </Page>
   );
 }

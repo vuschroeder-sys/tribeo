@@ -1,11 +1,11 @@
 /** Steps that several flows about meeting people share. */
 export const meetingSteps = ({ check, evaluate, picture, sleep, tap, text, until, has, write }) => ({
   /** The switch is no button, so tap() does not find it. */
-  switchPairing: async () => {
-    await evaluate(() => {
-      const control = [...document.querySelectorAll('[aria-label="Pairing"]')].find((element) => element.offsetParent);
+  switchPairing: async (label = "Matching") => {
+    await evaluate((label) => {
+      const control = [...document.querySelectorAll(`[aria-label="${label}"]`)].find((element) => element.offsetParent);
       (control.matches("input") ? control : control.querySelector("input") ?? control).click();
-    });
+    }, label);
     await sleep(120);
   },
   /** The Pairing Profile up to the wishes. */
@@ -30,9 +30,9 @@ export const meetingSteps = ({ check, evaluate, picture, sleep, tap, text, until
     await tap("Next");
   },
   /** Jumps to a Pair and gives the first name of the other person, or undefined. */
-  findPair: async () => {
-    await tap("Demo: A Pair was found");
-    const found = await until(async () => (await text()).match(/you and (\w+)/i));
+  findPair: async (button = "Demo: A Match was found", names = /you and (\w+)/i) => {
+    await tap(button);
+    const found = await until(async () => (await text()).match(names));
     return found && found[1][0].toUpperCase() + found[1].slice(1).toLowerCase();
   },
 });

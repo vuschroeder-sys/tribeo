@@ -1,14 +1,17 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { type PropsWithChildren, type ReactNode, useEffect, useRef, useState } from "react";
 import {
-  BackHandler, Image, type ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextInputProps, type TextProps,
+  BackHandler, Dimensions, Image, type ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextInputProps, type TextProps,
   useWindowDimensions, View,
 } from "react-native";
+import { Trans } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import type { EventCard } from "./data/api";
-import { PROVIDER_BLOCKED, useStore } from "./data/hooks";
-import { dayNumber, dayOf, month, timeOf, weekday } from "./dates";
+import { useStore } from "./data/hooks";
+import { clock, shortMonth, weekday } from "./dateTexts";
+import { dayNumber, dayOf } from "./dates";
+import { listed, t, type TextKey } from "./i18n";
 import { categoryColor, color, font, gutter, noBrowserFrame, page, radius } from "./theme";
 
 const textStyle = StyleSheet.create({
@@ -23,6 +26,11 @@ const textStyle = StyleSheet.create({
 export function T({ as = "body", style, ...props }: TextProps & { as?: keyof typeof textStyle }) {
   const heading = as === "title" || as === "heading";
   return <Text accessibilityRole={heading ? "header" : undefined} {...props} style={[{ color: as === "body" ? color.body : color.ink }, textStyle[as], style]} />;
+}
+
+/** A text with some words in bold: those between <strong> and </strong> in texts/. */
+export function Rich({ text, values, style }: { text: TextKey; values?: Record<string, string | number>; style?: TextProps["style"] }) {
+  return <T style={style}><Trans i18nKey={text as "datingConsent.agree"} values={values} components={{ strong: <T as="strong" style={style} /> }} /></T>;
 }
 
 const icons = {
@@ -53,7 +61,7 @@ export function Icon({ name, size = 24, tint = color.ink, filled = false, weight
 /** Smaller for titles with a long word, so that no word is broken. */
 export function titleSize(title: string, most = 38) {
   const longest = Math.max(...title.toUpperCase().split(/[\s-]+/).map((word) => word.length));
-  const fontSize = Math.min(most, Math.floor(480 / longest));
+  const fontSize = Math.min(most, Math.floor(1.2 * Math.min(Dimensions.get("window").width, 400) / longest));
   return { fontSize, lineHeight: fontSize + 2 };
 }
 
@@ -67,7 +75,7 @@ export function TopLine({ back, onBack, right }: { back: string; onBack: () => v
   const small = useWindowDimensions().width < 400 && { fontSize: 14 };
   return (
     <View style={styles.topLine}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${back}`} onPress={onBack} style={styles.back}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t("common.backTo", { page: back })} onPress={onBack} style={styles.back}>
         <Icon name="back" />
         <T as="label" style={small}>{back}</T>
       </Pressable>
@@ -85,19 +93,19 @@ export function Button({ title, detail, onPress, disabled = false, light = false
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
       style={({ pressed }) => [styles.button, { backgroundColor: fill, opacity: pressed ? 0.85 : 1 }, !!detail && styles.buttonWithDetail]}>
-      <T as="row" style={{ color: ink, fontSize: 18 }}>{title}</T>
+      <T as="row" style={[{ color: ink, fontSize: 18 }, !detail && { textAlign: "center" }]}>{title}</T>
       {!!detail && <T as="label" style={{ color: ink, flexShrink: 1, textAlign: "right" }}>{detail}</T>}
     </Pressable>
   );
 }
 
-export function Chip({ label, spoken = label, icon, on, grow = false, disabled = false, onPress }: {
-  label: string; spoken?: string; icon?: "plus" | "heart" | "tick" | "chat"; on?: boolean; grow?: boolean; disabled?: boolean; onPress: () => void;
+export function Chip({ label, spoken = label, icon, on, grow = false, half = false, disabled = false, onPress }: {
+  label: string; spoken?: string; icon?: "plus" | "heart" | "tick" | "chat"; on?: boolean; grow?: boolean; /** Two in a row that wraps. */ half?: boolean; disabled?: boolean; onPress: () => void;
 }) {
   const ink = on ? color.onAccent : color.eventInk;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={spoken} aria-pressed={on} disabled={disabled} onPress={onPress}
-      style={[styles.chip, grow && { flexGrow: 1, flexBasis: 0, paddingHorizontal: 4 }, on && styles.chipOn, disabled && { opacity: 0.4 }]}>
+      style={[styles.chip, grow && { flexGrow: 1, flexBasis: 0, paddingHorizontal: 4 }, half && { flexGrow: 1, flexBasis: "45%" }, on && styles.chipOn, disabled && { opacity: 0.4 }]}>
       {icon && <Icon name={icon} size={15} tint={ink} weight={2.6} filled={icon === "heart" && on} />}
       <T style={{ fontFamily: font.semibold, fontSize: 15, color: ink }} numberOfLines={1}>{label}</T>
     </Pressable>
@@ -128,7 +136,7 @@ export function Sheet({ title, onClose, children }: PropsWithChildren<{ title: s
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 20, paddingBottom: 16, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
             <T as="heading" style={{ flex: 1 }}>{title}</T>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.sheetCross}><Icon name="cross" size={20} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("common.close")} onPress={onClose} style={styles.sheetCross}><Icon name="cross" size={20} /></Pressable>
           </View>
           {children}
         </ScrollView>
@@ -138,7 +146,7 @@ export function Sheet({ title, onClose, children }: PropsWithChildren<{ title: s
 }
 
 /** Asks before something is done. The big button is the way back, unless `isWanted`: for what can be undone and the User came for. */
-export function Confirm({ title, lines, action, stay = "Stay", isWanted = false, onConfirm, onClose, children }: PropsWithChildren<{
+export function Confirm({ title, lines, action, stay = t("common.stay"), isWanted = false, onConfirm, onClose, children }: PropsWithChildren<{
   title: string; lines: string[]; action: string; stay?: string; isWanted?: boolean; onConfirm: () => void; onClose: () => void;
 }>) {
   return (
@@ -156,7 +164,7 @@ export function StillMissing({ what }: { what: string[] }) {
   if (!what.length) return null;
   return (
     <T as="label" aria-live="polite" style={{ textAlign: "center", marginBottom: 8 }}>
-      Still missing: {what.length > 1 ? `${what.slice(0, -1).join(", ")} and ${what.at(-1)}` : what[0]}
+      {t("common.missing", { what: listed(what) })}
     </T>
   );
 }
@@ -206,7 +214,7 @@ export function LikeEventButton({ event, size = 26, onLiked }: { event: EventCar
     if (!problem) onLiked?.(!likedByMe);
   };
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${likedByMe ? "Unlike" : "Like"} ${event.title}`} aria-pressed={likedByMe}
+    <Pressable accessibilityRole="button" accessibilityLabel={t(likedByMe ? "event.unlike" : "event.like", { title: event.title })} aria-pressed={likedByMe}
       onPress={toggle} style={styles.heart}>
       <Icon name="heart" size={size} filled={likedByMe} tint={likedByMe ? color.accent : color.ink} weight={2} />
     </Pressable>
@@ -220,21 +228,29 @@ function DateTile({ event }: { event: EventCard }) {
     <View style={[styles.tile, { backgroundColor: fill }]}>
       <Text style={[styles.tileText, { color: tileInk }]}>{weekday(day)}</Text>
       <Text style={[styles.tileDay, { color: tileInk }]}>{dayNumber(day)}</Text>
-      <Text style={[styles.tileText, { color: tileInk }]}>{month(day).slice(0, 3)}</Text>
+      <Text style={[styles.tileText, { color: tileInk }]}>{shortMonth(day)}</Text>
     </View>
   );
 }
 
-export const priceOf = (event: EventCard) => (event.isFree ? "Free" : event.priceNote ?? "Paid");
+export const priceOf = (event: EventCard) => (event.isFree ? t("event.free") : event.priceNote ?? t("event.paid"));
+
+/** Small enough that the longest word of the title stays whole beside the date and the heart. */
+function rowTitleSize(title: string, windowWidth: number) {
+  const longest = Math.max(...title.split(/[\s-]+/).map((word) => word.length));
+  const fontSize = Math.min(19.5, (Math.min(windowWidth, 400) - 158) / (longest * 0.7));
+  return { fontSize, lineHeight: fontSize + 1.5 };
+}
 
 /** One Event in a list. `extra` is a line of its own, such as the Guests in the calendar. */
 export function EventRow({ event, onOpen, extra, isBlocked = false }: {
   event: EventCard; onOpen: (event: EventCard) => void; extra?: string; /** The User blocked its Provider, so it cannot be liked. */ isBlocked?: boolean;
 }) {
-  const state = event.isCancelled ? "Cancelled" : event.isFull ? "Full" : null;
+  const { width } = useWindowDimensions();
+  const state = event.isCancelled ? t("event.cancelled") : event.isFull ? t("event.full") : null;
   return (
     <View style={styles.eventRow}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Open ${event.title}`} onPress={() => onOpen(event)}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t("event.open", { title: event.title })} onPress={() => onOpen(event)}>
         {event.image && <Image source={event.image.source} alt={event.image.alt} resizeMode="cover" style={styles.photo} />}
         <View style={styles.eventText}>
         <DateTile event={event} />
@@ -245,16 +261,16 @@ export function EventRow({ event, onOpen, extra, isBlocked = false }: {
               {event.provider.likedByMe && (
                 <View style={styles.likedProvider}>
                   <Icon name="heart" size={14} filled tint={color.accent} />
-                  <T as="label" style={{ fontSize: 14.5 }}>Provider you like</T>
+                  <T as="label" style={{ fontSize: 14.5 }}>{t("event.providerYouLike")}</T>
                 </View>
               )}
             </View>
           )}
-          <T as="row" style={{ marginBottom: 4 }}>{event.title}</T>
-          <T style={styles.meta}>{timeOf(event.startsAt)} · {priceOf(event)}</T>
+          <T as="row" style={[{ marginBottom: 4 }, rowTitleSize(event.title, width)]}>{event.title}</T>
+          <T style={styles.meta}>{clock(event.startsAt)} · {priceOf(event)}</T>
           <T style={styles.meta}>{event.venueName}</T>
           <T style={styles.meta}>{extra ?? event.whoIsItFor}</T>
-          {isBlocked && <T style={styles.meta}>{PROVIDER_BLOCKED}</T>}
+          {isBlocked && <T style={styles.meta}>{t("refusal.provider_blocked")}</T>}
         </View>
         </View>
       </Pressable>

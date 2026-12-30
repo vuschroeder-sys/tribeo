@@ -67,7 +67,7 @@ export default async (page) => {
 
   await goBack();
   await switchPairing();
-  await check("Pairing needs a photo", () => has(/Pairing needs a photo/));
+  await check("Pairing needs a photo", () => has(/Matching needs a photo/));
   await pickFile(await readFile(join(import.meta.dirname, "../../assets/portraits/you1.jpg"), "base64"), "image/jpeg");
   await tap("Add your photo");
   await tap("Next");
@@ -93,14 +93,14 @@ export default async (page) => {
   await tap(`Back to ${together.title}`);
   await goBack();
   await tap("Chats");
-  await check("both chats are listed, a day later too", async () => await hasButton("Chat Jonas") && await hasButton(`Chat ${together.title}`) && await has(/Your Pair, Get in touch/));
+  await check("both chats are listed, a day later too", async () => await hasButton("Chat Jonas") && await hasButton(`Chat ${together.title}`) && await has(/Your Match, Get in touch/));
   await picture("server-chats");
   await tap("Chat Jonas");
   await jonas.command("optOut", { chatId: await pairChat(jonas, occurrenceId) });
   await check("Jonas ended the Pair: the chat is gone", () => has(/This chat is gone/), A_WHILE);
   await tap("Back", { onTop: true });
   await openEvent(together);
-  await check("told that it ended, not why", () => has(/Your Pair with Jonas has ended/));
+  await check("told that it ended, not why", () => has(/Your Match with Jonas has ended/));
   await goBack();
 
   await openEvent(together);

@@ -32,7 +32,7 @@ export default async ({ backend, check, goBack, has, hasButton, stored, tap, wri
   await lookForPair(samir, occurrenceId, "dating");
   await check("a Pair for Dating says so", async () => await has(/You and Samir/i) && await has(/You both picked Dating/), A_WHILE);
   await letADayPass(backend, occurrenceId);
-  await check("silent for a day: the Pair is over", () => has(/Your Pair with Samir has ended/), A_WHILE);
+  await check("silent for a day: the Pair is over", () => has(/Your Match with Samir has ended/), A_WHILE);
   await goBack();
   await tap("Chats");
   await tap("Your details");

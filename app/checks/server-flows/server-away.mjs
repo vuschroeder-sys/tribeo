@@ -2,7 +2,7 @@ import { findEvent } from "../server-meeting.mjs";
 
 /** Runs after all others, because it stops the server. */
 export default async ({ backend, check, goBack, has, hasButton, open, tap, write, written }) => {
-  const { occurrenceId, title } = await findEvent(backend, { without: "pair" });
+  const { occurrenceId, title } = await findEvent(backend);
   const ida = await backend.person("Ida", { gender: "female", yearOfBirth: 1994, portrait: "ida" });
   await ida.command("acceptEvent", { occurrenceId, guests: [] });
   await ida.command("setIntents", { occurrenceId, intents: ["get_in_touch"], pairingOn: false });

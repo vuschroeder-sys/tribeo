@@ -48,10 +48,10 @@ export default async ({ backend, check, goBack, has, hasButton, picture, tap, te
   await check("the Pair Chat is open", () => has(/Hallo!/));
   await tap("More");
   await tap("Block Boris");
-  await check("told that the Pair ends", () => has(/Your Pair ends at once, and this chat is deleted for you both/));
+  await check("told that the Pair ends", () => has(/Your Match ends at once, and this chat is deleted for you both/));
   await tap("Block Boris", { onTop: true });
   await check("back on the Event, without him", async () => await hasButton("Open Event Chat") && !await hasButton("Chat with Boris"));
-  await check("he is not offered as an earlier Pair", !await hasButton("Something wrong with an earlier Pair?"));
+  await check("he is not offered as an earlier Pair", !await hasButton("Something wrong with an earlier Match?"));
   await check("the chat is gone for both at once", async () =>
     await kim.query("getChat", { chatId }) === null && await bo.query("getChat", { chatId }) === null);
 
@@ -64,7 +64,7 @@ export default async ({ backend, check, goBack, has, hasButton, picture, tap, te
   await tap("You");
   await tap("Sign out");
   await signIn(bo);
-  await check("the app tells him that it ended, not why", async () => await has(/Your Pair with Kirsten has ended\./) && await has(/No match found yet/i) && !/block(ed)? you|blocked by/i.test(await text()));
+  await check("the app tells him that it ended, not why", async () => await has(/Your Match with Kirsten has ended\./) && await has(/No match found yet/i) && !/block(ed)? you|blocked by/i.test(await text()));
   await picture("server-blocked-pair-other-side");
 
   // Both are free again. Each newcomer fits only one of the two.

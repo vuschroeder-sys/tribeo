@@ -1,5 +1,5 @@
 export const CATEGORIES = [
-  "Kultur & Bühne", "Ausgehen & Geselliges", "Sport, Bewegung & Draußen", "Lernen & Kreatives",
-  "Business & Networking", "Gemeinschaft & Engagement", "Kinder & Familie", "Sonstiges",
+  "Culture & Stage", "Going Out & Social", "Sport, Movement & Outdoors", "Learning & Creativity",
+  "Business & Networking", "Community & Volunteering", "Kids & Family", "Other",
 ];
 export const [CULTURE, GOING_OUT, SPORT, LEARNING, BUSINESS, COMMUNITY, FAMILY, OTHER] = CATEGORIES;

@@ -1,5 +1,6 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
+import { refusalFor, t } from "../i18n";
 import { type Api, ApiError } from "./api";
 import { api } from "./index";
 
@@ -11,9 +12,8 @@ interface Store {
 }
 const StoreContext = createContext<Store | null>(null);
 
-/** The same calm words wherever the User accepts or likes something of a Provider they have blocked. */
-export const PROVIDER_BLOCKED = "You blocked this Provider.";
-const messageOf = (error: unknown) => (error instanceof ApiError && error.reason === "provider_blocked" ? PROVIDER_BLOCKED : error instanceof Error ? error.message : "Something went wrong.");
+/** What went wrong, in the language of the app. */
+export const messageOf = (error: unknown) => (error instanceof ApiError ? refusalFor(error.reason, error.values) : t("refusal.unknown"));
 
 export function StoreProvider({ children }: PropsWithChildren) {
   const [version, setVersion] = useState(0);
@@ -43,12 +43,12 @@ export function useStore(): Store {
  */
 export function useQuery<T>(query: (api: Api) => Promise<T>, dependencies: unknown[], { everySeconds }: { everySeconds?: number } = {}): { data: T | null; error: string | null } {
   const { version } = useStore();
-  const [state, setState] = useState<{ data: T | null; error: string | null }>({ data: null, error: null });
+  const [state, setState] = useState<{ data: T | null; error: unknown }>({ data: null, error: null });
   useEffect(() => {
     let current = true;
     const ask = () => query(api).then(
       (data) => current && setState({ data, error: null }),
-      (error) => current && setState((old) => ({ data: old.data, error: messageOf(error) })),
+      (error) => current && setState((old) => ({ data: old.data, error })),
     );
     let timer: ReturnType<typeof setTimeout> | undefined;
     // The next question waits for the last answer, so answers cannot overtake each other.
@@ -65,7 +65,7 @@ export function useQuery<T>(query: (api: Api) => Promise<T>, dependencies: unkno
       clearTimeout(timer);
     };
   }, [version, ...dependencies]);
-  return state;
+  return { data: state.data, error: state.error ? messageOf(state.error) : null };
 }
 
 /** Tells of a Provider whether the User has blocked them. Until the server has answered, nobody is. */

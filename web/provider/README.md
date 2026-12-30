@@ -24,4 +24,4 @@ The made-up café is already filled in at the sign-in. A link below the form sho
 - `src/EventFields.tsx` has the fields, shared by publishing and editing. `src/Preview.tsx` imitates the app's Event page and has to follow it when the app changes.
 - `src/styles.css` starts with all colours. They come from `app/src/theme.ts`.
 
-Fonts: Figtree and Bricolage Grotesque, both under the licences in `public/fonts`. Photos: CC0, copied from `app/assets/photos`. Pictures of every screen are in `design/`.
+Fonts: Figtree and Bricolage Grotesque, both under the licences in `public/fonts`. Photos: CC0, copied from `app/assets/photos`. The figures in `public/drawings` are copies of `app/assets/drawings`, without the `-picked` ones, which this site does not use. They are placeholders until the final ones come: copy those here too, with the same file names. Pictures of every screen are in `design/`.

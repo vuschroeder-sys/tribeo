@@ -2,8 +2,7 @@ import type { Category } from "./data/api";
 
 /**
  * Every colour, font and corner of the app. Change the look here, not in the screens.
- * These are the colours "f5" of design/source/palettes.js. The drawings carry the same colours as image
- * files: after a change there, run design/source/export-drawings.sh.
+ * The figures in assets/drawings carry the same colours as image files; they do not follow a change here.
  */
 export const color = {
   /** Headlines and icons. */

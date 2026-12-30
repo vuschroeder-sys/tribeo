@@ -801,6 +801,30 @@ test("a cancelled Event makes no Pairs", async () => {
 
 // What is needed first -------------------------------------------------------
 
+test("a photo removed while the judge is thinking: no Pair, and the new photo does not have to wait for a day", async () => {
+  const { core } = tribeo;
+  const admin = await tribeo.admin();
+  const { occurrenceId } = await tribeo.event();
+  const [kim, bo] = [await seeker(occurrenceId, "Kim"), await seeker(occurrenceId, "Bo")];
+  const loginId = (await tribeo.services.signIn.verify(kim.token))!;
+  const { photoId } = (await core.run("getLogin", { loginId }, admin)).user!.photo!;
+  const judge = tribeo.services.judge;
+  tribeo.services.judge = { ...judge, judgeCandidates: async (...input) => {
+    await core.run("removePhoto", { loginId, photoId, statement: { facts: "x", ruleBroken: "x", howToContest: "x" } }, admin).catch(() => {});
+    return judge.judgeCandidates(...input);
+  } };
+  expect(await cycle()).toBe(0);
+  tribeo.services.judge = judge;
+  // The first name can change without a new photo.
+  await core.run("saveCard", { firstName: "Kimmy", photo: null }, kim.token);
+  expect(await kim.with()).toBe("photo_missing");
+  await core.run("saveCard", { firstName: "Kim", photo }, kim.token);
+  expect(await kim.pair()).toEqual({ state: "looking", endedWith: null });
+  later(1);
+  expect(await cycle()).toBe(1);
+  expect(await bo.with()).toBe("Kim");
+});
+
 test("without a photo Pairing pauses, and a new photo sets it going again at once; an open Pair goes on", async () => {
   const { core } = tribeo;
   const admin = await tribeo.admin();

@@ -1,0 +1,54 @@
+import type { Statement, Texts } from "./en.ts";
+
+/** The same in German, with "du". */
+export const de: Texts = {
+  confirmLogin: (link) => ({
+    subject: "Bestätige deine E-Mail-Adresse für Tribeo",
+    text: `Bitte bestätige deine E-Mail-Adresse und wähle dein Passwort:\n${link}\n\nWenn du dich nicht registriert hast, kannst du diese E-Mail ignorieren.`,
+  }),
+  loginExists: () => ({
+    subject: "Du hast schon ein Tribeo-Login",
+    text: "Jemand, wahrscheinlich du, wollte sich mit dieser Adresse registrieren. Sie hat schon ein Login, bitte melde dich einfach damit an. Wenn du das nicht warst, kannst du diese E-Mail ignorieren.",
+  }),
+  loginDeleted: (ground, statement, months) => ({
+    subject: "Dein Tribeo-Login wurde gelöscht",
+    text: `Wir haben dein Tribeo-Login gelöscht, mit allem, was dazugehört.
+
+Grund: ${{
+      criminal_conduct: "strafbares Verhalten", under_18: "Alter unter 18 Jahren", false_identity: "falsche Identität", explicit_photo: "ein sexuell explizites Foto",
+    }[ground]}
+${reasons(statement)}
+
+Wir bewahren diese Begründung und deine E-Mail-Adresse ${months} Monate lang auf.`,
+  }),
+  photoRemoved: (statement, months) => ({
+    subject: "Dein Foto auf Tribeo wurde entfernt",
+    text: `Wir haben dein Foto von Tribeo entfernt. Dein Konto bleibt, wie es ist.
+${reasons(statement)}
+
+Du kannst jederzeit ein anderes Foto hinzufügen. Bis dahin sucht Tribeo keine neuen Matches für dich.
+
+Wir bewahren diese Begründung und deine E-Mail-Adresse ${months} Monate lang auf.`,
+  }),
+  confirmPage: {
+    choose: "Wähle ein Passwort (mindestens 8 Zeichen)",
+    repeat: "Wiederhole es",
+    confirm: "Meine E-Mail-Adresse bestätigen",
+    done: "Deine E-Mail-Adresse ist bestätigt. Du kannst dich jetzt anmelden.",
+    notTheSame: "Die beiden Passwörter sind nicht gleich.",
+    length: "Das Passwort muss 8 bis 200 Zeichen haben.",
+    linkNotValid: "Dieser Link gilt nicht mehr. Bitte registriere dich noch einmal, dann bekommst du einen neuen.",
+  },
+};
+
+const reasons = (statement: Statement) => `
+Was passiert ist:
+${statement.facts}
+
+Gegen welche Regel es verstößt:
+${statement.ruleBroken}
+
+Das hat ein Mensch bei Tribeo entschieden, keine Maschine.
+
+So kannst du widersprechen:
+${statement.howToContest}`;

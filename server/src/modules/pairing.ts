@@ -232,12 +232,14 @@ async function setNextLook(db: ClientBase, seekers: Seeker[], at: Date) {
   await db.query(`UPDATE tribeo.intents SET next_look_at = $3 WHERE ${ONLY_THESE}`, [...toArrays(seekers), at]);
 }
 
+/** Only of those with a photo: somebody whose photo was removed while the judge was thinking has not been looked at. */
 type Profiles = Map<string, { text: PairingText; version: number }>;
 async function readProfiles(db: ClientBase, userIds: string[]): Promise<Profiles> {
   const { rows } = await db.query(
     `SELECT user_id AS id, version, who_are_you AS "whoAreYou", looking_for AS "lookingFor", not_looking_for AS "notLookingFor",
             interests, job, industry, relationship, has_children AS "hasChildren", education
-     FROM tribeo.pairing_profiles WHERE user_id = ANY ($1)`,
+     FROM tribeo.pairing_profiles
+     WHERE user_id = ANY ($1) AND EXISTS (SELECT 1 FROM tribeo.users u WHERE u.id = user_id AND u.photo_path IS NOT NULL)`,
     [userIds],
   );
   return new Map(rows.map(({ id, version, ...profile }) => [id, { version, text: toPairingText(profile) }]));
@@ -270,7 +272,7 @@ async function readEligible(
        JOIN tribeo.users u ON u.id = a.user_id
        JOIN tribeo.pairing_profiles pp ON pp.user_id = u.id
        LEFT JOIN tribeo.dating_sections d ON d.user_id = u.id
-       WHERE`)} AND a.occurrence_id = $2 AND i.intent = $3 AND u.photo_path IS NOT NULL
+       WHERE`)} AND a.occurrence_id = $2 AND i.intent = $3
          AND ($4::uuid[] IS NULL OR a.id = ANY ($4))
          AND ($3 <> 'dating' OR d.user_id IS NOT NULL)
          AND ${hasRunningMembership("u.id", "$1")}

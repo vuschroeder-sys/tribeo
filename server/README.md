@@ -62,6 +62,13 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Wishes for age and height may be as exact as people like. The user decided this on 2026-12-30, knowing the consequence: someone who wishes exactly 43 years and 183 cm and gets a Pair knows these two things about the other person. A minimum width could be set with `NARROWEST_AGE` and `NARROWEST_HEIGHT_CM` in `src/modules/pairing-profile.ts`.
 - By default the stand-in judge compares words. The real Jev is used under the same condition as for Feed Requests.
 
+## Languages
+
+- What the server itself says to people is in German and English, one file each in `src/texts`: the emails and the page behind the confirmation link. The app and the websites translate refusals by their `reason`, so a `reason` keeps its name, and a new one has to be told to them.
+- `interfaceLanguage` belongs to the Login and says in which language Tribeo talks to someone. `languages` of a User are the ones they speak and decide what they find; the two have nothing to do with each other.
+- What Admins, Providers and Users write is never translated. Admins see the `interfaceLanguage` of the person they write to.
+- The dating consent has a wording of its own for each language (`DATING_CONSENT_VERSIONS`), because the server records which one somebody agreed to.
+
 ## Reports and Admins
 
 - Users report an Event, or a person from a chat they share. Nothing happens until an Admin decides, and nobody but Admins learns of a Report. The reporter reads the outcome in `getNotices`, where Users also learn that an Event they had accepted is off. Two people of whom one reported the other are never paired again.
@@ -71,7 +78,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Deleting a Login needs one of four grounds: criminal conduct, being under 18, a false identity or a sexually explicit photo. There are no Warnings, and Tribeo does not judge harassment between Users; for that there are Blocks.
 - Deleting a Login, an Event or a date needs a Statement of Reasons, saved in the same step. For a Login it goes out by email; for the rest the Provider reads it with `getStatementsOfReasons`.
 - `src/modules/deletion.ts` holds what a deletion takes along. What outside services must delete, sign-in accounts and pictures, is noted in `leftovers` first, and only the clock passes it on, so a deleted sign-in account is gone within about a minute.
-- `removePhoto` takes away only a User's photo, when it is not allowed but no ground for deleting the Login. The reason goes out by email, the picture is deleted for good, and Pairing waits for a new photo (`photo_missing`). When somebody deletes their own account, which is not built yet, the Statement about the photo is meant to go with it; that is a question for the lawyer.
+- `removePhoto` takes away only a User's photo, when it is not allowed but no ground for deleting the Login. The reason goes out by email, the picture is deleted for good, and Pairing waits for a new photo (`photo_missing`). Nothing stops the person from putting the same picture up again; until a program checks new photos, an Admin has to look again. When somebody deletes their own account, which is not built yet, the Statement about the photo is meant to go with it; that is a question for the lawyer.
 - Resolved Reports and Statements about people are deleted after six months (`KEPT` in `src/modules/values.ts`). The lawyer has to confirm both.
 - An Admin Login has no other account. `npm run create-admin -- ada@example.com "Ada Admin"` makes one and prints its password; there is no other way. The made-up data has `admin@made-up.example`.
 

@@ -2,6 +2,7 @@ import type { ClientBase } from "pg";
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command, query } from "../core/operation.ts";
+import { INTERFACE_LANGUAGES, type InterfaceLanguage, textsIn } from "../texts/index.ts";
 import { eraseLogin, eraseProvider } from "./deletion.ts";
 import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_KM, text } from "./values.ts";
 
@@ -9,29 +10,25 @@ import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_
  * Starts a Login and sends the confirmation link; calling it again sends a further link. The answer is
  * the same whether or not the address is known, so that nobody can find out who uses Tribeo; the
  * difference is in the email. The password is chosen when confirming, see SignInService.
+ * `interfaceLanguage` is kept with the Login for later emails.
  */
 export const registerLogin = command({
   access: "anyone",
-  input: z.strictObject({ email }),
-  async run({ transaction, services, publicUrl, sendEmail }, input): Promise<{}> {
+  input: z.strictObject({ email, interfaceLanguage: z.enum(INTERFACE_LANGUAGES).default("en") }),
+  async run({ transaction, services, publicUrl, sendEmail }, { interfaceLanguage, ...input }): Promise<{}> {
     const started = await services.signIn.signUp(input.email);
+    const texts = textsIn(interfaceLanguage);
     if (started === "taken") {
-      sendEmail({
-        to: input.email,
-        subject: "You already have a Tribeo Login",
-        text: "Someone, probably you, tried to register with this address. It already has a Login, so please sign in instead. If it was not you, you can ignore this email.",
-      });
+      sendEmail({ to: input.email, ...texts.loginExists() });
       return {};
     }
     // Saved before the link goes out. If that fails, registering again repairs it: an address without a
     // confirmed Login always gets here. A Login deleted after it was confirmed does not, and stays deleted.
-    await transaction((db) =>
-      db.query("INSERT INTO tribeo.logins (id) VALUES ($1) ON CONFLICT DO NOTHING", [started.loginId]));
-    sendEmail({
-      to: input.email,
-      subject: "Confirm your email address for Tribeo",
-      text: `Please confirm your email address and choose your password:\n${publicUrl}/confirm-email?token=${encodeURIComponent(started.confirmationToken)}\n\nIf you did not register, you can ignore this email.`,
-    });
+    await transaction((db) => db.query(
+      "INSERT INTO tribeo.logins (id, interface_language) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET interface_language = excluded.interface_language",
+      [started.loginId, interfaceLanguage]));
+    const link = `${publicUrl}/confirm-email?language=${interfaceLanguage}&token=${encodeURIComponent(started.confirmationToken)}`;
+    sendEmail({ to: input.email, ...texts.confirmLogin(link) });
     return {};
   },
 });
@@ -51,17 +48,27 @@ export const confirmEmail = command({
 export const signIn = command({
   access: "anyone",
   input: z.strictObject({ email, password: z.string().min(1).max(200) }),
-  async run({ transaction, services }, input): Promise<{ accessToken: string; expiresAt: string }> {
+  async run({ transaction, services }, input): Promise<{ accessToken: string; expiresAt: string; interfaceLanguage: InterfaceLanguage }> {
     const session = await services.signIn.signIn(input.email, input.password);
     const known = session && await transaction(async (db) =>
-      (await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1", [session.loginId])).rowCount);
+      (await db.query<{ language: InterfaceLanguage }>("SELECT interface_language AS language FROM tribeo.logins WHERE id = $1", [session.loginId])).rows[0]);
     // One refusal for every case, so that it does not reveal who is registered.
     if (!known) {
       throw new CoreError("not_signed_in", "wrong_credentials",
         "Email address or password is wrong, or the address is not confirmed yet.");
     }
-    return { accessToken: session.accessToken, expiresAt: session.expiresAt.toISOString() };
+    return { accessToken: session.accessToken, expiresAt: session.expiresAt.toISOString(), interfaceLanguage: known.language };
   },
+});
+
+/** The person picked another language in the app or on a website. Emails follow it from now on. */
+export const setInterfaceLanguage = command({
+  access: "login",
+  input: z.strictObject({ interfaceLanguage: z.enum(INTERFACE_LANGUAGES) }),
+  run: ({ transaction, loginId }, { interfaceLanguage }): Promise<{}> => transaction(async (db) => {
+    await db.query("UPDATE tribeo.logins SET interface_language = $2 WHERE id = $1", [loginId, interfaceLanguage]);
+    return {};
+  }),
 });
 
 /** Adds the User account to the signed-in Login. */

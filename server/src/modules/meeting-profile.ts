@@ -63,7 +63,7 @@ export const saveCard = command({
     const save = (newPath: string | null | undefined) => transaction(async (db) => {
       const { rows: [before] } = await db.query(
         `SELECT photo_path AS "photoPath" FROM tribeo.users WHERE id = $1 FOR NO KEY UPDATE`, [userId]);
-      if (newPath === null) {
+      if (newPath === null && before.photoPath) { // without one there is nothing to delete: an Admin may have removed it
         const pairing = await db.query(
           `SELECT 1 FROM tribeo.intents i JOIN tribeo.accepted_events a ON a.id = i.accepted_event_id
            JOIN tribeo.occurrences o ON o.id = a.occurrence_id

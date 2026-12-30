@@ -18,6 +18,7 @@ export const operations = {
   registerLogin: accounts.registerLogin,
   confirmEmail: accounts.confirmEmail,
   signIn: accounts.signIn,
+  setInterfaceLanguage: accounts.setInterfaceLanguage,
   registerUser: accounts.registerUser,
   registerProvider: accounts.registerProvider,
   findTowns,

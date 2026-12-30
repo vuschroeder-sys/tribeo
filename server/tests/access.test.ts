@@ -18,7 +18,7 @@ const LOGIN_INPUTS = {
     declaresAdult: true, gender: "female", yearOfBirth: 1990, languages: ["de"], townId: 1, radiusKm: 10,
   },
   registerProvider: { name: "Bar", address: "Weg 1", category: "Bar", contactEmail: "bar@test.example" },
-  findTowns: { startsWith: "Ham" }, getMyProvider: {},
+  findTowns: { startsWith: "Ham" }, getMyProvider: {}, setInterfaceLanguage: { interfaceLanguage: "de" },
 };
 const USER_INPUTS = {
   getMyProfile: {}, search: JANUARY, judgeFeedRequest: { ...JANUARY, text: "ein ruhiger Abend" }, getLikedFeed: {}, getCalendar: {},

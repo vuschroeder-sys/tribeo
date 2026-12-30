@@ -6,12 +6,13 @@ import { CoreError } from "../core/errors.ts";
 import { oneAtATime } from "../core/one-at-a-time.ts";
 import { command, type Context, query } from "../core/operation.ts";
 import { photoVersion } from "../core/photo-links.ts";
+import { type InterfaceLanguage, textsIn } from "../texts/index.ts";
 import { eraseEvent, eraseLogin, eraseOccurrence } from "./deletion.ts";
 import { hasRunningMembership } from "./memberships.ts";
 import { pageSize } from "./paging.ts";
 import { EVENT_REASONS, reportText, USER_REASONS } from "./reports.ts";
 import { type EventAsReported, readForReport, SNAPSHOT, type StoredEvent } from "./reported-event.ts";
-import { type CATEGORIES, KEPT, keptUntil, text } from "./values.ts";
+import { type CATEGORIES, KEPT_MONTHS, keptUntil, text } from "./values.ts";
 
 export const GROUNDS = ["criminal_conduct", "under_18", "false_identity", "explicit_photo"] as const;
 export type Ground = (typeof GROUNDS)[number];
@@ -23,6 +24,8 @@ export interface LoginLine {
   email: string | null;
   firstName: string | null;
   providerName: string | null;
+  /** The language they use Tribeo in, so that an Admin knows which one to write in. */
+  interfaceLanguage: InterfaceLanguage;
 }
 export interface EventLine {
   eventId: string;
@@ -110,7 +113,7 @@ export interface EventDetails extends EventLine {
   priceNote: string | null;
   notes: string | null;
   image: { url: string; alt: string } | null;
-  provider: { loginId: string; name: string };
+  provider: { loginId: string; name: string; interfaceLanguage: InterfaceLanguage };
   occurrences: {
     occurrenceId: string; startsAt: string; endsAt: string; venueName: string; address: string | null;
     townName: string; latitude: number; longitude: number; howToFindUs: string | null;
@@ -163,7 +166,7 @@ function toReportLine(row: any, emails: Emails): ReportLine {
 }
 
 const readLoginLines = async (db: ClientBase, ids: string[]) => (await db.query<Omit<LoginLine, "email">>(
-  `SELECT l.id AS "loginId", u.first_name AS "firstName", p.name AS "providerName"
+  `SELECT l.id AS "loginId", u.first_name AS "firstName", p.name AS "providerName", l.interface_language AS "interfaceLanguage"
    FROM tribeo.logins l LEFT JOIN tribeo.users u ON u.login_id = l.id LEFT JOIN tribeo.providers p ON p.login_id = l.id
    WHERE l.id = ANY ($1) AND NOT EXISTS (SELECT 1 FROM tribeo.admins ad WHERE ad.login_id = l.id)`,
   [ids],
@@ -292,8 +295,8 @@ export const getEvent = query({
     const { rows: [event] } = await db.query(
       `SELECT e.description, e.who_is_it_for AS "whoIsItFor", e.min_age AS "minAge", e.max_age AS "maxAge",
               e.open_to_gender AS "openToGender", e.language, e.is_free AS "isFree", e.price_note AS "priceNote", e.notes,
-              e.image_path AS "imagePath", e.image_alt AS alt, p.login_id AS "loginId"
-       FROM tribeo.events e JOIN tribeo.providers p ON p.id = e.provider_id WHERE e.id = $1`,
+              e.image_path AS "imagePath", e.image_alt AS alt, p.login_id AS "loginId", l.interface_language AS "interfaceLanguage"
+       FROM tribeo.events e JOIN tribeo.providers p ON p.id = e.provider_id JOIN tribeo.logins l ON l.id = p.login_id WHERE e.id = $1`,
       [eventId],
     );
     const { rows: occurrences } = await db.query(
@@ -305,10 +308,10 @@ export const getEvent = query({
       [eventId],
     );
     const { rows: reports } = await db.query(`${REPORT} WHERE r.event_id = $1 ORDER BY r.filed_at DESC, r.id`, [eventId]);
-    const { imagePath, alt, loginId, ...texts } = event;
+    const { imagePath, alt, loginId, interfaceLanguage, ...texts } = event;
     return {
       ...found.line, ...texts, image: imagePath && { url: services.images.urlOf(imagePath), alt },
-      provider: { loginId, name: found.line.providerName },
+      provider: { loginId, name: found.line.providerName, interfaceLanguage },
       occurrences: occurrences.map((row) => ({ ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() })),
       reports: reports.map((row) => toReportLine(row, new Map())),
     };
@@ -485,42 +488,20 @@ export const deleteLogin = command({
     const { transaction, now, sendEmail } = context;
     // Asked first: afterwards the sign-in service does not know the address any more.
     const email = (await emailsOf(context, loginId)).get(loginId) ?? null;
-    await transaction(async (db) => {
+    const language = await transaction(async (db) => {
       await oneAtATime(db);
       const { rowCount } = await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR UPDATE", [loginId]);
       if (!rowCount) throw loginGone();
-      if (!(await readLoginLines(db, [loginId])).length) {
-        throw new CoreError("not_allowed", "admin_login", "An Admin Login cannot be deleted here.");
-      }
+      const [login] = await readLoginLines(db, [loginId]);
+      if (!login) throw new CoreError("not_allowed", "admin_login", "An Admin Login cannot be deleted here.");
       await saveStatement(db, context, statement, { kind: "login", loginId, email, ground });
       await eraseLogin(db, loginId, now);
+      return login.interfaceLanguage;
     });
-    if (email) sendEmail({ to: email, subject: "Your Tribeo Login has been deleted", text: deletionEmail(ground, statement) });
+    if (email) sendEmail({ to: email, ...textsIn(language).loginDeleted(ground, statement, KEPT_MONTHS) });
     return { hasAddress: email !== null };
   },
 });
-const GROUND_TEXTS: Record<Ground, string> = {
-  criminal_conduct: "criminal conduct", under_18: "being under 18", false_identity: "a false identity",
-  explicit_photo: "a sexually explicit photo",
-};
-const reasons = (statement: Statement) => `
-What happened:
-${statement.facts}
-
-The rule that was broken:
-${statement.ruleBroken}
-
-A person at Tribeo decided this, not a machine.
-
-How to contest it:
-${statement.howToContest}`;
-const deletionEmail = (ground: Ground, statement: Statement) => `We have deleted your Tribeo Login with everything that belonged to it.
-
-Ground: ${GROUND_TEXTS[ground]}
-${reasons(statement)}
-
-We keep this statement and your email address for ${KEPT}.`;
-
 /**
  * For a photo that is not allowed but no ground for deleting the Login. The account stays. Nobody can open the
  * picture from now on, not even an Admin, and Pairing pauses until there is a new one; an open Pair goes on.
@@ -532,9 +513,10 @@ export const removePhoto = command({
   async run(context, { loginId, photoId, statement }): Promise<{ hasAddress: boolean }> {
     const { transaction, sendEmail } = context;
     const email = (await emailsOf(context, loginId)).get(loginId) ?? null;
-    await transaction(async (db) => {
+    const language = await transaction(async (db) => {
       await oneAtATime(db);
-      if (!(await readLoginLines(db, [loginId])).length) throw loginGone();
+      const [login] = await readLoginLines(db, [loginId]);
+      if (!login) throw loginGone();
       const { rows: [user] } = await db.query<{ photoPath: string | null }>(
         `SELECT photo_path AS "photoPath" FROM tribeo.users WHERE login_id = $1 FOR NO KEY UPDATE`, [loginId]);
       if (!user?.photoPath) throw new CoreError("conflict", "photo_missing", "There is no photo any more.");
@@ -544,18 +526,12 @@ export const removePhoto = command({
       await saveStatement(db, context, statement, { kind: "photo", loginId, email });
       await db.query("UPDATE tribeo.users SET photo_path = NULL WHERE login_id = $1", [loginId]);
       await db.query("INSERT INTO tribeo.leftovers VALUES ('photo', $1) ON CONFLICT DO NOTHING", [user.photoPath]);
+      return login.interfaceLanguage;
     });
-    if (email) sendEmail({ to: email, subject: "Your photo on Tribeo has been removed", text: photoEmail(statement) });
+    if (email) sendEmail({ to: email, ...textsIn(language).photoRemoved(statement, KEPT_MONTHS) });
     return { hasAddress: email !== null };
   },
 });
-const photoEmail = (statement: Statement) => `We have removed your photo from Tribeo. Your account stays as it is.
-${reasons(statement)}
-
-You can add another photo at any time. Until then, Tribeo does not look for new Pairs for you.
-
-We keep this statement for ${KEPT}.`;
-
 /** Everyone who accepted is told as for a cancellation; the Provider reads the statement in the Provider Dashboard. */
 export const deleteEvent = command({
   access: "admin",

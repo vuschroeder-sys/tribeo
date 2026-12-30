@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { confirmPage, showPage } from "./confirm-page.ts";
+import { INTERFACE_LANGUAGES, textsIn } from "./texts/index.ts";
 import type { Core } from "./core/core.ts";
 import { CoreError, describeError, type ErrorCode } from "./core/errors.ts";
 import type { Image } from "./core/services.ts";
@@ -87,7 +88,10 @@ async function answer(server: Server, request: IncomingMessage, response: Server
     }).end(photo.bytes);
   }
   if (path === "/confirm-email") {
-    if (request.method === "GET") return showPage(response, 200, confirmPage(new URLSearchParams(parameters).get("token") ?? ""));
+    if (request.method === "GET") {
+      const link = new URLSearchParams(parameters);
+      return showPage(response, 200, languageOf(link), confirmPage(link.get("token") ?? "", languageOf(link)));
+    }
     if (request.method === "POST") return confirm(core, response, new URLSearchParams(body.toString()));
   }
   if (request.method !== "POST" || !isKnown) {
@@ -119,21 +123,26 @@ async function runUpload(
   }
 }
 
+/** From the link in the email. English for whatever else somebody puts there. */
+const languageOf = (form: URLSearchParams) => INTERFACE_LANGUAGES.find((language) => language === form.get("language")) ?? "en";
+
 /** The form behind the link. Opening the link alone confirms nothing: mail scanners open links too. */
 async function confirm(core: TribeoCore, response: ServerResponse, form: URLSearchParams) {
   const token = form.get("token") ?? "";
   const password = form.get("password") ?? "";
+  const language = languageOf(form);
+  const texts = textsIn(language).confirmPage;
   if (password !== form.get("repeated")) {
-    return showPage(response, 400, confirmPage(token, "The two passwords are not the same."));
+    return showPage(response, 400, language, confirmPage(token, language, texts.notTheSame));
   }
   try {
     await core.run("confirmEmail", { token, password });
   } catch (error) {
     if (!(error instanceof CoreError)) throw error;
-    const problem = error.code === "invalid_input" ? "The password must have 8 to 200 characters." : error.message;
-    return showPage(response, STATUS[error.code], confirmPage(token, problem));
+    const problem = error.code === "invalid_input" ? texts.length : error.reason === "link_not_valid" ? texts.linkNotValid : error.message;
+    return showPage(response, STATUS[error.code], language, confirmPage(token, language, problem));
   }
-  showPage(response, 200, "<p>Your email address is confirmed. You can sign in now.</p>");
+  showPage(response, 200, language, `<p>${texts.done}</p>`);
 }
 
 function send(response: ServerResponse, status: number, body: unknown) {

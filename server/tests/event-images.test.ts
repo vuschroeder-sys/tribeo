@@ -185,7 +185,7 @@ test("when the Event cannot be saved, its image is deleted again", async () => {
       await tribeo.pool.query("DELETE FROM tribeo.providers WHERE id = $1", [providerId]);
       return tribeo.images.save(file);
     },
-    remove, urlOf: (path: string) => path,
+    read: async () => null, remove, urlOf: (path: string) => path,
   };
   const core = createCore({
     operations, pool: tribeo.pool, services: { ...tribeo.services, images }, publicUrl: "", now: () => tribeo.clock.now,

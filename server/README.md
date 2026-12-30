@@ -66,7 +66,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 
 - Users report an Event, or a person from a chat they share. Nothing happens until an Admin decides, and nobody but Admins learns of a Report. The reporter reads the outcome in `getNotices`, where Users also learn that an Event they had accepted is off. Two people of whom one reported the other are never paired again.
 - A Report from an Event Chat is also possible after leaving it. Before an Admin deletes something, `getEvent` and `getLogin` say how many open Reports name a chat that would be gone with it (`openChatReports`). When `getLogin` gives no email address, the person cannot be sent the Statement; `deleteLogin` answers that with `hasAddress`.
-- A Report about an Event keeps its texts, dates and places as they were when it was filed (`eventAsReported`), and tells the Admin whether the Provider changed them since. That copy goes with the Report.
+- A Report about an Event keeps its texts, dates and places as they were when it was filed (`eventAsReported`), and tells the Admin whether anything changed since. That copy goes with the Report. So does the picture: when the Event stops using it, the clock first moves it to where only the core can read it, and only Admins can open it from then on.
 - An Admin sees the chat a Report names only while it exists, and only what the two people concerned wrote. Whether a Report keeps a copy is not decided; `readNamedChat` in `src/modules/moderation.ts` is the one place where it would be added.
 - A Warning needs an open Report of harassment and goes out by email. Deleting a Login needs one of four grounds; continued harassment needs a Report filed after a Warning.
 - Deleting a Login, an Event or a date needs a Statement of Reasons, saved in the same step. For a Login it goes out by email; for the rest the Provider reads it with `getStatementsOfReasons`.
@@ -110,7 +110,8 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Users cannot delete their own account yet, only Providers can. `eraseLogin` in `src/modules/deletion.ts` does most of it. `SPEC.md` wants open Reports against them to be closed; now they stay open, also when a Provider goes.
 - A Provider who cancels, moves or deletes takes the Event Chat away, also when an open Report names it.
 - There is no limit on calls to the geocoder: publishing makes one, correcting a long series up to 110. Set one before a geocoder is used that costs money.
-- A Report keeps no copy of the Event's picture, only what it showed in words and whether anything changed since. The Provider can replace the picture before an Admin looks.
+- A long list of changed dates keeps one of the five upload places while the geocoder looks up its addresses. Before a real, slower geocoder is used, give the place back once such a request has been read, or limit the calls.
+- A picture that was reported is kept for Admins until six months after the Report is resolved. Some kinds of illegal pictures may not be kept at all: the lawyer has to say which, and what to do with them instead.
 - Every new Occurrence is a new row for Search, so a weekly Event shows up once for each date in the range.
 - Images and photos that nothing uses can be left over, when the server stops in the middle of saving or the database does not answer. Delete them regularly.
 - Limit how many requests one copy of the server handles at once on Cloud Run (its "concurrency" setting). Requests of up to 100 kB are read before the access token is checked, and the limit of five uploads counts per copy.

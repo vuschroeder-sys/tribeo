@@ -4,7 +4,7 @@ import { CoreError } from "../core/errors.ts";
 import { command, query } from "../core/operation.ts";
 import { chatGone, myChats } from "./chats.ts";
 import { type EventCard, readCards } from "./event-card.ts";
-import { SNAPSHOT } from "./reported-event.ts";
+import { readForReport } from "./reported-event.ts";
 import { text } from "./values.ts";
 
 export const EVENT_REASONS = ["not_an_event", "misleading", "unsafe", "illegal", "other"] as const;
@@ -18,7 +18,7 @@ export const reportEvent = command({
   access: "user",
   input: z.strictObject({ eventId: z.uuid(), reason: z.enum(EVENT_REASONS), ...declaration }),
   run: ({ transaction, loginId, now }, { eventId, reason, description }): Promise<{}> => transaction(async (db) => {
-    const { rows: [event] } = await db.query(`SELECT title, ${SNAPSHOT} AS snapshot FROM tribeo.events e WHERE id = $1 AND deleted_at IS NULL`, [eventId]);
+    const event = await readForReport(db, eventId);
     if (!event) throw new CoreError("not_found", "event_not_found", "This Event does not exist.");
     const { rowCount } = await db.query(
       `INSERT INTO tribeo.reports (event_id, event_title, reason, description, filed_at, reporter_login_id, event_as_reported)
@@ -71,7 +71,7 @@ const alreadyReported = () => new CoreError("conflict", "already_reported", "You
 export type Notice = { noticeId: string; createdAt: string } & (
   | {
     kind: "event_cancelled"; eventTitle: string; startsAt: string;
-    /** The date that took its place, to be accepted anew. null: there is none, or it is off as well. */
+    /** The date that took its place, to be accepted anew. null: there is none, or it is off or has begun. */
     movedTo: EventCard | null;
   }
   /** eventTitle null: the Report was about a person. */

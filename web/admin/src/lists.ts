@@ -1,4 +1,4 @@
-import type { Ground, ReportReason } from "./data/api.ts";
+import type { Ground, PlaceFacts, ReportReason } from "./data/api.ts";
 
 /** The reasons for a User are those of the app (app/src/screens/ReportSheet.tsx); those for an Event are not decided yet. */
 export const reasonName: Record<ReportReason, string> = {
@@ -18,6 +18,7 @@ export const languageName = (code: string) => languages.of(code) ?? code;
 export const categoryName = (code: string) => categoryNames[code] ?? code;
 export const openToName = { all: "Alle", female: "Frauen", male: "Männer", divers: "divers" };
 export const agesText = ({ minAge, maxAge }: { minAge: number; maxAge: number | null }) => (maxAge !== null ? `ages ${minAge} to ${maxAge}` : minAge ? `from ${minAge} years` : "every age");
+export const placeOf = ({ venueName, address, townName, howToFindUs }: PlaceFacts) => [venueName, address ?? `pin in ${townName}`, howToFindUs].filter(Boolean).join(", ");
 /** Usual ending of a Statement of Reasons. The address is made up; the real one is still missing. */
 export const CONTEST = "Write to contest@tribeo.example and say why you think the decision is wrong. A person at Tribeo reads every message and answers by email.";
 export const count = (number: number, one: string, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;

@@ -76,6 +76,9 @@ h1 + .facts { margin-top: 20px; }
 .bullets li, .effects li { padding: 3px 0; }
 .with-picture { display: flex; gap: 36px; align-items: flex-start; margin-top: 20px; }
 .with-picture dl { flex: 1; }
+.no-picture { width: 280px; max-width: 100%; padding: 14px 16px; border-radius: 8px; background: var(--panel); }
+.with-picture figure { margin: 0; }
+.with-picture figcaption { width: 280px; max-width: 100%; margin-top: 6px; color: var(--quiet); font-size: 14.5px; }
 .with-picture img { width: 280px; max-width: 100%; border-radius: 8px; }
 .person { display: flex; gap: 22px; align-items: center; }
 .person img { width: 96px; height: 96px; border-radius: 8px; object-fit: cover; }

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { type EventLine } from "../data/api.ts";
 import { dayOf, shortDay, whenText } from "../dates.ts";
-import { categoryName, languageName } from "../lists.ts";
+import { agesText, categoryName, languageName, openToName, placeOf } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
-import { Alert, Button, moment, PageTitle, ReportTable, Table, Waiting } from "../ui.tsx";
+import { Alert, Button, moment, PageTitle, Picture, ReportTable, Table, Waiting } from "../ui.tsx";
 
 export function EventTable({ caption, events }: { caption: string; events: EventLine[] }) {
   return (
@@ -60,17 +60,18 @@ export function EventScreen({ eventId, fromReport }: { eventId: string; fromRepo
           <dt>Category</dt><dd>{categoryName(event.category)}</dd>
           <dt>Description</dt><dd className="as-typed">{event.description}</dd>
           <dt>Who it is for</dt><dd>{event.whoIsItFor}</dd>
+          <dt>Open to</dt><dd>{openToName[event.openToGender]}, {agesText(event)}</dd>
           <dt>Language</dt><dd>{languageName(event.language)}</dd>
-          <dt>Price</dt><dd>{event.priceNote ?? "Free"}</dd>
+          <dt>Price</dt><dd>{event.isFree ? "Free" : event.priceNote}</dd>
           {event.notes && <><dt>Good to know</dt><dd className="as-typed">{event.notes}</dd></>}
         </dl>
-        {event.image && <img src={event.image.url} alt={event.image.alt} />}
+        {event.image && <Picture {...event.image} />}
       </div>
       <h2>Dates</h2>
       <Table caption="Dates of this Event" heads={["When", "Where", "Accepted", "Action"]} rows={event.occurrences.map((occurrence) => ({
         key: occurrence.occurrenceId,
         cells: [
-          whenText(occurrence.startsAt, occurrence.endsAt), `${occurrence.venueName}, ${occurrence.address ?? "place set with a pin"}`, occurrence.acceptedCount,
+          whenText(occurrence.startsAt, occurrence.endsAt), placeOf(occurrence), occurrence.acceptedCount,
           occurrence.isDeleted ? "Deleted by an Admin" : occurrence.isCancelled ? "Cancelled by the Provider" : !isOpen(occurrence) ? "Over"
             : <a href={to("delete", "occurrence", eventId, occurrence.occurrenceId, report)}>Delete only this date …<span className="unseen"> {shortDay(dayOf(occurrence.startsAt))}</span></a>,
         ],

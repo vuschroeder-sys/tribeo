@@ -11,7 +11,7 @@ import { hasRunningMembership } from "./memberships.ts";
 import { pageSize } from "./paging.ts";
 import { isOpen, pairLasts } from "./pairs.ts";
 import { EVENT_REASONS, reportText, USER_REASONS } from "./reports.ts";
-import { type EventAsReported, SNAPSHOT, toEventAsReported } from "./reported-event.ts";
+import { type EventAsReported, readForReport, SNAPSHOT, type StoredEvent } from "./reported-event.ts";
 import { type CATEGORIES, KEPT, keptUntil, text } from "./values.ts";
 
 export const GROUNDS = ["criminal_conduct", "under_18", "false_identity", "continued_harassment"] as const;
@@ -66,7 +66,7 @@ export interface Report extends ReportLine {
   chat: NamedChat | null;
   /** The reported Event as it was when the Report was filed. null: the Report is about a person, or older than this field. */
   eventAsReported: EventAsReported | null;
-  /** Did its texts, picture, dates or places change since? null: cannot be said, or the Event is deleted. */
+  /** Did its texts, picture, dates or places change since, whether through the Provider or an Admin who deleted a date? null: cannot be said, or the Event is deleted. */
   eventHasChanged: boolean | null;
   outcome: string | null;
   resolvedBy: string | null;
@@ -122,13 +122,20 @@ export interface LoginDetails extends LoginLine {
 export interface EventDetails extends EventLine {
   description: string;
   whoIsItFor: string;
+  minAge: number;
+  /** null: no limit */
+  maxAge: number | null;
+  /** Never shown to Users. */
+  openToGender: EventAsReported["openToGender"];
   language: string;
+  isFree: boolean;
   priceNote: string | null;
   notes: string | null;
   image: { url: string; alt: string } | null;
   provider: { loginId: string; name: string };
   occurrences: {
     occurrenceId: string; startsAt: string; endsAt: string; venueName: string; address: string | null;
+    townName: string; latitude: number; longitude: number; howToFindUs: string | null;
     acceptedCount: number; isCancelled: boolean; isDeleted: boolean;
     /** Open Reports that name a chat of this date. Deleting the date takes the chat away. */
     openChatReports: number;
@@ -226,6 +233,17 @@ export const getReports = query({
   },
 });
 
+function toEventAsReported(
+  { services, photoLinks, loginId, now }: AdminContext, reportId: string, { asReported, keptImagePath }: { asReported: StoredEvent | null; keptImagePath: string | null },
+): EventAsReported | null {
+  if (!asReported) return null;
+  const { imagePath, imageAlt, ...event } = asReported;
+  const url = keptImagePath
+    ? photoLinks.make({ of: "reported", id: reportId, viewer: loginId, version: photoVersion(keptImagePath) }, now)
+    : imagePath && services.images.urlOf(imagePath);
+  return { ...event, image: url ? { url, alt: imageAlt! } : null };
+}
+
 export const getReport = query({
   access: "admin",
   input: z.strictObject({ reportId: z.uuid() }),
@@ -237,7 +255,7 @@ export const getReport = query({
       const { rows: others } = await db.query(
         `${REPORT} WHERE r.id <> $1 AND (r.event_id = $2 OR r.login_id = $3) ORDER BY r.filed_at DESC, r.id`, [reportId, row.eventId, row.loginId]);
       const { rows: [event] } = await db.query(
-        `SELECT r.event_as_reported AS "asReported", CASE WHEN e.id IS NOT NULL AND e.deleted_at IS NULL THEN r.event_as_reported <> ${SNAPSHOT} END AS "hasChanged"
+        `SELECT r.event_as_reported AS "asReported", r.kept_image_path AS "keptImagePath", CASE WHEN e.id IS NOT NULL AND e.deleted_at IS NULL THEN r.event_as_reported <> ${SNAPSHOT} END AS "hasChanged"
          FROM tribeo.reports r LEFT JOIN tribeo.events e ON e.id = r.event_id WHERE r.id = $1`,
         [reportId],
       );
@@ -251,7 +269,7 @@ export const getReport = query({
     const emails = await emailsOf(context, row.loginId, reporter?.loginId);
     return {
       ...toReportLine(row, emails), description: row.description, reporter: reporter ? withEmail(reporter, emails) : null,
-      adminName: row.adminName, chat, eventAsReported: toEventAsReported(event.asReported), eventHasChanged: event.hasChanged, outcome: row.outcome, resolvedBy: row.resolvedBy, warnings, sanctions,
+      adminName: row.adminName, chat, eventAsReported: toEventAsReported(context, reportId, event), eventHasChanged: event.hasChanged, outcome: row.outcome, resolvedBy: row.resolvedBy, warnings, sanctions,
       from: row.chatKind && { kind: row.chatKind, eventTitle: row.chatEventTitle, startsAt: row.chatStartsAt.toISOString() },
       others: others.map((other) => toReportLine(other, emails)),
     };
@@ -348,13 +366,15 @@ export const getEvent = query({
     const [found] = await readEventLines(db, now, "e.id = $2", [eventId]);
     if (!found) throw eventGone();
     const { rows: [event] } = await db.query(
-      `SELECT e.description, e.who_is_it_for AS "whoIsItFor", e.language, e.price_note AS "priceNote", e.notes,
+      `SELECT e.description, e.who_is_it_for AS "whoIsItFor", e.min_age AS "minAge", e.max_age AS "maxAge",
+              e.open_to_gender AS "openToGender", e.language, e.is_free AS "isFree", e.price_note AS "priceNote", e.notes,
               e.image_path AS "imagePath", e.image_alt AS alt, p.login_id AS "loginId"
        FROM tribeo.events e JOIN tribeo.providers p ON p.id = e.provider_id WHERE e.id = $1`,
       [eventId],
     );
     const { rows: occurrences } = await db.query(
       `SELECT id AS "occurrenceId", starts_at AS "startsAt", ends_at AS "endsAt", venue_name AS "venueName", address,
+              town_name AS "townName", latitude, longitude, how_to_find_us AS "howToFindUs",
               (SELECT count(*)::int FROM tribeo.accepted_events a WHERE a.occurrence_id = date.id) AS "acceptedCount",
               (SELECT count(*)::int ${CHAT_REPORTS} AND o.id = date.id AND ${WILL_BE_CANCELLED}) AS "openChatReports",
               cancelled_at IS NOT NULL AS "isCancelled", deleted_at IS NOT NULL AS "isDeleted"
@@ -477,7 +497,7 @@ export const fileReport = command({
     let title: string | null = null;
     let snapshot: object | null = null;
     if ("eventId" in target) {
-      const { rows: [event] } = await db.query(`SELECT title, ${SNAPSHOT} AS snapshot FROM tribeo.events e WHERE id = $1 AND deleted_at IS NULL`, [target.eventId]);
+      const event = await readForReport(db, target.eventId);
       if (!event) throw eventGone();
       ({ title, snapshot } = event);
     } else if (!(await readLoginLines(db, [target.loginId])).length) throw loginGone();

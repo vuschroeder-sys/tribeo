@@ -5,7 +5,7 @@ import { command } from "../src/core/operation.ts";
 import { clearLeftovers } from "../src/modules/deletion.ts";
 import type { Api } from "../src/operations.ts";
 import { JPEG } from "./images.ts";
-import { NOW, PAIRING_PROFILE, PASSWORD, readable, startTribeo, STATEMENT } from "./tribeo.ts";
+import { NOW, PAIRING_PROFILE, PASSWORD, QUIZ, readable, startTribeo, STATEMENT } from "./tribeo.ts";
 
 let tribeo: Awaited<ReturnType<typeof startTribeo>>;
 let admin: string;
@@ -281,6 +281,12 @@ test("the person learns why, even while an outside service hangs, and the clock 
   log.mockRestore();
 });
 
+/** The texts of the usual quiz, for changing only its picture. */
+function facts() {
+  const { startsAt: _s, endsAt: _e, venueName: _v, location: _l, ...rest } = QUIZ;
+  return rest;
+}
+
 test("a Report keeps the Event as it was reported, and tells whether the Provider changed it", async () => {
   const provider = await tribeo.provider();
   const picture = { ...photo, alt: "Poster" };
@@ -294,11 +300,16 @@ test("a Report keeps the Event as it was reported, and tells whether the Provide
   const place = { venueName: "Testbar", address: null, townName: "Hamburg", latitude: 53.551, longitude: 10.001, howToFindUs: "Cellar" };
   const asReported = {
     title: "Before", description: "forbidden offer", whoIsItFor: "everybody", category: "going_out_social", minAge: 0, maxAge: null, openToGender: "all",
-    language: "de", isFree: true, priceNote: null, notes: null, imageAlt: "Poster", dates: [
+    language: "de", isFree: true, priceNote: null, notes: null, image: { url: expect.stringContaining("/images/"), alt: "Poster" }, dates: [
       { startsAt: "2027-01-10T19:00:00.000Z", endsAt: "2027-01-10T22:00:00.000Z", ...place }, { startsAt: "2027-01-17T19:00:00.000Z", endsAt: "2027-01-17T22:00:00.000Z", ...place },
     ],
   };
   expect(await read()).toMatchObject({ eventHasChanged: false });
+  // Whatever counts as a change, the Admin can see in the Event as it is now.
+  const shown = await run("getEvent", { eventId });
+  const { dates: [firstDate], ...reportedFacts } = asReported;
+  expect(shown).toMatchObject(reportedFacts);
+  expect(shown.occurrences[0]).toMatchObject(firstDate!);
   expect((await read()).eventAsReported).toEqual(asReported);
 
   const { events: [mine] } = await run("getMyEvents", {}, provider.token);
@@ -326,6 +337,92 @@ test("a Report keeps the Event as it was reported, and tells whether the Provide
   tribeo.clock.now = new Date("2027-07-02T09:00:00Z");
   await tribeo.core.runScheduled("deleteOldRecords");
   expect((await tribeo.pool.query("SELECT 1 FROM tribeo.reports WHERE event_as_reported::text LIKE '%forbidden%' AND id = $1", [reportId])).rowCount).toBe(0);
+});
+
+const openPicture = (address: string, viewer?: string) => {
+  const url = new URL(address);
+  return tribeo.core.run("openPhoto", {
+    of: url.pathname.split("/").at(-2), id: url.pathname.split("/").at(-1), ...Object.fromEntries(url.searchParams), ...(viewer && { viewer }),
+  } as never);
+};
+
+test("the picture of a reported Event stays for Admins until the last Report is deleted, and its old address ends", async () => {
+  const { core, services } = tribeo;
+  const provider = await tribeo.provider();
+  const { eventId } = await tribeo.event({ image: { ...photo, alt: "Poster" } }, provider);
+  const user = await tribeo.user();
+  await run("reportEvent", { eventId, reason: "illegal", ...FAITH }, user);
+  const { reportId } = await run("fileReport", { target: { eventId }, reason: "other", ...FAITH });
+  const first = (await openReports()).find((report) => report.reportId !== reportId)!.reportId;
+  const picture = async (id: string) => (await run("getReport", { reportId: id })).eventAsReported!.image!;
+  const path = new URL((await picture(first)).url).pathname.split("/").at(-1)!;
+  const original = (await services.images.read(path))!;
+
+  // The Provider takes another picture; that one is not the reported one and is not kept later.
+  await run("updateEvent", { eventId, ...facts(), image: { ...photo, alt: "Harmless" } }, provider.token);
+  await core.runScheduled("removeLeftovers");
+  expect(await services.images.read(path)).toBeNull();
+  for (const id of [first, reportId]) {
+    const { url, alt } = await picture(id);
+    expect([alt, new URL(url).pathname]).toEqual(["Poster", `/photos/reported/${id}`]);
+    expect(await openPicture(url)).toEqual(original);
+    await expect(openPicture(url, await loginOf(user))).rejects.toMatchObject({ reason: "photo_not_found" });
+  }
+  expect(await count("local_stand_in.photos")).toBe(1); // one file for both
+  // An address made for an Admin ends with being one.
+  const former = await tribeo.admin("Former");
+  const theirs = (await run("getReport", { reportId }, former)).eventAsReported!.image!.url;
+  expect(await openPicture(theirs)).toEqual(original);
+  await tribeo.pool.query("DELETE FROM tribeo.admins WHERE name = 'Former'");
+  await expect(openPicture(theirs)).rejects.toMatchObject({ reason: "photo_not_found" });
+  await run("deleteEvent", { eventId, statement: STATEMENT });
+  await core.runScheduled("removeLeftovers");
+  expect([await count("local_stand_in.images"), await count("local_stand_in.photos"), await count("tribeo.leftovers")]).toEqual([0, 1, 0]);
+
+  // Six months after each is resolved.
+  const { url } = await picture(reportId);
+  await run("resolveReport", { reportId: first, outcome: "Done" });
+  tribeo.clock.now = new Date("2027-07-02T09:00:00Z");
+  const clean = async () => {
+    await core.runScheduled("deleteOldRecords");
+    await core.runScheduled("removeLeftovers");
+    return count("local_stand_in.photos");
+  };
+  expect(await clean()).toBe(1);
+  await run("resolveReport", { reportId, outcome: "Done" });
+  tribeo.clock.now = new Date("2028-01-03T09:00:00Z");
+  expect(await clean()).toBe(0);
+  await expect(openPicture(url)).rejects.toMatchObject({ reason: "photo_not_found" });
+});
+
+test("a reported picture is not deleted before it is safely kept", async () => {
+  const { core, services } = tribeo;
+  const provider = await tribeo.provider();
+  const { eventId } = await tribeo.event({ image: { ...photo, alt: "Poster" } }, provider);
+  const { reportId } = await run("fileReport", { target: { eventId }, reason: "other", ...FAITH });
+  await run("deleteProvider", {}, provider.token);
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const save = vi.spyOn(services.photos, "save").mockRejectedValueOnce(new Error("down"));
+  await core.runScheduled("removeLeftovers");
+  expect([await count("local_stand_in.images"), await count("local_stand_in.photos")]).toEqual([1, 0]);
+  // The Report is deleted while the picture is being copied: nothing stays behind.
+  save.mockImplementationOnce(async (image) => {
+    await tribeo.pool.query("DELETE FROM tribeo.reports WHERE id = $1", [reportId]);
+    save.mockRestore();
+    return services.photos.save(image);
+  });
+  await core.runScheduled("removeLeftovers");
+  await core.runScheduled("removeLeftovers");
+  expect([await count("local_stand_in.images"), await count("local_stand_in.photos"), await count("tribeo.leftovers")]).toEqual([0, 0, 0]);
+  log.mockRestore();
+});
+
+test("a Report that is just being saved keeps the picture it saw", async () => {
+  const provider = await tribeo.provider();
+  const { eventId } = await tribeo.event({ image: { ...photo, alt: "Poster" } }, provider);
+  // The Provider's change is done but not saved: the Report waits and keeps what is there afterwards.
+  await during(`UPDATE tribeo.events SET image_path = 'next', image_alt = 'Next' WHERE id = '${eventId}'`, () => run("fileReport", { target: { eventId }, reason: "other", ...FAITH }));
+  expect((await tribeo.pool.query("SELECT event_as_reported ->> 'imagePath' AS path FROM tribeo.reports")).rows).toEqual([{ path: "next" }]);
 });
 
 test("a Report about a person, or from before this was kept, has no Event to compare", async () => {
@@ -434,7 +531,9 @@ test("a deleted Login is gone with both accounts, the person learns why, and may
 
   await expect(run("getMyProfile", {}, kim.token)).rejects.toMatchObject({ code: "not_signed_in" });
   await expect(run("signIn", { email: kim.email, password: PASSWORD })).rejects.toMatchObject({ reason: "wrong_credentials" });
-  for (const [table, left] of Object.entries({ "tribeo.providers": 1, "tribeo.leftovers": 0, "local_stand_in.images": 0, "local_stand_in.photos": 1, "tribeo.pairing_profiles": 0 })) {
+  for (const [table, left] of Object.entries({ "tribeo.providers": 1, "tribeo.leftovers": 0, "local_stand_in.images": 0, "tribeo.pairing_profiles": 0,
+    "local_stand_in.photos": 2, // Bo's, and the picture of the reported party, which only Admins see
+  })) {
     expect(await count(table), table).toBe(left);
   }
   // The chat keeps the words without the name; Bo's evening at Kim's is off.
@@ -711,7 +810,8 @@ test("an Admin sees account data, Reports and sanctions, but nothing a Pairing o
   expect((await run("getLogin", { loginId: await loginOf(user) })).reportsBy).toHaveLength(1);
   const event = await run("getEvent", { eventId });
   expect(event).toMatchObject({ provider: { loginId, name: "Bar" }, image: null, occurrences: [{ acceptedCount: 1 }], reports: [{ reason: "other" }] });
-  const everything = readable([details, event, await run("find", { text: "kim" }), await run("getReports", {}), await run("getEvents", {})]);
+  expect(event.openToGender).toBe("all"); // says whom the Event is for, nothing about a person
+  const everything = readable([details, { ...event, openToGender: undefined }, await run("find", { text: "kim" }), await run("getReports", {}), await run("getEvents", {})]);
   expect(everything).not.toMatch(/gender|divers|1987|187|privat|curvy|"sex"|yearOfBirth|Lüneburg|radius|"fr"|dating/i);
   await expect(run("getLogin", { loginId: await loginOf(admin) })).rejects.toMatchObject({ reason: "login_not_found" });
 

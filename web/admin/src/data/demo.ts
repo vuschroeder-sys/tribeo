@@ -1,5 +1,5 @@
 import { type Api, ApiError, type EventLine, type Ground, MAX_OUTCOME, MAX_TEXT, reportsAfterWarning, type LoginLine, type ReportLine, type Sanction, type Statement, type Target, type Warning } from "./api.ts";
-import { DEMO_ADMIN, demoEvents, demoLogins, demoReports, demoSanctions, demoWarnings, snapshotOf, type StoredEvent, type StoredLogin, type StoredReport, type StoredSanction, type StoredWarning } from "./demo-data.ts";
+import { DEMO_ADMIN, demoEvents, demoLogins, demoReports, demoSanctions, demoWarnings, snapshotOf, type StoredEvent, type StoredLogin, type StoredReport, type StoredSanction, type StoredWarning, townOf, usual } from "./demo-data.ts";
 import { sixMonthsAfter } from "../dates.ts";
 
 /** Stands in for the server. Everything stays in the memory of this page and is gone after a reload. */
@@ -136,8 +136,8 @@ export function createDemoApi(pause = 120): Api {
       const event = must(eventWith(eventId), "Event");
       const { loginId, ...texts } = event;
       return {
-        ...texts, ...eventLine(event),
-        occurrences: event.occurrences.map((one) => ({ ...one, openChatReports: openChatReports(datesOf(event).filter(({ startsAt }) => startsAt === one.startsAt)) })),
+        ...texts, ...usual(event), ...eventLine(event),
+        occurrences: event.occurrences.map((one) => ({ ...one, ...townOf, openChatReports: openChatReports(datesOf(event).filter(({ startsAt }) => startsAt === one.startsAt)) })),
         provider: { loginId, name: loginWith(loginId)?.provider?.name ?? "" }, reports: reports.filter((report) => report.targetEvent === eventId).map(reportLine) };
     },
     async getLogin({ loginId }) {

@@ -370,6 +370,34 @@ test("the notice about a moved date leads to the new one, also after a second mo
   expect(await movedTo(early)).toEqual([["2027-01-10T19:00:00.000Z", undefined]]);
 });
 
+test("the notice about a moved date stays until the new one, and leads nowhere once that has begun", async () => {
+  const { eventId, occurrenceId } = await tribeo.event({}, owner);
+  const user = await tribeo.user();
+  await run("acceptEvent", { occurrenceId }, user);
+  const changes = await unchanged(eventId, { startsAt: "2027-03-20T19:00:00Z", endsAt: "2027-03-20T22:00:00Z" });
+  await run("updateOccurrences", { changes, movedIds: [occurrenceId] });
+  const at = async (now: string) => {
+    tribeo.clock.now = new Date(now);
+    await tribeo.core.runScheduled("deleteOldRecords");
+    return (await run("getNotices", {}, user)).notices.map((notice) => notice.kind === "event_cancelled" && notice.movedTo?.startsAt);
+  };
+  expect(await at("2027-03-20T18:59:59Z")).toEqual(["2027-03-20T19:00:00.000Z"]);
+  tribeo.clock.now = new Date("2027-03-20T19:00:00Z");
+  expect((await run("getNotices", {}, user)).notices).toMatchObject([{ movedTo: null }]);
+  expect(await at("2027-03-20T19:00:00Z")).toEqual([]);
+});
+
+test("a notice about a moved date that is off as well does not wait for it", async () => {
+  const { eventId, occurrenceId } = await tribeo.event({}, owner);
+  const user = await tribeo.user();
+  await run("acceptEvent", { occurrenceId }, user);
+  await run("updateOccurrences", { changes: await unchanged(eventId, { startsAt: "2027-03-20T19:00:00Z", endsAt: "2027-03-20T22:00:00Z" }), movedIds: [occurrenceId] });
+  await run("cancelEvent", { eventId });
+  tribeo.clock.now = new Date("2027-02-05T00:00:00Z");
+  await tribeo.core.runScheduled("deleteOldRecords");
+  expect(await notices(user)).toEqual([]);
+});
+
 // Cancelling ------------------------------------------------------------------
 
 test("cancelling one date leaves the series, cancelling the Event leaves the past", async () => {

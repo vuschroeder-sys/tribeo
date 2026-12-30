@@ -458,6 +458,39 @@ test("withdrawing the consent to dating takes Intents and answers in the same or
   }
 });
 
+test("deleting old chats takes Intents and answers in the same order as people who are just leaving", async () => {
+  const { core, pool, clock } = tribeo;
+  for (const table of ["intents", "pair_judgments"]) {
+    clock.now = NOW;
+    const { occurrenceId } = await tribeo.event();
+    for (const name of ["Kim", "Bo", "Mia"]) await seeker(occurrenceId, name);
+    await cycle();
+    clock.now = new Date("2027-01-11T22:00:00Z");
+    const theirs = table === "intents"
+      ? "tribeo.intents WHERE accepted_event_id IN (SELECT id FROM tribeo.accepted_events WHERE occurrence_id = $1) ORDER BY accepted_event_id, intent"
+      : "tribeo.pair_judgments WHERE occurrence_id = $1 ORDER BY intent, user_id, candidate_id";
+    // Stored the other way round, so that whoever does not sort begins with the wrong one.
+    const { rows } = await pool.query(`SELECT ctid, * FROM ${theirs}`, [occurrenceId]);
+    expect(rows.length).toBeGreaterThan(2);
+    for (const row of [...rows].reverse()) {
+      const key = table === "intents" ? ["accepted_event_id", "intent"] : ["occurrence_id", "intent", "user_id", "candidate_id"];
+      await pool.query(`UPDATE tribeo.${table} SET intent = intent WHERE ${key.map((name, index) => `${name} = $${index + 1}`).join(" AND ")}`, key.map((name) => row[name]));
+    }
+    const db = await pool.connect();
+    await db.query("BEGIN");
+    // Somebody holds the first Intent or answer and then goes on, in the usual order, to the answers.
+    await db.query(`SELECT 1 FROM ${theirs} LIMIT 1 FOR UPDATE`, [occurrenceId]);
+    const cleaning = core.runScheduled("deleteOldChats").then(() => "ok", (error: Error) => error.message);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const goingOn = await db.query(`SELECT 1 FROM ${theirs} FOR UPDATE`, [occurrenceId])
+      .then(() => db.query("SELECT 1 FROM tribeo.pair_judgments WHERE occurrence_id = $1 ORDER BY intent, user_id, candidate_id FOR UPDATE", [occurrenceId]))
+      .then(() => "ok", (error: Error) => error.message);
+    await db.query("ROLLBACK");
+    db.release();
+    expect([table, goingOn, await cleaning]).toEqual([table, "ok", "ok"]);
+  }
+});
+
 test("changing the Intents while a cycle holds one of them waits instead of getting stuck", async () => {
   const { occurrenceId } = await tribeo.event();
   const kim = await seeker(occurrenceId, "Kim", { intents: ["get_in_touch", "dating"] });

@@ -425,6 +425,15 @@ export const deleteOldChats = command({
     );
     const { rowCount } = await db.query(
       `DELETE FROM tribeo.chats c USING tribeo.occurrences o WHERE o.id = c.occurrence_id AND NOT ${isOpen("$1")}`, [now]);
+    // Then the Intents and the judge's answers, each in the usual order: people may be leaving at this moment.
+    const { rows: over } = await db.query(
+      `SELECT a.id FROM tribeo.accepted_events a JOIN tribeo.occurrences o ON o.id = a.occurrence_id WHERE NOT ${isOpen("$1")}`, [now]);
+    await lockIntents(db, over.map(({ id }) => id));
+    await db.query(
+      `SELECT 1 FROM tribeo.pair_judgments j JOIN tribeo.occurrences o ON o.id = j.occurrence_id WHERE NOT ${isOpen("$1")}
+       ORDER BY j.occurrence_id, j.intent, j.user_id, j.candidate_id FOR UPDATE OF j`,
+      [now],
+    );
     for (const table of ["pairs", "pair_judgments"]) {
       await db.query(`DELETE FROM tribeo.${table} x USING tribeo.occurrences o WHERE o.id = x.occurrence_id AND NOT ${isOpen("$1")}`, [now]);
     }

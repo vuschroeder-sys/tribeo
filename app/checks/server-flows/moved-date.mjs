@@ -50,6 +50,22 @@ export default async ({ backend, check, evaluate, fitsWidth, goBack, has, hasBut
   await check("moved again: the answer is open again", () => hasButton(`Answer for ${title}`));
   const second = await newDate();
   await check("and it is about the latest date", second.occurrenceId !== first.occurrenceId && !second.acceptedByMe);
+
+  // Meanwhile the Provider opens the Event to men only.
+  const [{ image_alt, ...facts }] = await backend.sql(
+    `SELECT id AS "eventId", title, description, who_is_it_for AS "whoIsItFor", category, min_age AS "minAge", max_age AS "maxAge", language,
+            is_free AS "isFree", price_note AS "priceNote", capacity, notes, image_alt FROM tribeo.events WHERE id = $1`, [second.eventId]);
+  await provider.command("updateEvent", { ...facts, openToGender: "male", image: image_alt && { alt: image_alt } });
+  await tap(`Answer for ${title}`);
+  await tap("I’m going");
+  await check("no longer open to her, said calmly", async () => await has(/This Event is no longer open to you/) && !await hasButton("I’m going"));
+  await check("without the reason", async () => !await has(/\bmen\b|\bmale\b|gender/i));
+  await check("nothing was accepted", async () => (await going()).every((entry) => entry.isCancelled));
+  await picture("small-no-longer-open");
+  await goBack();
+  await comeBack();
+  await check("the notice does not offer it again", async () => await has(/The new date is no longer open to you/) && !await hasButton(`Answer for ${title}`));
+  await picture("small-notice-no-longer-open");
   await tap("Got it");
-  await check("dismissed", async () => !(await ruth.query("getNotices")).notices.length);
+  await check("closed for good", async () => !(await ruth.query("getNotices")).notices.length);
 };

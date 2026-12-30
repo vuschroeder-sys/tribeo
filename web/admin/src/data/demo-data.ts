@@ -94,11 +94,14 @@ const about = (name: string) => ({ targetEvent: null, targetLogin: `login-${name
 const aboutEvent = (eventId: string, title: string) => ({ targetEvent: eventId, targetLogin: null, targetName: title, targetEmail: "" });
 const open = { adminName: null, chat: null, eventAsReported: null, resolvedAt: null, resolvedBy: null, outcome: null };
 
-/** The Event as it is now. Ages and gender are the same for all Events of the demo. */
+/** The same for all Events of the demo. */
+export const usual = (event: StoredEvent) => ({ minAge: 0, maxAge: null, openToGender: "all" as const, isFree: event.priceNote === null });
+export const townOf = { townName: "Brückstadt", latitude: 51.3, longitude: 9.5, howToFindUs: null };
+/** The Event as it is now. */
 export const snapshotOf = (event: StoredEvent): EventAsReported => ({
-  title: event.title, description: event.description, whoIsItFor: event.whoIsItFor, category: event.category, minAge: 0, maxAge: null, openToGender: "all",
-  language: event.language, isFree: event.priceNote === null, priceNote: event.priceNote, notes: event.notes, imageAlt: event.image?.alt ?? null,
-  dates: event.occurrences.filter(({ isCancelled }) => !isCancelled).map(({ startsAt, endsAt, venueName, address }) => ({ startsAt, endsAt, venueName, address, townName: "Brückstadt", latitude: 51.3, longitude: 9.5, howToFindUs: null })),
+  title: event.title, description: event.description, whoIsItFor: event.whoIsItFor, category: event.category, ...usual(event),
+  language: event.language, priceNote: event.priceNote, notes: event.notes, image: event.image,
+  dates: event.occurrences.filter(({ isCancelled }) => !isCancelled).map(({ startsAt, endsAt, venueName, address }) => ({ startsAt, endsAt, venueName, address, ...townOf })),
 });
 const snapshot = (eventId: string) => snapshotOf(demoEvents().find((event) => event.eventId === eventId)!);
 /** With the date that an Admin has deleted since. */
@@ -114,7 +117,8 @@ export const demoReports = (): StoredReport[] => [
   {
     ...open, reportId: "r-101", ...aboutEvent("reich", "Reich in 30 Tagen"), reason: "not_an_event", filedAt: at(-2, "09:14"), reporterLogin: "login-samir",
     // The Provider has reworded the Event since.
-    eventAsReported: { ...snapshot("reich"), description: "Kaufe jetzt dein Startpaket für 499 Euro und werde reich! Kein Treffen nötig, alles läuft über unsere Seite.", whoIsItFor: "Für alle, die schnell Geld wollen" },
+    eventAsReported: { ...snapshot("reich"), description: "Kaufe jetzt dein Startpaket für 499 Euro und werde reich! Kein Treffen nötig, alles läuft über unsere Seite.", whoIsItFor: "Für alle, die schnell Geld wollen",
+      image: { url: "/photos/building.jpg", alt: "Hände messen Holzbretter ab" } },
     description: "Das ist kein Treffen. Man soll nur ein Paket für 499 Euro kaufen, einen Raum gibt es nicht.",
   },
   {

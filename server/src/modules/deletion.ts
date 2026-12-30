@@ -6,6 +6,7 @@ import { oneAtATime } from "../core/one-at-a-time.ts";
 import { command, type Context } from "../core/operation.ts";
 import { withTimeLimit } from "../core/time-limit.ts";
 import { deleteJudgments, endPairs, lockIntents } from "./pairs.ts";
+import { withStoredImage } from "./stored-image.ts";
 import { keptUntil } from "./values.ts";
 
 /**
@@ -89,6 +90,24 @@ async function cancelAllOf(db: ClientBase, loginId: string, now: Date, besides?:
 }
 
 /**
+ * Before an Event's picture goes: keeps it for the Admins if somebody reported the Event with it, because the
+ * picture itself can be what was reported. It moves to where only the core can read it, so its old address ends.
+ */
+async function keepIfReported(path: string, { transaction, services }: Pick<Context<"schedule">, "transaction" | "services">) {
+  const isNeeded = await transaction(async (db) =>
+    (await db.query("SELECT 1 FROM tribeo.reports WHERE event_as_reported ->> 'imagePath' = $1 AND kept_image_path IS NULL LIMIT 1", [path])).rowCount);
+  const image = isNeeded && await services.images.read(path);
+  if (!image) return;
+  await withStoredImage({
+    storage: services.photos, image, transaction, whereUsed: "SELECT 1 FROM tribeo.reports WHERE kept_image_path = $1",
+  }, (kept) => transaction(async (db) => {
+    const { rowCount } = await db.query(
+      "UPDATE tribeo.reports SET kept_image_path = $2 WHERE event_as_reported ->> 'imagePath' = $1 AND kept_image_path IS NULL", [path, kept]);
+    if (!rowCount) throw new Error("The Report was deleted in the meantime"); // removes the copy; the next round finds nothing to keep
+  }));
+}
+
+/**
  * Lets the outside services delete what is gone here. Only the clock does this: no command waits for it,
  * because an email about the deletion goes out when the command is done. What fails stays noted for the next round.
  */
@@ -101,7 +120,8 @@ export async function clearLeftovers(
     "SELECT kind, ref FROM tribeo.leftovers ORDER BY random() LIMIT 200"));
   const remove = {
     sign_in: (id: string) => services.signIn.remove(id),
-    image: (path: string) => services.images.remove(path), photo: (path: string) => services.photos.remove(path),
+    image: (path: string) => keepIfReported(path, { transaction, services }).then(() => services.images.remove(path)),
+    photo: (path: string) => services.photos.remove(path),
   };
   // Side by side, so that a service that hangs costs the clock one time limit and not one for each.
   await Promise.all((["sign_in", "image", "photo"] as const).map(async (kind) => {
@@ -130,17 +150,26 @@ export const removeLeftovers = command({
 
 /**
  * Deletes resolved Reports, Warnings and Statements about Logins after their time, and notices after 30 days,
- * but not before the date of the Event they are about.
+ * but not before the date they are about, nor before the one that took its place.
  */
 export const deleteOldRecords = command({
   access: "schedule",
   input: z.strictObject({}),
   run: ({ transaction, now }): Promise<{}> => transaction(async (db) => {
     await oneAtATime(db);
-    await db.query(`DELETE FROM tribeo.reports WHERE ${keptUntil("resolved_at")} <= $1`, [now]);
+    const { rows: gone } = await db.query(
+      `DELETE FROM tribeo.reports WHERE ${keptUntil("resolved_at")} <= $1 RETURNING kept_image_path AS path`, [now]);
+    // Several Reports can share one picture.
+    await db.query(
+      `INSERT INTO tribeo.leftovers SELECT 'photo', path FROM unnest($1::text[]) path
+       WHERE path IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tribeo.reports WHERE kept_image_path = path) ON CONFLICT DO NOTHING`,
+      [gone.map(({ path }) => path)],
+    );
     await db.query(`DELETE FROM tribeo.warnings WHERE ${keptUntil("warned_at")} <= $1`, [now]);
     await db.query(`DELETE FROM tribeo.statements WHERE kind = 'login' AND ${keptUntil("decided_at")} <= $1`, [now]);
-    await db.query("DELETE FROM tribeo.notices WHERE greatest(created_at + interval '720 hours', starts_at) <= $1", [now]);
+    await db.query(
+      `DELETE FROM tribeo.notices n WHERE greatest(created_at + interval '720 hours', starts_at,
+         (SELECT o.starts_at FROM tribeo.occurrences o WHERE o.id = n.occurrence_id AND o.cancelled_at IS NULL)) <= $1`, [now]);
     return {};
   }),
 });

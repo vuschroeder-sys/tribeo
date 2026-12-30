@@ -67,6 +67,7 @@ function Main() {
   const [shownFeed, setShownFeed] = useState<Category | null>(null);
   const [event, setEvent] = useState<EventCard | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
+  const [closedTo, setClosedTo] = useState<string[]>([]);
 
   const { from, to } = dates;
   const request = useFeedRequest({ from, to, categories, isOpen: step === "feeds" });
@@ -110,11 +111,12 @@ function Main() {
       <View style={[{ flex: 1 }, (event || chatId) && { display: "none" }]}>
         <View style={{ flex: 1 }}>{list()}</View>
         <TabBar current={tab} onChange={setTab} />
-        <Notices onOpen={setEvent} />
+        <Notices closedTo={closedTo} onOpen={setEvent} />
       </View>
       {event && (
         <View style={[{ flex: 1 }, chatId && { display: "none" }]}>
           <EventScreen event={event} onBack={() => setEvent(null)} onOpenChat={setChatId}
+            onClosed={(occurrenceId) => setClosedTo((before) => [...before, occurrenceId])}
             backTo={tab === "search" && step === "feeds" ? categoryLook[event.category].short : TABS.find(({ id }) => id === tab)!.name} />
         </View>
       )}

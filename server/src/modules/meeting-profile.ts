@@ -105,6 +105,8 @@ export const openPhoto = query({
         ? await db.query(`SELECT photo_path AS path FROM tribeo.users WHERE id = $1`, [link.id])
         : link.of === "reviewed" ? await db.query(
           "SELECT photo_path AS path FROM tribeo.users WHERE id = $1 AND EXISTS (SELECT 1 FROM tribeo.admins WHERE login_id = $2)", [link.id, link.viewer])
+        : link.of === "reported" ? await db.query(
+          "SELECT kept_image_path AS path FROM tribeo.reports WHERE id = $1 AND EXISTS (SELECT 1 FROM tribeo.admins WHERE login_id = $2)", [link.id, link.viewer])
         : await db.query(
           `SELECT u.photo_path AS path FROM tribeo.chat_members m
            JOIN tribeo.chats c ON c.id = m.chat_id LEFT JOIN tribeo.pairs p ON p.id = c.pair_id

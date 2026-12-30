@@ -11,7 +11,10 @@ import { placeOf } from "./EventScreen";
  * What the User should know, asked for when the app opens and each time it comes to the front.
  * Closing the sheet without "Got it" leaves the notices for the next time.
  */
-export function Notices({ onOpen }: { onOpen: (event: EventCard) => void }) {
+export function Notices({ closedTo, onOpen }: {
+  /** Dates the server has just refused to this User. They are not offered again. */
+  closedTo: string[]; onOpen: (event: EventCard) => void;
+}) {
   const [notices, setNotices] = useState<Notice[]>([]);
   useEffect(() => {
     let isThere = true;
@@ -43,6 +46,8 @@ export function Notices({ onOpen }: { onOpen: (event: EventCard) => void }) {
         <View key={notice.noticeId} style={{ borderBottomWidth: 1.5, borderBottomColor: color.line, paddingBottom: 10, gap: 2 }}>
           <T as="strong">{headline(notice)}</T>
           {notice.kind === "report_resolved" ? <T>{notice.outcome}</T>
+            : notice.movedTo && closedTo.includes(notice.movedTo.occurrenceId)
+              ? <T>It was planned for {moment(notice.startsAt)}. The new date is no longer open to you.</T>
             : notice.movedTo ? <Moved from={notice.startsAt} to={notice.movedTo} onOpen={open} />
             : <T>It was planned for {moment(notice.startsAt)}, and does not take place.</T>}
         </View>

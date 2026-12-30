@@ -72,6 +72,7 @@ export interface Image {
 /** Keeps the pictures of Events under a random path. Whoever knows the address of a picture can open it. */
 export interface ImageStorage {
   save(image: Image): Promise<{ path: string }>;
+  read(path: string): Promise<Image | null>;
   remove(path: string): Promise<void>;
   /** Made from the path alone, without asking the service. */
   urlOf(path: string): string;

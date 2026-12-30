@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLook, DRAWING_RATIO } from "../categories";
-import { type CalendarEntry, CHILD_AGE_BANDS, type ChildAgeBand, type EventCard, type Guest, GUEST_KINDS, type GuestKind } from "../data/api";
+import { ApiError, type CalendarEntry, CHILD_AGE_BANDS, type ChildAgeBand, type EventCard, type Guest, GUEST_KINDS, type GuestKind } from "../data/api";
 import { useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
 import { dayOf, shortDay, timeOf } from "../dates";
@@ -20,8 +20,10 @@ const MOST_GUESTS = 20;
 type Draft = { kind: "child"; ageBand: ChildAgeBand | null } | { kind: Exclude<GuestKind, "child"> };
 const isComplete = (draft: Draft): draft is Guest => draft.kind !== "child" || draft.ageBand !== null;
 
-export function EventScreen({ event: opened, backTo, onBack, onOpenChat }: {
+export function EventScreen({ event: opened, backTo, onBack, onOpenChat, onClosed }: {
   event: EventCard; backTo: string; onBack: () => void; onOpenChat: (chatId: string) => void;
+  /** The server no longer lets this User accept this date. */
+  onClosed: (occurrenceId: string) => void;
 }) {
   const { data, error } = useQuery((api) => api.getCalendar({}), []);
   // The server has no query for a single Event, so the open page keeps the card it came with
@@ -38,33 +40,43 @@ export function EventScreen({ event: opened, backTo, onBack, onOpenChat }: {
           right={<LikeEventButton event={event} size={28} onLiked={(likedByMe) => setEvent({ ...event, likedByMe })} />} />
       </View>
       {!data && !!error && <View style={sidePadding}><Notice>{error}</Notice></View>}
-      {data && <Content key={entry ? "going" : "open"} event={event} entry={entry} onChange={setEvent} onOverlay={setOverlay} onOpenChat={onOpenChat} />}
+      {data && <Content key={entry ? "going" : "open"} event={event} entry={entry} onChange={setEvent} onOverlay={setOverlay} onOpenChat={onOpenChat} onClosed={onClosed} />}
       {overlay}
     </Page>
   );
 }
 
-function Content({ event, entry, onChange, onOverlay, onOpenChat }: {
+function Content({ event, entry, onChange, onOverlay, onOpenChat, onClosed }: {
   event: EventCard; entry: CalendarEntry | undefined; onChange: (event: EventCard) => void;
-  onOverlay: (overlay: ReactNode) => void; onOpenChat: (chatId: string) => void;
+  onOverlay: (overlay: ReactNode) => void; onOpenChat: (chatId: string) => void; onClosed: (occurrenceId: string) => void;
 }) {
   const { run } = useStore();
   const { bottom } = useSafeAreaInsets();
   const saved = entry?.guests ?? [];
   const [guests, setGuests] = useState<Draft[]>(saved);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [isClosed, setIsClosed] = useState(false);
 
   const isGoing = !!entry;
   const complete = guests.every(isComplete);
   const isChanged = !complete || !sameGuests(guests as Guest[], saved);
   // Someone who is going may still change their Guests when the Event is full.
-  const canGo = !event.isCancelled && (isGoing || !event.isFull);
+  const canGo = !event.isCancelled && !isClosed && (isGoing || !event.isFull);
   const { occurrenceId, provider } = event;
   const ages = event.maxAge !== null ? `Ages ${event.minAge} to ${event.maxAge}` : event.minAge ? `From ${event.minAge} years` : null;
 
   const accept = async () => {
     if (!guests.every(isComplete)) return;
-    setRefusal(await run((api) => api.acceptEvent({ occurrenceId, guests })));
+    let isNowClosed = false;
+    const problem = await run((api) => api.acceptEvent({ occurrenceId, guests }).catch((error) => {
+      isNowClosed = !isGoing && error instanceof ApiError && error.reason === "event_not_available";
+      throw error;
+    }));
+    setRefusal(isNowClosed ? null : problem);
+    if (isNowClosed) {
+      setIsClosed(true);
+      onClosed(occurrenceId);
+    }
   };
   const { data: meeting } = useQuery((api) => api.getMeeting({ occurrenceId }), [occurrenceId]);
   const withdraw = async () => {
@@ -179,6 +191,9 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat }: {
         {!!refusal && <T as="strong" accessibilityRole="alert" style={[onOrange, { textAlign: "center" }]}>{refusal}</T>}
         {event.isCancelled ? (
           <T as="strong" style={[onOrange, styles.status]}>This Event was cancelled.</T>
+        ) : isClosed ? (
+          // The reason stays unsaid, because it could be gender or age.
+          <T as="strong" accessibilityRole="alert" style={[onOrange, styles.status]}>This Event is no longer open to you.</T>
         ) : !canGo ? (
           <T as="strong" style={[onOrange, styles.status]}>This Event is full.</T>
         ) : !isGoing || isChanged ? (

@@ -74,8 +74,11 @@ async function removeOldMadeUpData() {
   await pool.query(
     "DELETE FROM local_stand_in.photos WHERE path IN (SELECT photo_path FROM tribeo.users WHERE login_id = ANY ($1))", [loginIds]);
   // Reports and Statements outlive what they are about, so they are not deleted with the Logins.
+  const theirs = "admin_name = $2 OR resolved_by = $2 OR reporter_login_id = ANY ($1) OR login_id = ANY ($1)";
   await pool.query(
-    `DELETE FROM tribeo.reports WHERE admin_name = $2 OR resolved_by = $2 OR reporter_login_id = ANY ($1) OR login_id = ANY ($1)`, [loginIds, ADMIN_NAME]);
+    `DELETE FROM local_stand_in.photos WHERE path IN (SELECT kept_image_path FROM tribeo.reports WHERE ${theirs})`, [loginIds, ADMIN_NAME]);
+  await pool.query(
+    `DELETE FROM tribeo.reports WHERE ${theirs}`, [loginIds, ADMIN_NAME]);
   await pool.query("DELETE FROM tribeo.statements WHERE decided_by = $1", [ADMIN_NAME]);
   await pool.query("DELETE FROM tribeo.logins WHERE id = ANY ($1)", [loginIds]);
 }

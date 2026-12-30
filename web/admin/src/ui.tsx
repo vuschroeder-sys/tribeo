@@ -125,6 +125,12 @@ export function Table({ caption, heads, rows }: { caption: string; heads: string
   );
 }
 
+/** A picture, or its words when it does not load. */
+export function Picture({ url, alt }: { url: string; alt: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  return broken === url ? <p className="no-picture">The picture cannot be shown. It is described as: “{alt}”</p> : <img src={url} alt={alt} onError={() => setBroken(url)} />;
+}
+
 export const targetName = ({ target }: ReportLine) => (target.kind === "event" ? target.title : target.name ?? target.email ?? "a deleted Login");
 
 export function ReportTable({ caption, reports }: { caption: string; reports: ReportLine[] }) {

@@ -75,15 +75,29 @@ export interface NamedChat {
   messages: ChatMessage[];
 }
 
-/** The Event at the moment of the Report. The picture itself is not kept. */
-export interface EventAsReported {
-  title: string; description: string; whoIsItFor: string; category: string;
-  minAge: number; maxAge: number | null; openToGender: "all" | "female" | "male" | "divers"; language: string;
-  isFree: boolean; priceNote: string | null; notes: string | null;
-  /** What the picture showed, in words. null: there was none. */
-  imageAlt: string | null;
+export interface EventFacts {
+  whoIsItFor: string;
+  minAge: number;
+  /** null: no limit */
+  maxAge: number | null;
+  /** Never shown to Users. */
+  openToGender: "all" | "female" | "male" | "divers";
+  description: string;
+  /** Two letters, such as "de". */
+  language: string;
+  isFree: boolean;
+  priceNote: string | null;
+  notes: string | null;
+  /** In a Report the address works for 15 to 30 minutes, so nobody may keep it. */
+  image: { url: string; alt: string } | null;
+}
+export interface PlaceFacts { venueName: string; /** null: the Provider set a pin. */ address: string | null; townName: string; latitude: number; longitude: number; howToFindUs: string | null }
+
+/** The Event at the moment of the Report, also when the Provider changed it since or it is deleted. */
+export interface EventAsReported extends EventFacts {
+  title: string; category: string;
   /** Those that were not cancelled, soonest first. */
-  dates: { startsAt: string; endsAt: string; venueName: string; address: string | null; townName: string; latitude: number; longitude: number; howToFindUs: string | null }[];
+  dates: ({ startsAt: string; endsAt: string } & PlaceFacts)[];
 }
 
 export interface Report extends ReportLine {
@@ -130,16 +144,9 @@ export interface LoginDetails extends LoginLine {
   warnings: Warning[];
 }
 
-export interface EventDetails extends EventLine {
-  description: string;
-  whoIsItFor: string;
-  /** Two letters, such as "de". */
-  language: string;
-  priceNote: string | null;
-  notes: string | null;
-  image: { url: string; alt: string } | null;
+export interface EventDetails extends EventLine, EventFacts {
   provider: { loginId: string; name: string };
-  occurrences: { occurrenceId: string; startsAt: string; endsAt: string; venueName: string; /** null: the Provider set a pin. */ address: string | null; acceptedCount: number; isCancelled: boolean; isDeleted: boolean; /** Open Reports that name a chat of this date. */ openChatReports: number }[];
+  occurrences: (PlaceFacts & { occurrenceId: string; startsAt: string; endsAt: string; acceptedCount: number; isCancelled: boolean; isDeleted: boolean; /** Open Reports that name a chat of this date. */ openChatReports: number })[];
   reports: ReportLine[];
 }
 

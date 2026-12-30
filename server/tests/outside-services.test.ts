@@ -24,7 +24,7 @@ function watched(onCall: (name: string) => void): Services {
   const { signIn, email, geocoder, images, photos, judge, judgedBy } = tribeo.services;
   return {
     signIn: watch(signIn, ["signUp", "confirm", "signIn", "verify", "emailsOf", "findByEmail", "remove"]), email: watch(email, ["send"]),
-    geocoder: watch(geocoder, ["geocode"]), images: watch(images, ["save", "remove"]),
+    geocoder: watch(geocoder, ["geocode"]), images: watch(images, ["save", "read", "remove"]),
     photos: watch(photos, ["save", "remove", "read"]), judge: watch(judge, ["judgeEvents"]), judgedBy,
   };
 }

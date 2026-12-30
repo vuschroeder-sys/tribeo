@@ -44,7 +44,7 @@ test("no answer carries the matching parts of a Profile, and a chat only comes w
   const forbidden = /gender|birth|radius|searcharea|town|pairing|dating|intent|consent|height|physique|relationship|interests|job|industry|education|wished|languages/i;
   // These describe the Event, not a person. Users never see openToGender, only the Provider and Admins do.
   const snapshots = reports.flatMap(({ eventAsReported }) => eventAsReported ?? []);
-  const eventKeys = ["title", "description", "whoIsItFor", "category", "minAge", "maxAge", "openToGender", "language", "isFree", "priceNote", "notes", "imageAlt", "dates"];
+  const eventKeys = ["title", "description", "whoIsItFor", "category", "minAge", "maxAge", "openToGender", "language", "isFree", "priceNote", "notes", "image", "dates"];
   const dateKeys = ["startsAt", "endsAt", "venueName", "address", "townName", "latitude", "longitude", "howToFindUs"];
   assert.ok(snapshots.length);
   for (const event of snapshots) {
@@ -52,8 +52,13 @@ test("no answer carries the matching parts of a Profile, and a chat only comes w
     for (const date of event.dates) assert.deepEqual(Object.keys(date).sort(), [...dateKeys].sort());
   }
   assert.ok(reports.every(({ target, eventAsReported }) => target.kind === "event" || eventAsReported === null));
+  const withoutFacts = rest.map((answer) => {
+    if (!("occurrences" in answer)) return answer;
+    const { openToGender: _, occurrences, ...event } = answer;
+    return { ...event, occurrences: occurrences.map(({ townName: _town, ...date }) => date) };
+  });
   const withoutEvents = reports.map(({ eventAsReported: _, ...report }) => report);
-  assert.deepEqual(keysIn([withoutEvents, rest]).filter((key) => forbidden.test(key)), []);
+  assert.deepEqual(keysIn([withoutEvents, withoutFacts]).filter((key) => forbidden.test(key)), []);
   assert.ok(keysIn(reports).includes("messages"));
   // Outside of a Report only how many Reports name a chat, never the chat.
   assert.deepEqual([...new Set(keysIn(rest).filter((key) => /messages|chat/i.test(key)))], ["openChatReports"]);

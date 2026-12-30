@@ -2,8 +2,8 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 const QUARTER_HOUR = 900_000;
 
-/** Whose photo: the User's own, that of a member of a chat by the id they have there, or that of a User an Admin looks at. */
-export const PHOTO_OF = ["user", "member", "reviewed"] as const;
+/** Whose photo: the User's own, that of a member of a chat by the id they have there, that of a User an Admin looks at, or the picture of an Event by its Report. */
+export const PHOTO_OF = ["user", "member", "reviewed", "reported"] as const;
 export interface PhotoLink {
   of: (typeof PHOTO_OF)[number];
   id: string;

@@ -62,6 +62,10 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Wishes for age and height may be as exact as people like. The user decided this on 2026-12-30, knowing the consequence: someone who wishes exactly 43 years and 183 cm and gets a Pair knows these two things about the other person. A minimum width could be set with `NARROWEST_AGE` and `NARROWEST_HEIGHT_CM` in `src/modules/pairing-profile.ts`.
 - By default the stand-in judge compares words. The real Jev is used under the same condition as for Feed Requests.
 
+## Recurring Events in the Feeds
+
+- An Event comes once in each Category Feed and in the Liked Feed, as the first of its dates that fits, with the others in `moreDates`. A date must fit by itself: its place, whether it is full, whether it is over. A Feed Request judges each weekday and start time of an Event once, by its first date, and keeps only the dates that fit: "am Samstag" finds the Saturday of a series and leaves out its Tuesday. Words about a single day, such as "am 17.", are judged by that first date too; for that there is the date range.
+
 ## Languages
 
 - What the server itself says to people is in German and English, one file each in `src/texts`: the emails and the page behind the confirmation link. The app and the websites translate refusals by their `reason`, so a `reason` keeps its name, and a new one has to be told to them.
@@ -102,6 +106,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 
 ## Before real Users
 
+- Registering a confirmed address answers a little faster than an unknown one, because it skips the database. Measure with the real sign-in service whether that can be noticed from outside.
 - Admins sign in with a password alone. `SPEC.md` requires a second factor, a code from an authenticator app. No Admin may exist outside this computer before that works.
 - An Admin cannot change the password they were given: that needs the password reset, which does not exist yet.
 - The only sign of a cancelled Event is in `getNotices`, so people see it when they open the app. The push message in `SPEC.md` does not exist yet.

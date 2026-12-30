@@ -337,3 +337,109 @@ test("nothing about a Search is stored", async () => {
   await tribeo.found(token);
   expect(await contents()).toBe(before);
 });
+
+// Recurring Events -------------------------------------------------------------
+
+/** 10, 17, 24 and 31 January 2027. */
+const weekly = (changes: object = {}, provider?: Awaited<ReturnType<typeof tribeo.provider>>) =>
+  tribeo.event({ recurrence: { rhythm: "weekly", lastDay: "2027-01-31" }, ...changes }, provider);
+const days = (card: { startsAt: string; moreDates: { startsAt: string }[] }) => [card, ...card.moreDates].map(({ startsAt }) => Number(startsAt.slice(8, 10)));
+const cardsOf = async (token: string, changes: object = {}) =>
+  (await tribeo.core.run("search", { ...JANUARY, ...changes }, token)).feeds.flatMap(({ events }) => events);
+
+test("a weekly Event comes once, as its first date in the range, with the others that fit", async () => {
+  await weekly();
+  await tribeo.event({ title: "Once", ...at("2027-01-12") });
+  const token = await tribeo.user();
+  const [quiz, once, ...rest] = await cardsOf(token);
+  expect([quiz!.title, days(quiz!), once!.title, once!.moreDates, rest]).toEqual(["Quiz", [10, 17, 24, 31], "Once", [], []]);
+  expect(days((await cardsOf(token, { from: "2027-01-11", to: "2027-01-25" })).find(({ title }) => title === "Quiz")!)).toEqual([17, 24]);
+  tribeo.clock.now = new Date("2027-01-17T19:00:01Z"); // the second one has begun
+  expect((await cardsOf(token)).map(days)).toEqual([[24, 31]]);
+});
+
+test("with one of its dates put on top, the card is the card of that date", async () => {
+  const provider = await tribeo.provider();
+  const { eventId } = await weekly({}, provider);
+  const [event] = (await tribeo.core.run("getMyEvents", {}, provider.token)).events;
+  expect(event!.eventId).toBe(eventId);
+  // The third date is somewhere else.
+  const third = event!.occurrences[2]!;
+  const changes = [{
+    occurrenceId: third.occurrenceId, startsAt: "2027-01-23T18:00:00+01:00", endsAt: "2027-01-23T21:00:00+01:00", venueName: "Elsewhere",
+    howToFindUs: "Round the back", location: { latitude: 53.56, longitude: 10.02 },
+  }];
+  const { movedIds } = await tribeo.core.run("checkOccurrenceChanges", { changes }, provider.token);
+  await tribeo.core.run("updateOccurrences", { changes, movedIds }, provider.token);
+  const token = await tribeo.user();
+  const [card] = await cardsOf(token);
+  expect(days(card!)).toEqual([10, 17, 23, 31]);
+  const moved = card!.moreDates[1]!;
+  await tribeo.core.run("acceptEvent", { occurrenceId: moved.occurrenceId }, token);
+  const { moreDates: _, ...plain } = card!;
+  const [entry] = (await tribeo.core.run("getCalendar", {}, token)).entries;
+  const { guests: __, ...accepted } = entry!;
+  expect({ ...plain, ...moved, acceptedByMe: true }).toEqual(accepted);
+  expect(accepted).toMatchObject({ venueName: "Elsewhere", howToFindUs: "Round the back" });
+  expect((await cardsOf(token))[0]!.moreDates.map(({ acceptedByMe }) => acceptedByMe)).toEqual([false, true, false]);
+});
+
+test("a date that is full, cancelled or too far away is left out, and the next one takes the front place", async () => {
+  const provider = await tribeo.provider();
+  await weekly({ capacity: 1 }, provider);
+  const [first, second, third] = (await tribeo.core.run("getMyEvents", {}, provider.token)).events[0]!.occurrences;
+  const [kim, bo] = [await tribeo.user(), await tribeo.user()];
+  await tribeo.core.run("acceptEvent", { occurrenceId: first!.occurrenceId }, kim);
+  await tribeo.core.run("cancelOccurrence", { occurrenceId: second!.occurrenceId }, provider.token);
+  const changes = [{ occurrenceId: third!.occurrenceId, startsAt: third!.startsAt, endsAt: third!.endsAt, venueName: "Munich", location: { latitude: 48.14, longitude: 11.58 } }];
+  const { movedIds } = await tribeo.core.run("checkOccurrenceChanges", { changes }, provider.token);
+  await tribeo.core.run("updateOccurrences", { changes, movedIds }, provider.token);
+  expect((await cardsOf(bo)).map(days)).toEqual([[31]]);
+  // It stays findable in Munich.
+  const munich = await tribeo.user({ townId: await tribeo.townId("München") });
+  expect((await cardsOf(munich)).map(days)).toEqual([[24]]);
+});
+
+test("the pages of a Search show every Event once, those of Liked Providers first", async () => {
+  const [liked, other] = [await tribeo.provider(), await tribeo.provider()];
+  for (let i = 0; i < 4; i++) await weekly({ title: `other ${i}`, startsAt: `2027-01-10T1${i}:00:00+01:00` }, other);
+  for (let i = 0; i < 3; i++) await weekly({ title: `liked ${i}`, startsAt: `2027-01-10T1${i}:00:00+01:00` }, liked);
+  const token = await tribeo.user();
+  await tribeo.core.run("likeProvider", { providerId: liked.providerId }, token);
+  const pages: string[][] = [];
+  let after: string | undefined;
+  do {
+    const { feeds: [feed] } = await tribeo.core.run("search", { ...JANUARY, pageSize: 2, ...(after && { after }) }, token);
+    for (const card of feed!.events) expect(days(card)).toEqual([10, 17, 24, 31]);
+    pages.push(feed!.events.map(({ title }) => title));
+    after = feed!.nextCursor ?? undefined;
+  } while (after);
+  expect(pages).toEqual([["liked 0", "liked 1"], ["liked 2", "other 0"], ["other 1", "other 2"], ["other 3"]]);
+});
+
+test("the Liked Feed has every Event once too; full dates stay, marked full, and the Calendar has each accepted date", async () => {
+  const provider = await tribeo.provider();
+  for (const title of ["one", "two", "three"]) await weekly({ title, capacity: 1 }, provider);
+  const token = await tribeo.user();
+  await tribeo.core.run("likeProvider", { providerId: provider.providerId }, token);
+  const [, second] = (await tribeo.core.run("getMyEvents", {}, provider.token)).events.find(({ title }) => title === "one")!.occurrences;
+  await tribeo.core.run("acceptEvent", { occurrenceId: second!.occurrenceId }, await tribeo.user());
+  const pages: string[][] = [];
+  let after: string | undefined;
+  do {
+    const page = await tribeo.core.run("getLikedFeed", { pageSize: 2, ...(after && { after }) }, token);
+    for (const card of page.events) {
+      expect(days(card)).toEqual([10, 17, 24, 31]);
+      expect([card, ...card.moreDates].map(({ isFull }) => isFull)).toEqual([false, card.title === "one", false, false]);
+    }
+    pages.push(page.events.map(({ title }) => title));
+    after = page.nextCursor ?? undefined;
+  } while (after);
+  expect(pages.map((page) => page.length)).toEqual([2, 1]);
+  expect(pages.flat().sort()).toEqual(["one", "three", "two"]);
+
+  for (const { occurrenceId } of (await tribeo.core.run("getMyEvents", {}, provider.token)).events.find(({ title }) => title === "two")!.occurrences) {
+    await tribeo.core.run("acceptEvent", { occurrenceId }, token);
+  }
+  expect((await tribeo.core.run("getCalendar", {}, token)).entries).toHaveLength(4);
+});

@@ -42,6 +42,17 @@ export interface EventCard {
   image: { url: string; alt: string } | null;
 }
 
+/** What can differ from one date of an Event to the next. */
+const DATE_FIELDS = [
+  "occurrenceId", "startsAt", "endsAt", "venueName", "address", "townName", "latitude", "longitude", "howToFindUs", "distanceKm", "isFull", "acceptedByMe",
+] as const;
+export type EventDate = Pick<EventCard, (typeof DATE_FIELDS)[number]>;
+/** An Event in a Search or the Liked Feed: the first date that fits, and with it all others that fit, soonest first. */
+export interface SearchCard extends EventCard {
+  /** { ...card, ...date } is the card of that date. */
+  moreDates: EventDate[];
+}
+
 // The fragments below share these names: u the asking User ($1), t their town,
 // o the Occurrence, e its Event, p the Provider.
 const FROM = `
@@ -107,3 +118,35 @@ export async function readCards(
     image: imagePath === null ? null : { url: images.urlOf(imagePath), alt: imageAlt },
   }));
 }
+
+/**
+ * Every Event once, as the first of the dates that `where` finds, with the others. Soonest first, with `likedFirst`
+ * those of Liked Providers on top. `after` is where the page before ended.
+ */
+export async function readSearchCards(db: ClientBase, userId: string, images: Pick<ImageStorage, "urlOf">, options: {
+  where: string; values: unknown[]; likedFirst: boolean; after: { providerLiked: boolean; startsAt: string; occurrenceId: string } | undefined; limit: number;
+}): Promise<SearchCard[]> {
+  const { where, values, likedFirst, after, limit } = options;
+  const [below, startsAt, id, most] = [2, 3, 4, 5].map((n) => `$${values.length + n}`);
+  const { rows } = await db.query<{ dates: string[] }>(
+    `SELECT dates FROM (
+       SELECT ${likedFirst ? `NOT ${PROVIDER_LIKED}` : "false"} AS below, o.starts_at, o.id, row_number() OVER by_date AS number,
+              array_agg(o.id) OVER (by_date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS dates
+       ${FROM}
+       WHERE u.id = $1 AND o.deleted_at IS NULL AND ${where}
+       WINDOW by_date AS (PARTITION BY e.id ORDER BY o.starts_at, o.id)
+     ) date
+     WHERE number = 1 AND (${id}::uuid IS NULL OR (below, starts_at, id) > (${below}::boolean, ${startsAt}::timestamptz, ${id}::uuid))
+     ORDER BY below, starts_at, id LIMIT ${most}`,
+    [userId, ...values, likedFirst && !after?.providerLiked, after?.startsAt ?? null, after?.occurrenceId ?? null, limit],
+  );
+  const cards = new Map((await readCards(db, userId, images, { where: "o.id = ANY ($2)", orderBy: "o.id", values: [rows.flatMap(({ dates }) => dates)] }))
+    .map((card) => [card.occurrenceId, card]));
+  // What is gone in the meantime is left out.
+  return rows.map(({ dates }) => dates.flatMap((id) => cards.get(id) ?? [])).filter((dates) => dates.length).map(toSearchCard);
+}
+
+/** From the cards of an Event's dates, at least one, soonest first. */
+export const toSearchCard = ([first, ...others]: EventCard[]): SearchCard => ({
+  ...first!, moreDates: others.map((card) => Object.fromEntries(DATE_FIELDS.map((field) => [field, card[field]])) as unknown as EventDate),
+});

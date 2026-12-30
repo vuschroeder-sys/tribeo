@@ -55,6 +55,101 @@ test("each Category Feed keeps only what fits, best fit first, from one call for
   expect(calls[0]!.events).toHaveLength(5);
 });
 
+test("a weekly Event is judged once and takes one of the places, however many dates it has", async () => {
+  for (let i = 0; i < 26; i++) await tribeo.event({ title: `weekly ${i}`, recurrence: { rhythm: "weekly", lastDay: "2027-01-31" } });
+  const { core, calls } = withJudge();
+  const { feeds, moreCandidates } = await core.run("judgeFeedRequest", REQUEST, await tribeo.user());
+  expect(calls.map(({ events }) => events.length)).toEqual([26]);
+  expect(moreCandidates).toBe(false);
+  expect(feeds[0]!.events).toHaveLength(26);
+  for (const { moreDates } of feeds[0]!.events) expect(moreDates).toHaveLength(3);
+});
+
+/** A weekly Event on Tuesdays from 12 January to 2 February; the second date is moved to a Saturday, the third to a Friday. */
+async function mixed() {
+  const provider = await tribeo.provider();
+  await tribeo.event({ title: "Mixed", ...at("12"), recurrence: { rhythm: "weekly", lastDay: "2027-02-02" } }, provider);
+  const [event] = (await tribeo.core.run("getMyEvents", {}, provider.token)).events;
+  const changes = [["23", 1], ["29", 2]].map(([day, index]) => ({
+    occurrenceId: event!.occurrences[index as number]!.occurrenceId, ...at(day as string), venueName: "Testbar", location: { latitude: 53.551, longitude: 10.001 },
+  }));
+  const { movedIds } = await tribeo.core.run("checkOccurrenceChanges", { changes }, provider.token);
+  await tribeo.core.run("updateOccurrences", { changes, movedIds }, provider.token);
+}
+
+test("the dates of an Event are judged by weekday and time, and only those that fit come back", async () => {
+  await mixed();
+  await tribeo.event({ // Tuesdays at eight, across the clock change
+    title: "Weekly", startsAt: "2027-03-16T20:00:00+01:00", endsAt: "2027-03-16T22:00:00+01:00", recurrence: { rhythm: "weekly", lastDay: "2027-04-13" },
+  });
+  const token = await tribeo.user();
+  const weekday = (date: Date) => ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][date.getUTCDay()]!;
+  const asked: string[] = [];
+  const request = (fits: Record<string, number>) => {
+    asked.length = 0;
+    const { core } = withJudge({}, { judge: {
+      judgeEvents: async (_, events) => {
+        asked.push(...events.map(({ title, startsAt }) => `${title} ${weekday(startsAt)}`));
+        return {
+          judgments: events.map(({ startsAt }) => ({ fitsRequest: fits[weekday(startsAt)] ?? 0.1, noDislikes: 0.9 })),
+          provenance: { model: "test-1", judgedAt: JUDGED_AT, inputTokens: 1 },
+        };
+      },
+      judgeCandidates: () => { throw new Error("not used"); },
+    } });
+    return core.run("judgeFeedRequest", { ...REQUEST, to: "2027-05-31" }, token);
+  };
+  const shown = async (fits: Record<string, number>) => (await request(fits)).feeds[0]!.events
+    .map(({ title, startsAt, moreDates }) => [title, ...[startsAt, ...moreDates.map((date) => date.startsAt)].map((moment) => moment.slice(5, 10))]);
+  const weekly = ["Weekly", "03-16", "03-23", "03-30", "04-06", "04-13"];
+
+  expect(await shown({ Sa: 0.9 })).toEqual([["Mixed", "01-23"]]);
+  // Every Event has its first entry before any has a second.
+  expect(asked).toEqual(["Mixed Tu", "Weekly Tu", "Mixed Sa", "Mixed Fr"]);
+  expect(await shown({ Tu: 0.9 })).toEqual([["Mixed", "01-12", "02-02"], weekly]);
+  // The best of its days decides the place, and the dates come in their own order.
+  expect(await shown({ Fr: 0.9, Tu: 0.7, Sa: 0.6 })).toEqual([["Mixed", "01-12", "01-23", "01-29", "02-02"], weekly]);
+  // The card is the one of its first date that fits.
+  const { feeds: [feed], moreCandidates } = await request({ Fr: 0.9 });
+  const [card] = (await tribeo.core.run("search", { ...JANUARY, from: "2027-01-29", to: "2027-01-29" }, token)).feeds[0]!.events;
+  expect([feed!.events, moreCandidates]).toEqual([[card], false]);
+});
+
+test("a date in the evening does not bring along one in the morning of the same weekday", async () => {
+  const provider = await tribeo.provider();
+  await tribeo.event({ title: "Yoga", ...at("12"), recurrence: { rhythm: "weekly", lastDay: "2027-01-26" } }, provider);
+  const [event] = (await tribeo.core.run("getMyEvents", {}, provider.token)).events;
+  const changes = [{
+    occurrenceId: event!.occurrences[1]!.occurrenceId, startsAt: "2027-01-19T09:00:00+01:00", endsAt: "2027-01-19T10:00:00+01:00",
+    venueName: "Testbar", location: { latitude: 53.551, longitude: 10.001 },
+  }];
+  const { movedIds } = await tribeo.core.run("checkOccurrenceChanges", { changes }, provider.token);
+  await tribeo.core.run("updateOccurrences", { changes, movedIds }, provider.token);
+  const { core } = withJudge({}, { judge: {
+    judgeEvents: async (_, events) => ({
+      judgments: events.map(({ startsAt }) => ({ fitsRequest: startsAt.getUTCHours() > 17 ? 0.9 : 0.1, noDislikes: 0.9 })),
+      provenance: { model: "test-1", judgedAt: JUDGED_AT, inputTokens: 1 },
+    }),
+    judgeCandidates: () => { throw new Error("not used"); },
+  } });
+  const token = await tribeo.user();
+  const { feeds: [feed] } = await core.run("judgeFeedRequest", REQUEST, token);
+  const dates = feed!.events.flatMap((card) => [card, ...card.moreDates]);
+  expect(dates.map(({ startsAt }) => startsAt.slice(8, 13))).toEqual(["12T19", "26T19"]);
+  // The app looks them up in the answer of the Search: every date must be there.
+  const searched = (await core.run("search", JANUARY, token)).feeds[0]!.events.flatMap((card) => [card, ...card.moreDates]).map(({ occurrenceId }) => occurrenceId);
+  for (const { occurrenceId } of dates) expect(searched).toContain(occurrenceId);
+});
+
+test("when there are more days and times than places, every Event is looked at first", async () => {
+  await mixed();
+  for (let i = 0; i < 48; i++) await tribeo.event({ title: `single ${i}`, ...at("30") });
+  const { core, calls } = withJudge();
+  const { feeds, moreCandidates } = await core.run("judgeFeedRequest", REQUEST, await tribeo.user());
+  expect([calls[0]!.events.length, feeds[0]!.events.length, moreCandidates]).toEqual([50, 49, true]);
+  expect(feeds[0]!.events[0]).toMatchObject({ title: "Mixed", moreDates: [{ startsAt: "2027-01-23T19:00:00.000Z" }] }); // Friday was not judged
+});
+
 test("the judge gets the same Events a Search shows, and only their text", async () => {
   await tribeo.event({ title: "shown", description: "Text", whoIsItFor: "alle" });
   await tribeo.event({ title: "women", openToGender: "female" });

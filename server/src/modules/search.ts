@@ -6,7 +6,8 @@ import { matchFeedRequest } from "../matching/feed-request.ts";
 import { JudgeError } from "../matching/judge.ts";
 import { MAX_EVENTS } from "../matching/questions.ts";
 import {
-  ACCEPTED, DISTANCE, EVENT_LIKED, type EventCard, HEADCOUNT, IS_ELIGIBLE, IS_FULL, PROVIDER_BLOCKED, PROVIDER_LIKED, readCards,
+  ACCEPTED, DISTANCE, EVENT_LIKED, type EventCard, HEADCOUNT, IS_ELIGIBLE, IS_FULL, PROVIDER_BLOCKED, PROVIDER_LIKED,
+  readSearchCards, type SearchCard, toSearchCard,
 } from "./event-card.ts";
 import { cursor, pageSize, toPage } from "./paging.ts";
 import { lockUser } from "./pairing-profile.ts";
@@ -15,7 +16,8 @@ import { CATEGORIES, CHILD_AGE_BANDS, day, GUEST_KINDS, MAX_FEED_REQUEST, text, 
 
 export interface CategoryFeed {
   category: (typeof CATEGORIES)[number];
-  events: EventCard[];
+  /** Each Event once. */
+  events: SearchCard[];
   /** Pass as `after`, together with this one category, to get the next page. null: no more. */
   nextCursor: string | null;
 }
@@ -29,28 +31,22 @@ const SearchInput = z.strictObject({
 const daysInOrder = (input: { from: string; to: string }) => input.to >= input.from;
 const DAYS_IN_ORDER = { path: ["to"], message: "Must not be before the first day" };
 
-/** The Events a Search may show, Liked Providers first, then soonest. The one filter for both queries below. */
-function findCandidates(
+/** The Events a Search may show, each once. The one filter for both queries below. */
+const findCandidates = (
   db: ClientBase, { userId, now, services }: Pick<Context<"user">, "userId" | "now" | "services">,
   { categories, from, to, after, limit }: z.output<typeof SearchInput> & { after?: z.output<typeof cursor>; limit: number },
-) {
-  return readCards(db, userId, services.images, {
-    where: `e.category = ANY ($2)
-      AND o.starts_at >= ($3::date::timestamp AT TIME ZONE '${TIME_ZONE}')
-      AND o.starts_at < (($4::date + 1)::timestamp AT TIME ZONE '${TIME_ZONE}')
-      AND o.starts_at > $5 AND o.cancelled_at IS NULL
-      AND e.language = ANY (u.languages)
-      AND ${DISTANCE} <= u.radius_km
-      AND ${IS_ELIGIBLE}
-      AND NOT ${PROVIDER_BLOCKED}
-      AND NOT ${IS_FULL}
-      AND ($6::uuid IS NULL
-           OR (NOT ${PROVIDER_LIKED}, o.starts_at, o.id) > (NOT $7::boolean, $8::timestamptz, $6::uuid))`,
-    orderBy: `NOT ${PROVIDER_LIKED}, o.starts_at, o.id`,
-    values: [categories, from, to, now, after?.occurrenceId ?? null, after?.providerLiked ?? null, after?.startsAt ?? null],
-    limit,
-  });
-}
+) => readSearchCards(db, userId, services.images, {
+  where: `e.category = ANY ($2)
+    AND o.starts_at >= ($3::date::timestamp AT TIME ZONE '${TIME_ZONE}')
+    AND o.starts_at < (($4::date + 1)::timestamp AT TIME ZONE '${TIME_ZONE}')
+    AND o.starts_at > $5 AND o.cancelled_at IS NULL
+    AND e.language = ANY (u.languages)
+    AND ${DISTANCE} <= u.radius_km
+    AND ${IS_ELIGIBLE}
+    AND NOT ${PROVIDER_BLOCKED}
+    AND NOT ${IS_FULL}`,
+  values: [categories, from, to, now], likedFirst: true, after, limit,
+});
 
 /** One Category Feed per picked category: soonest first, Events of Liked Providers on top. Nothing is stored. */
 export const search = query({
@@ -70,11 +66,11 @@ export const search = query({
   }),
 });
 
-/** How many Events one Feed Request looks at: as many as fit into one call. */
+/** How many entries of dayGroups one Feed Request looks at: as many as fit into one call. */
 const MAX_JUDGED = MAX_EVENTS;
 
 export interface JudgedFeeds {
-  /** One per picked category, only with the Events that fit, best fit first. Never paged: nextCursor is null. */
+  /** One per picked category, only with the Events and those of their dates that fit, best fit first. Never paged: nextCursor is null. */
   feeds: CategoryFeed[];
   /** "stand_in" compares words only and must be shown as such. */
   judgedBy: "stand_in" | "ai";
@@ -94,21 +90,47 @@ export const judgeFeedRequest = query({
   async run(context, input): Promise<JudgedFeeds> {
     const { services, transaction } = context;
     const found = await transaction((db) => findCandidates(db, context, { ...input, limit: MAX_JUDGED + 1 }));
-    const cards = new Map(found.slice(0, MAX_JUDGED).map((card) => [card.occurrenceId, card]));
+    const groups = dayGroups(found);
+    const entries = new Map(groups.slice(0, MAX_JUDGED).map((group) => [group[0]!.occurrenceId, group]));
 
-    const { ranked, provenance, judged } = await judge(context, input.text, cards);
+    const { ranked, provenance, judged } = await judge(context, input.text, new Map([...entries].map(([id, [first]]) => [id, first!])));
 
-    const fitting = ranked.map((id) => cards.get(id)!);
+    // An Event stands where its best dates put it, with all its dates that fit.
+    const events = new Map<string, EventCard[]>();
+    for (const id of ranked) {
+      const group = entries.get(id)!;
+      events.set(group[0]!.eventId, [...events.get(group[0]!.eventId) ?? [], ...group]);
+    }
+    const fitting = [...events.values()].map((dates) => toSearchCard(dates.sort((a, b) => a.startsAt < b.startsAt ? -1 : 1)));
     return {
       feeds: input.categories.map((category) => ({
         category, events: fitting.filter((card) => card.category === category), nextCursor: null,
       })),
       judgedBy: services.judgedBy,
-      moreCandidates: found.length > judged,
+      moreCandidates: groups.length > judged,
       provenance: provenance && { ...provenance, judgedAt: provenance.judgedAt.toISOString() },
     };
   },
 });
+
+const DAY_AND_TIME = new Intl.DateTimeFormat("en", { timeZone: TIME_ZONE, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/**
+ * What the judge reads of a date is its day and time, and words like "Saturday" or "in the evening" can fit one date
+ * of an Event and not another. So the dates of an Event with the same weekday and time are judged once, as the first
+ * of them. Every Event gets one entry before any gets a second.
+ */
+function dayGroups(cards: SearchCard[]): EventCard[][] {
+  const perEvent = cards.map(({ moreDates, ...card }) => {
+    const groups = new Map<string, EventCard[]>();
+    for (const date of [card, ...moreDates.map((date) => ({ ...card, ...date }))]) {
+      const key = DAY_AND_TIME.format(new Date(date.startsAt));
+      groups.set(key, [...groups.get(key) ?? [], date]);
+    }
+    return [...groups.values()];
+  });
+  const most = Math.max(0, ...perEvent.map((groups) => groups.length));
+  return Array.from({ length: most }, (_, i) => perEvent.flatMap((groups) => groups[i] ? [groups[i]] : [])).flat();
+}
 
 /** After this many calls that were too long, the texts are not the reason. */
 const MAX_TRIES = 4;
@@ -139,20 +161,17 @@ async function judge({ services, recordAiCall }: Context<"user">, feedRequest: s
   }
 }
 
-/** Upcoming Liked Events and upcoming Events of Liked Providers, soonest first. Full ones stay, marked full. */
+/** Upcoming Liked Events and upcoming Events of Liked Providers, each once, soonest first. Full dates stay, marked full. */
 export const getLikedFeed = query({
   access: "user",
   input: z.strictObject({ pageSize, after: cursor.optional() }),
-  run: ({ transaction, userId, now, services }, input): Promise<{ events: EventCard[]; nextCursor: string | null }> => transaction(async (db) => {
-    const cards = await readCards(db, userId, services.images, {
+  run: ({ transaction, userId, now, services }, input): Promise<{ events: SearchCard[]; nextCursor: string | null }> => transaction(async (db) => {
+    const cards = await readSearchCards(db, userId, services.images, {
       where: `(${EVENT_LIKED} OR ${PROVIDER_LIKED})
         AND o.starts_at > $2 AND o.cancelled_at IS NULL
         AND ${IS_ELIGIBLE}
-        AND NOT ${PROVIDER_BLOCKED}
-        AND ($3::uuid IS NULL OR (o.starts_at, o.id) > ($4::timestamptz, $3::uuid))`,
-      orderBy: "o.starts_at, o.id",
-      values: [now, input.after?.occurrenceId ?? null, input.after?.startsAt ?? null],
-      limit: input.pageSize + 1,
+        AND NOT ${PROVIDER_BLOCKED}`,
+      values: [now], likedFirst: false, after: input.after, limit: input.pageSize + 1,
     });
     return toPage(cards, input.pageSize);
   }),

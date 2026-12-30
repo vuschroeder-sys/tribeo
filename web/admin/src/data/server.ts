@@ -45,6 +45,7 @@ export function createServerApi(address: string, send: typeof fetch = (...input)
         throw error;
       }
     },
+    requestPasswordReset: command("requestPasswordReset"),
     async confirmSecondFactor() { throw new ApiError("not_ready", "The server has no second step yet."); },
 
     getReports: query("getReports"), getReport: query("getReport"), getEvents: query("getEvents"), getEvent: query("getEvent"),

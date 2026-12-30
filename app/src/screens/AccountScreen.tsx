@@ -39,6 +39,7 @@ export function AccountScreen({ account, onBack }: { account: Account; onBack: (
   const deleteAll = () => run("deletion", () => account.deleteUser({ password }));
   const alert = !!problem && <T as="strong" accessibilityRole="alert">{problem}</T>;
   const saved = hasFile && !problem && <T as="label" aria-live="polite">{t("account.saved")}</T>;
+  const offersFile = account.canExport && !hasFile;
   const saveTitle = t(busyWith === "export" ? "common.oneMoment" : "account.save");
 
   return (
@@ -50,12 +51,14 @@ export function AccountScreen({ account, onBack }: { account: Account; onBack: (
           <Field label={t("signIn.password")} hint={t("account.passwordHint")} value={password} onChange={setPassword} secureTextEntry autoCapitalize="none"
             autoComplete="current-password" maxLength={200} />
           {!isAsking && alert}
-          <View style={styles.card}>
-            <T as="heading">{t("account.saveTitle")}</T>
-            <T>{t("account.saveText")}</T>
-            <Button title={saveTitle} disabled={!isReady} onPress={save} />
-            {!isAsking && saved}
-          </View>
+          {account.canExport && (
+            <View style={styles.card}>
+              <T as="heading">{t("account.saveTitle")}</T>
+              <T>{t("account.saveText")}</T>
+              <Button title={saveTitle} disabled={!isReady} onPress={save} />
+              {!isAsking && saved}
+            </View>
+          )}
           <View style={styles.card}>
             <T as="heading">{t("account.deleteTitle")}</T>
             <T>{t("account.deleteText")}</T>
@@ -71,10 +74,10 @@ export function AccountScreen({ account, onBack }: { account: Account; onBack: (
           <T>{t("account.forGood")}</T>
           <T>{t("account.messagesStay")}</T>
           <T>{t("account.providerStays")}</T>
-          {!hasFile && <T as="strong">{t("account.notSaved")}</T>}
+          {offersFile && <T as="strong">{t("account.notSaved")}</T>}
           {saved}
           {alert}
-          {!hasFile && <Chip label={saveTitle} disabled={!isReady} onPress={save} />}
+          {offersFile && <Chip label={saveTitle} disabled={!isReady} onPress={save} />}
           <Button title={t("account.keep")} onPress={() => setIsAsking(false)} />
           <TextButton label={t(busyWith === "deletion" ? "common.oneMoment" : "account.deleteForGood")} onPress={deleteAll} />
         </Sheet>

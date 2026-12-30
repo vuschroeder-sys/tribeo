@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppState, Pressable, View } from "react-native";
-import { type AttendanceAnswer, type OpenQuestion, STARS, type Stars } from "../data/api";
+import { ApiError, type AttendanceAnswer, type OpenQuestion, STARS, type Stars } from "../data/api";
 import { useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
 import { dayOfMoment } from "../dateTexts";
@@ -36,7 +36,7 @@ export function AttendanceQuestion() {
   );
 }
 
-function Question({ question: { occurrenceId, eventTitle, startsAt, providerName }, onAnswered, onClose }: {
+function Question({ question: { occurrenceId, eventTitle, startsAt, providerName, canRate }, onAnswered, onClose }: {
   question: OpenQuestion; onAnswered: () => void; onClose: () => void;
 }) {
   const { run } = useStore();
@@ -47,7 +47,10 @@ function Question({ question: { occurrenceId, eventTitle, startsAt, providerName
   const answer = async (given: AttendanceAnswer) => {
     if (isSending) return;
     setIsSending(true);
-    const refusal = await run((api) => api.answerAttendance({ occurrenceId, ...given }));
+    const refusal = await run((api) => api.answerAttendance({ occurrenceId, ...given }).catch((error) => {
+      // The first answer arrived, only the word of it was lost.
+      if (!(error instanceof ApiError && error.reason === "already_answered")) throw error;
+    }));
     setIsSending(false);
     setProblem(refusal);
     if (!refusal) onAnswered();
@@ -59,9 +62,9 @@ function Question({ question: { occurrenceId, eventTitle, startsAt, providerName
     return (
       <Sheet title={t("attendance.ask")} onClose={onClose}>
         {about}
-        <T>{t("attendance.why")}</T>
+        {canRate && <T>{t("attendance.why")}</T>}
         {alert}
-        <Button title={t("attendance.yes")} onPress={() => setWasThere(true)} />
+        <Button title={t("attendance.yes")} onPress={() => (canRate ? setWasThere(true) : answer({ went: true }))} />
         <Button title={t("attendance.no")} onPress={() => answer({ went: false })} />
         <TextButton label={t("attendance.dontAsk")} onPress={() => answer({ went: null })} />
       </Sheet>

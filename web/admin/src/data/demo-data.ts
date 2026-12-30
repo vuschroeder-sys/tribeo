@@ -142,7 +142,7 @@ export const demoReports = (): StoredReport[] => [
   },
   {
     ...open, reportId: "r-88", ...aboutSomeoneGone, reason: "spam", filedAt: at(-12, "19:20"), reporterLogin: "login-samir", description: "Verkauft Nahrungsergänzung im Chat.",
-    resolvedAt: at(-11, "09:05"), resolvedBy: DEMO_ADMIN.name, outcome: "The person has deleted the account.",
+    resolvedAt: at(-11, "09:05"), resolvedBy: "Tribeo", outcome: "The person has deleted their account.",
   },
   {
     ...open, reportId: "r-86", ...about("ida"), reason: "harassment", filedAt: at(-24, "20:31"), reporterLogin: "login-lotte", description: "Sie beschimpft mich im Chat vor allen.",

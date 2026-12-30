@@ -28,6 +28,7 @@ export const operations = {
   getMyProvider: accounts.getMyProvider,
   updateProvider: accounts.updateProvider,
   deleteProvider: accounts.deleteProvider,
+  deleteUser: accounts.deleteUser,
   publishEvent: events.publishEvent,
   getMyEvents: events.getMyEvents,
   updateEvent: events.updateEvent,

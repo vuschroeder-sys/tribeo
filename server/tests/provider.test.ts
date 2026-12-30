@@ -16,7 +16,7 @@ const refused = (action: Promise<unknown>, reason: string) => expect(action).rej
 const myEvent = async (eventId: string) => (await run("getMyEvents", {})).events.find((event) => event.eventId === eventId)!;
 const image = { data: JPEG.toString("base64"), alt: "Picture" };
 const count = async (table: string) => (await tribeo.pool.query(`SELECT 1 FROM ${table}`)).rowCount;
-const notices = async (token: string) => (await run("getNotices", {}, token)).notices.map((notice) => notice.eventTitle);
+const notices = async (token: string) => (await run("getNotices", {}, token)).notices.map((notice) => notice.kind === "reported_person_left" ? null : notice.eventTitle);
 const { startsAt, endsAt, venueName, location, ...FACTS } = QUIZ;
 const ADDRESS = { address: "Weg 1, 20095 Hamburg" };
 const WEEKLY = { rhythm: "weekly", lastDay: "2027-01-24" } as const;
@@ -50,7 +50,7 @@ test("a Provider without a User account goes with the whole Login, and those who
   const other = await tribeo.event({ title: "Elsewhere" });
   const user = await tribeo.user();
   for (const id of [occurrenceId, other.occurrenceId]) await run("acceptEvent", { occurrenceId: id }, user);
-  await run("deleteProvider", {});
+  await run("deleteProvider", { password: PASSWORD });
   await refused(run("getMyProvider", {}), "not_signed_in");
   expect(await notices(user)).toEqual(["Quiz"]);
   expect((await run("getCalendar", {}, user)).entries).toHaveLength(1);
@@ -65,13 +65,13 @@ test("a User account at the same Login stays when the Provider account is delete
   await tribeo.event({ title: "Mine", image }, { token });
   const { occurrenceId } = await tribeo.event({ title: "Theirs" }, owner);
   await run("acceptEvent", { occurrenceId }, token);
-  await run("deleteProvider", {}, token);
+  await run("deleteProvider", { password: PASSWORD }, token);
   await tribeo.core.runScheduled("removeLeftovers");
   expect(await run("getMyProvider", {}, token)).toBeNull();
   expect((await run("getCalendar", {}, token)).entries).toHaveLength(1);
   expect([await count("tribeo.events"), await count("local_stand_in.images")]).toEqual([1, 0]);
   await tribeo.core.run("signIn", { email, password: PASSWORD });
-  await refused(run("deleteProvider", {}, token), "provider_account_required");
+  await refused(run("deleteProvider", { password: PASSWORD }, token), "provider_account_required");
 });
 
 // Publishing and reading ------------------------------------------------------
@@ -252,7 +252,7 @@ test("a User account added while the Provider account is being deleted stays", a
   const loginId = await tribeo.services.signIn.verify(owner.token);
   await during(
     `INSERT INTO tribeo.users (login_id, gender, year_of_birth, languages, town_id, radius_km, declared_adult_at)
-     SELECT $1, 'female', 1990, '{de}', id, 10, now() FROM tribeo.towns LIMIT 1`, [loginId], () => run("deleteProvider", {}));
+     SELECT $1, 'female', 1990, '{de}', id, 10, now() FROM tribeo.towns LIMIT 1`, [loginId], () => run("deleteProvider", { password: PASSWORD }));
   expect([await count("tribeo.users"), await run("getMyProvider", {})]).toEqual([1, null]);
 });
 
@@ -438,7 +438,7 @@ test("a Provider and an Admin who act at the same moment wait for each other ins
   const changes = await unchanged(eventId, { startsAt: "2027-01-10T20:30:00+01:00" });
   const work = {
     cancelOccurrence: () => run("cancelOccurrence", { occurrenceId }), cancelEvent: () => run("cancelEvent", { eventId }),
-    updateOccurrences: () => run("updateOccurrences", { changes, movedIds: [occurrenceId] }), deleteProvider: () => run("deleteProvider", {}),
+    updateOccurrences: () => run("updateOccurrences", { changes, movedIds: [occurrenceId] }), deleteProvider: () => run("deleteProvider", { password: PASSWORD }),
   };
   const outcomes = { cancelOccurrence: "ok", cancelEvent: "ok", updateOccurrences: "not_upcoming", deleteProvider: "ok" };
   for (const [name, act] of Object.entries(work)) {

@@ -119,7 +119,7 @@ function PairCard({ pair, onOpenChat, onAddPhoto }: { pair: Meeting["pair"]; onO
   }
   return (
     <View style={styles.card} aria-live="polite">
-      {pair.state === "looking" && !!pair.endedWith && <T style={onOrange}>{t("meet.hasEnded", { name: pair.endedWith })}</T>}
+      {pair.state === "looking" && !!pair.endedWith && <T style={onOrange}>{pair.endedWith.firstName ? t("meet.hasEnded", { name: pair.endedWith.firstName }) : t("meet.hasEndedNoName")}</T>}
       <T as="heading" style={onOrange}>{t("meet.noMatch")}</T>
       <T style={onOrange}>{t("meet.noMatchText")}</T>
     </View>

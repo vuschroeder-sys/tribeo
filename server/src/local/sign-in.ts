@@ -92,10 +92,15 @@ export class LocalSignIn implements SignInService {
   }
 
   async reset(resetToken: string, password: string) {
-    // One statement again. Of two uses at once the second waits for the row of the token and then finds it gone.
+    // One statement again. Of two links used at once, the second waits for the account and then finds its token gone.
     const { rows } = await this.#pool.query(
-      `WITH used AS (
-         DELETE FROM local_stand_in.tokens WHERE token_hash = $1 AND purpose = 'reset' AND expires_at > now() RETURNING login_id
+      `WITH held AS MATERIALIZED (
+         SELECT login_id FROM local_stand_in.accounts
+         WHERE login_id = (SELECT login_id FROM local_stand_in.tokens WHERE token_hash = $1) FOR UPDATE
+       ), used AS (
+         DELETE FROM local_stand_in.tokens
+         WHERE token_hash = $1 AND purpose = 'reset' AND expires_at > now() AND login_id IN (SELECT login_id FROM held)
+         RETURNING login_id
        ), changed AS (
          UPDATE local_stand_in.accounts SET password_hash = $2 WHERE login_id IN (SELECT login_id FROM used) RETURNING login_id
        ), ended AS (
@@ -117,6 +122,11 @@ export class LocalSignIn implements SignInService {
     if (!rows[0] || !matches) return null;
     const { token, expiresAt } = await this.#issue(rows[0].login_id, "access", 30 * 24 * HOUR);
     return { loginId: rows[0].login_id, accessToken: token, expiresAt };
+  }
+
+  async isPassword(loginId: string, password: string) {
+    const { rows } = await this.#pool.query("SELECT password_hash FROM local_stand_in.accounts WHERE login_id = $1 AND confirmed", [loginId]);
+    return Boolean(rows[0]) && passwordMatches(password, rows[0].password_hash);
   }
 
   async verify(accessToken: string) {

@@ -63,8 +63,8 @@ export interface MeetingProfile {
 
 export type PairState =
   | { state: "off" }
-  /** `endedWith`: the Pair before this search ended. Why is never said. */
-  | { state: "looking"; endedWith: string | null }
+  /** `endedWith`: the Pair before this search ended. Why is never said. firstName null: the account is deleted. */
+  | { state: "looking"; endedWith: { firstName: string | null } | null }
   | { state: "nobody_fits" }
   /** Pairing is on, but waits: Tribeo has removed the User's photo. The reason is in an email, and the app does not know it. */
   | { state: "photo_missing" }

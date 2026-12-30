@@ -50,8 +50,7 @@ export async function eraseEvent(db: ClientBase, eventId: string, now: Date) {
 
 /**
  * Deletes a Login with both its accounts and everything they own. What the User wrote in Event Chats
- * stays without a name until those are deleted. The caller holds a lock on the Login. Someone who
- * deletes their own account will need the same, plus closing the open Reports against them.
+ * stays without a name until those are deleted. The caller holds a lock on the Login.
  */
 export async function eraseLogin(db: ClientBase, loginId: string, now: Date) {
   const { rows: [user] } = await db.query<{ id: string }>("SELECT id FROM tribeo.users WHERE login_id = $1 FOR NO KEY UPDATE", [loginId]);
@@ -65,6 +64,32 @@ export async function eraseLogin(db: ClientBase, loginId: string, now: Date) {
   );
   if (user) await deleteJudgments(db, user.id);
   await db.query("DELETE FROM tribeo.logins WHERE id = $1", [loginId]);
+}
+
+/**
+ * Somebody deletes their own User account. What they wrote in Event Chats stays without a name; an open Pair ends, so
+ * that the other one can be paired anew. Without a Provider account the whole Login goes. The caller holds a lock on it.
+ */
+export async function eraseUser(db: ClientBase, loginId: string, now: Date) {
+  // Open Reports about the person are closed, and whoever filed them learns why.
+  const { rows: closed } = await db.query(
+    `UPDATE tribeo.reports SET resolved_at = $2, resolved_by = 'Tribeo', outcome = 'The person has deleted their account.'
+     WHERE login_id = $1 AND resolved_at IS NULL RETURNING reporter_login_id AS reporter`, [loginId, now]);
+  await db.query(
+    "INSERT INTO tribeo.notices (user_id, kind, created_at) SELECT id, 'reported_person_left', $2 FROM tribeo.users WHERE login_id = ANY ($1)",
+    [closed.map(({ reporter }) => reporter), now]);
+  // The reason for keeping their address ends with the account.
+  await db.query("DELETE FROM tribeo.statements WHERE kind = 'photo' AND login_id = $1", [loginId]);
+
+  const { rowCount: hasProvider } = await db.query("SELECT 1 FROM tribeo.providers WHERE login_id = $1", [loginId]);
+  if (!hasProvider) return eraseLogin(db, loginId, now);
+  const { rows: [user] } = await db.query<{ id: string }>("SELECT id FROM tribeo.users WHERE login_id = $1 FOR NO KEY UPDATE", [loginId]);
+  await cancel(db, [], now, { userId: user!.id });
+  await db.query(
+    "INSERT INTO tribeo.leftovers SELECT 'photo', photo_path FROM tribeo.users WHERE id = $1 AND photo_path IS NOT NULL ON CONFLICT DO NOTHING", [user!.id]);
+  await deleteJudgments(db, user!.id);
+  await db.query("UPDATE tribeo.reports SET reporter_login_id = NULL WHERE reporter_login_id = $1", [loginId]);
+  await db.query("DELETE FROM tribeo.users WHERE id = $1", [user!.id]);
 }
 
 /** Deletes only the Provider account, with all its Events. The caller holds a lock on the Login. */

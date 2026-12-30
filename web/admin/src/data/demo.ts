@@ -55,6 +55,7 @@ export function createDemoApi(pause = 120): Api {
       challenge = "demo-challenge";
       return { challenge };
     },
+    async requestPasswordReset() { return {}; },
     async confirmSecondFactor(input) {
       if (!challenge || input.challenge !== challenge) throw new ApiError("not_signed_in", "Please start again with your password.");
       if (input.code !== DEMO_ADMIN.code) throw new ApiError("wrong_code", "This code is wrong or no longer valid.");
@@ -175,7 +176,7 @@ export function createDemoApi(pause = 120): Api {
   };
 
   // Like the server: nothing works before both steps of the sign-in, and every answer takes a moment.
-  const isOpen = new Set(["signInAdmin", "confirmSecondFactor"]);
+  const isOpen = new Set(["signInAdmin", "confirmSecondFactor", "requestPasswordReset"]);
   return Object.fromEntries(Object.entries(operations).map(([name, run]) => [name, async (input: never) => {
     if (pause) await new Promise((done) => setTimeout(done, pause));
     if (!admin && !isOpen.has(name)) throw new ApiError("not_signed_in", "Please sign in first.");

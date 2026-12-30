@@ -124,7 +124,11 @@ export interface SeriesAnswer {
 }
 
 /** An Accepted Event that is over, and that the User has not said anything about yet. */
-export interface OpenQuestion { occurrenceId: string; eventTitle: string; startsAt: string; providerName: string }
+export interface OpenQuestion {
+  occurrenceId: string; eventTitle: string; startsAt: string; providerName: string;
+  /** false: rated this Event at another date already, or publishes it. Then only whether the User went is asked. */
+  canRate: boolean;
+}
 export const STARS = [1, 2, 3, 4, 5] as const;
 export type Stars = (typeof STARS)[number];
 /** null: does not want to say. Whatever the answer, the question never comes again, and stars cannot be changed. */
@@ -200,8 +204,8 @@ export interface Account {
   requestPasswordReset(input: { email: string }): Promise<{}>;
   signIn(input: { email: string; password: string }): Promise<void>;
   signOut(): void;
-  /** Whether the server can do the next two. */
-  canLeave: boolean;
+  /** Whether the User can download their data. */
+  canExport: boolean;
   /** Everything Tribeo holds about the User, with the photo in it. */
   exportMyData(input: { password: string }): Promise<object>;
   /** For good. Signs out; a Provider account of the same Login stays. */

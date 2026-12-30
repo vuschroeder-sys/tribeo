@@ -30,8 +30,7 @@ type ServerMessage = Omit<Message, "from"> & { from: ServerPerson | null };
 type ServerChatSummary = Omit<ChatSummary, "pairedWith" | "lastMessage"> & { pairedWith: ServerPerson | null; lastMessage: ServerMessage | null };
 type ServerChat = ServerChatSummary & { messages: ServerMessage[]; nextCursor: string | null; memberCount: number };
 type ServerMeeting = Omit<Meeting, "pair"> & {
-  pair: Exclude<PairState, { state: "paired" | "looking" }>
-    | { state: "looking"; endedWith: { firstName: string | null } | null }
+  pair: Exclude<PairState, { state: "paired" }>
     | (Omit<Extract<PairState, { state: "paired" }>, "person"> & { person: ServerPerson });
 };
 /** The largest page the server gives. */
@@ -129,8 +128,8 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
       }
     },
     signOut: () => become("signed_out"),
-    // The server does not have these two yet.
-    canLeave: false,
+    // The server does not have this one yet.
+    canExport: false,
     exportMyData: (input) => query("exportMyData", input),
     async deleteUser(input) {
       await command("deleteUser")(input);
@@ -219,11 +218,7 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
       const meeting = await query<ServerMeeting | null>("getMeeting", input);
       if (!meeting) return null;
       const { pair } = meeting;
-      return {
-        ...meeting,
-        pair: pair.state === "paired" ? { ...pair, person: toPerson(pair.person) }
-          : pair.state === "looking" ? { state: "looking", endedWith: pair.endedWith && nameOf(pair.endedWith) } : pair,
-      };
+      return { ...meeting, pair: pair.state === "paired" ? { ...pair, person: toPerson(pair.person) } : pair };
     },
     setIntents: command("setIntents"),
     leaveEventChat: command("leaveEventChat"),

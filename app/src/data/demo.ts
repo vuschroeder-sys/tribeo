@@ -49,7 +49,7 @@ const isEligible = ({ event, startsAt }: Occurrence) => {
 
 /** What the User has answered or is being asked, and the stars given to each Provider. */
 const asked = new Map<string, "open" | "answered">();
-const starsGiven: { provider: keyof typeof demoProviders; stars: Stars }[] = [];
+const starsGiven: { eventId: string; provider: keyof typeof demoProviders; stars: Stars }[] = [];
 /** Below this many ratings no average is shown (SPEC.md, Attendance and Ratings). */
 const FEWEST_RATINGS = 3;
 function ratingOf(provider: keyof typeof demoProviders): EventCard["provider"]["rating"] {
@@ -217,13 +217,16 @@ export const demoApi: Api = {
     return {
       questions: [...asked].filter(([, state]) => state === "open").map(([occurrenceId]) => {
         const { event, startsAt } = find(occurrenceId);
-        return { occurrenceId, eventTitle: event.title, startsAt, providerName: demoProviders[event.provider].name };
+        return { occurrenceId, eventTitle: event.title, startsAt, providerName: demoProviders[event.provider].name, canRate: !starsGiven.some(({ eventId }) => eventId === event.id) };
       }),
     };
   },
   async answerAttendance({ occurrenceId, ...answer }) {
     asked.set(occurrenceId, "answered");
-    if (answer.went && answer.stars) starsGiven.push({ provider: find(occurrenceId).event.provider, stars: answer.stars });
+    if (answer.went && answer.stars) {
+      const { event } = find(occurrenceId);
+      starsGiven.push({ eventId: event.id, provider: event.provider, stars: answer.stars });
+    }
     return {};
   },
   demoDayAfter() {

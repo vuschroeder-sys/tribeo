@@ -7,6 +7,7 @@ import { daysOf } from "./recurrence.ts";
 /** Stands in for the server. Everything stays in the memory of this page and is gone after a reload. */
 export function createDemoApi(pause = 120, wanted: InterfaceLanguage = "en"): Api {
   let signedIn = false;
+  let password = "";
   /** An address registered in this visit. It gets an empty Provider account of its own. */
   let registered: string | null = null;
   let provider: MyProvider | null = demoProvider();
@@ -62,21 +63,22 @@ export function createDemoApi(pause = 120, wanted: InterfaceLanguage = "en"): Ap
 
   const operations: Api = {
     async registerLogin({ email, interfaceLanguage: chosen }) { [registered, interfaceLanguage] = [email.trim().toLowerCase(), chosen]; return {}; },
+    async requestPasswordReset() { return {}; },
     async setInterfaceLanguage({ interfaceLanguage: chosen }) { interfaceLanguage = chosen; return {}; },
     async confirmEmail() { return {}; },
-    async signIn({ email, password }) {
+    async signIn({ email, password: typed }) {
       const address = email.trim().toLowerCase();
       if (address === registered && address !== DEMO_LOGIN.email) {
         [provider, events, statements] = [null, [], []];
-      } else if (address === NEW_PROVIDER_LOGIN.email && password === NEW_PROVIDER_LOGIN.password) {
+      } else if (address === NEW_PROVIDER_LOGIN.email && typed === NEW_PROVIDER_LOGIN.password) {
         [provider, events, statements] = [newProvider(), [], []];
-      } else if (address !== DEMO_LOGIN.email || password !== DEMO_LOGIN.password) {
+      } else if (address !== DEMO_LOGIN.email || typed !== DEMO_LOGIN.password) {
         throw new ApiError("wrong_credentials");
       } else {
         // The demo Provider starts afresh, also after it was deleted.
         if (!provider || provider.providerId !== demoProvider().providerId) [provider, events, statements] = [demoProvider(), demoEvents(), demoStatements()];
       }
-      signedIn = true;
+      [signedIn, password] = [true, typed];
       return { accessToken: "demo", expiresAt: new Date(Date.now() + 3_600_000).toISOString(), interfaceLanguage: interfaceLanguage ?? wanted };
     },
     async registerProvider(details) {
@@ -102,7 +104,11 @@ export function createDemoApi(pause = 120, wanted: InterfaceLanguage = "en"): Ap
 
     async getMyProvider() { return provider; },
     async updateProvider(details) { if (provider) provider = { ...provider, ...details }; return {}; },
-    async deleteProvider() { [provider, events, statements, signedIn] = [null, [], [], false]; return {}; },
+    async deleteProvider({ password: typed }) {
+      if (typed !== password) throw new ApiError("wrong_password");
+      [provider, events, statements, signedIn] = [null, [], [], false];
+      return {};
+    },
     async getMyEvents() { return { events }; },
     async updateEvent({ eventId, image, ...texts }) {
       const { occurrences, image: old } = eventWith(eventId);
@@ -153,7 +159,7 @@ export function createDemoApi(pause = 120, wanted: InterfaceLanguage = "en"): Ap
   };
 
   // Like the server: nothing but registering and signing in works without a sign-in, and every answer takes a moment.
-  const open = new Set(["registerLogin", "confirmEmail", "signIn"]);
+  const open = new Set(["registerLogin", "confirmEmail", "signIn", "requestPasswordReset"]);
   return Object.fromEntries(Object.entries(operations).map(([name, run]) => [name, async (input: never) => {
     if (pause) await new Promise((done) => setTimeout(done, pause));
     if (!signedIn && !open.has(name)) throw new ApiError("not_signed_in");

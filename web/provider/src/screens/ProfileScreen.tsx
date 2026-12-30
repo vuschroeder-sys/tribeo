@@ -3,7 +3,7 @@ import { checkProvider, ProviderFields, providerDraftOf, type ProviderProblems, 
 import { acceptedIn, upcomingOf } from "../events.ts";
 import { type Message, message, t } from "../i18n.ts";
 import { useData, useStore } from "../store.tsx";
-import { Alert, Button, Confirm, focusFirstProblem, PageTitle } from "../ui.tsx";
+import { Alert, Button, Confirm, focusFirstProblem, PageTitle, TextField } from "../ui.tsx";
 
 export function ProfileScreen() {
   const { provider, events } = useData();
@@ -13,6 +13,9 @@ export function ProfileScreen() {
   const [refusal, setRefusal] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [passwordProblem, setPasswordProblem] = useState<Message | undefined>();
+  const passwordField = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
 
   const save = async () => {
@@ -26,10 +29,14 @@ export function ProfileScreen() {
     if (!problem) { goAndTell(message("profile.saved"), "profile"); window.scrollTo(0, 0); }
   };
   const upcoming = events.flatMap(upcomingOf);
+  const refusePassword = (text: Message) => { setPasswordProblem(text); focusFirstProblem(passwordField.current); return null; };
+  const closeDialog = () => { setDeleting(false); setPassword(""); setPasswordProblem(undefined); };
   const remove = async () => {
+    if (!password) return refusePassword(message("problem.passwordMissing"));
     // Reading the data again afterwards is refused, since nobody is signed in any more.
     let isDone = false;
-    const problem = await run(async (api) => { await api.deleteProvider({}); isDone = true; });
+    const problem = await run(async (api) => { await api.deleteProvider({ password }); isDone = true; });
+    if (problem?.key === "refusal.wrong_password") return refusePassword(problem);
     if (!isDone) return problem;
     signOut();
     goAndTell(message("profile.deleted"), "");
@@ -51,9 +58,12 @@ export function ProfileScreen() {
         <Button look="line" onClick={() => setDeleting(true)}>{t("profile.delete")}</Button>
       </section>
       {deleting && (
-        <Confirm title={t("profile.ask")} action={t("profile.forGood")} keep={t("profile.keep")} onConfirm={remove} onClose={() => setDeleting(false)}>
+        <Confirm title={t("profile.ask")} action={t("profile.forGood")} keep={t("profile.keep")} onConfirm={remove} onClose={closeDialog}>
           <p>{!upcoming.length ? t("profile.noUpcoming") : t(acceptedIn(upcoming) ? "profile.cancelsAndTells" : "profile.cancels", { count: upcoming.length })} {t("profile.lost")}</p>
           <p>{t("event.forGood")}</p>
+          <div ref={passwordField}>
+            <TextField label={t("profile.password")} hint={t("profile.passwordHint")} type="password" autoComplete="current-password" problem={passwordProblem} value={password} onText={(text) => { setPassword(text); setPasswordProblem(undefined); }} />
+          </div>
         </Confirm>
       )}
     </>

@@ -90,6 +90,16 @@ test("of one link used many times at once, one password wins and stays", async (
   await run("signIn", { email, password: `password number ${winners[0]}` });
 });
 
+test("of several links of one Login used at once, one wins and the others are simply no longer valid", async () => {
+  for (let round = 0; round < 15; round++) {
+    const { email } = await someone();
+    const links = [await askFor(email), await askFor(email), await askFor(email)];
+    const outcomes = await Promise.all(links.map((token, i) => run("resetPassword", { token, password: `password number ${i}` }).then(() => "won", (error) => error.reason ?? error.message)));
+    expect(outcomes.toSorted()).toEqual(["link_not_valid", "link_not_valid", "won"]);
+    await run("signIn", { email, password: `password number ${outcomes.indexOf("won")}` });
+  }
+}, 20_000);
+
 test("the two kinds of links cannot stand in for each other, nor can an access token", async () => {
   const { email, token: access } = await someone();
   const reset = await askFor(email);

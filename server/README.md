@@ -68,6 +68,11 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - An Event comes once in each Category Feed and in the Liked Feed, as the first of its dates that fits, with the others in `moreDates`. A date must fit by itself: its place, whether it is full, whether it is over. A Feed Request judges each weekday and start time of an Event once, by its first date, and keeps only the dates that fit: "am Samstag" finds the Saturday of a series and leaves out its Tuesday. Words about single days, such as "am 17." or "Ende Januar", are judged by that first date too; for that there is the date range.
 - Pages follow the first fitting date of an Event. If that changes between two pages, the Event can come twice; if it moves to before the place already reached, for example because somebody withdraws from an earlier full date, it is missing until the next Search.
 
+## Deleting an account
+
+- `deleteUser` and `deleteProvider` ask for the password again (`wrong_password`) and act at once, for good. Each leaves the other account at the same Login alone; with the last one the Login goes.
+- With a User account goes everything about the person. What they wrote in Event Chats stays without a name until those are deleted. An open Pair ends at once, and Tribeo looks for a new one for the other person. Open Reports about them are closed, and whoever filed them reads that the person has left (`reported_person_left`).
+
 ## Forgotten passwords
 
 - `requestPasswordReset` answers `{}` for every address. Whether there is a confirmed Login, the link and the email all come after the answer, so neither its content nor its duration tells who uses Tribeo.
@@ -89,7 +94,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Deleting a Login needs one of four grounds: criminal conduct, being under 18, a false identity or a sexually explicit photo. There are no Warnings, and Tribeo does not judge harassment between Users; for that there are Blocks.
 - Deleting a Login, an Event or a date needs a Statement of Reasons, saved in the same step. For a Login it goes out by email; for the rest the Provider reads it with `getStatementsOfReasons`.
 - `src/modules/deletion.ts` holds what a deletion takes along. What outside services must delete, sign-in accounts and pictures, is noted in `leftovers` first, and only the clock passes it on, so a deleted sign-in account is gone within about a minute.
-- `removePhoto` takes away only a User's photo, when it is not allowed but no ground for deleting the Login. The reason goes out by email, the picture is deleted for good, and Pairing waits for a new photo (`photo_missing`). Nothing stops the person from putting the same picture up again; until a program checks new photos, an Admin has to look again. When somebody deletes their own account, which is not built yet, the Statement about the photo is meant to go with it; that is a question for the lawyer.
+- `removePhoto` takes away only a User's photo, when it is not allowed but no ground for deleting the Login. The reason goes out by email, the picture is deleted for good, and Pairing waits for a new photo (`photo_missing`). Nothing stops the person from putting the same picture up again; until a program checks new photos, an Admin has to look again. When somebody deletes their own account, the Statement about the photo goes with it; the lawyer has to confirm that.
 - Resolved Reports and Statements about people are deleted after six months (`KEPT` in `src/modules/values.ts`). The lawyer has to confirm both.
 - An Admin Login has no other account. `npm run create-admin -- ada@example.com "Ada Admin"` makes one and prints its password; there is no other way. The made-up data has `admin@made-up.example`.
 
@@ -125,7 +130,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Emails go out after the answer, so neither their duration nor a failure shows who is registered. But they wait only in memory, and each is given up after 10 seconds. Use a queue that survives a restart and does not depend on the finished request: on Cloud Run with request-based billing, access to the processor is ["disabled or severely limited"](https://cloud.google.com/run/docs/tips/general) once a request is answered, so emails could be delayed or lost.
 - Starting a Login takes slightly different work for known and unknown addresses. Do that after the answer as well.
 - The tokens for confirming and for a new password are in the web address, so request logs could contain working links. Keep it out of them.
-- There is no limit yet on emails per address and per sender, confirmation and new passwords alike, nor on sign-in attempts.
+- There is no limit yet on emails per address and per sender, confirmation and new passwords alike, nor on sign-in attempts or on wrong passwords when one is asked for again.
 - There is no limit on Feed Requests per User either. Each one costs money.
 - Event images can be opened by anyone who knows their long random address. That is fine because every User may see them. Users' photos must stay in a storage only the core can read.
 - An address of a User's photo works for anyone who has it, for up to 30 minutes and only while both people are in the chat. Keep these addresses out of request logs.
@@ -137,7 +142,6 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Someone who opens small slow uploads again and again can still take the five places for large ones. A limit per Login over time must end that.
 - The questions put to the judge for Pairing are a proposal and have not been tried on Jev. The privacy notice must name the Pairing Profile as something it reads.
 - Memberships from the launch phase have no end. Before a price is switched on, they need one.
-- Users cannot delete their own account yet, only Providers can. `eraseLogin` in `src/modules/deletion.ts` does most of it. `SPEC.md` wants open Reports against them to be closed; now they stay open, also when a Provider goes.
 - Tribeo's own programs show messages to nobody but the members of a chat, but whoever can read the database can read them. Give that access to as few people as possible, and to no Admin.
 - The database's own log must not contain messages. PostgreSQL writes a refused row in full, and with [`log_min_duration_statement`](https://www.postgresql.org/docs/current/runtime-config-logging.html) slow commands with their values. Set `log_error_verbosity = terse` and `log_parameter_max_length = 0`, and check that Supabase allows both; the first is the one that matters most. Backups contain the messages of the chats that existed at that time.
 - There is no limit on calls to the geocoder: publishing makes one, correcting a long series up to 110. Set one before a geocoder is used that costs money.

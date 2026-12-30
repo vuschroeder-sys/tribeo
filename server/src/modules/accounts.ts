@@ -2,8 +2,9 @@ import type { ClientBase } from "pg";
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command, query } from "../core/operation.ts";
+import type { Services } from "../core/services.ts";
 import { INTERFACE_LANGUAGES, type InterfaceLanguage, textsIn } from "../texts/index.ts";
-import { eraseLogin, eraseProvider } from "./deletion.ts";
+import { eraseLogin, eraseProvider, eraseUser } from "./deletion.ts";
 import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_KM, text } from "./values.ts";
 
 /**
@@ -200,6 +201,14 @@ export const updateProvider = command({
   }),
 });
 
+/** Asked for again before what cannot be undone, because anybody holding an unlocked phone could do it otherwise. */
+const PasswordAgain = z.strictObject({ password: z.string().min(1).max(200) });
+async function requirePassword({ signIn }: Pick<Services, "signIn">, loginId: string, password: string) {
+  if (!(await signIn.isPassword(loginId, password))) {
+    throw new CoreError("not_allowed", "wrong_password", "This is not the password of your Login.");
+  }
+}
+
 /**
  * Deletes the Provider account with all its Events; everyone who accepted one still to come is told. A User
  * account at the same Login stays. Without one the Login goes too, because nothing is left to keep the address for.
@@ -207,14 +216,32 @@ export const updateProvider = command({
 export const deleteProvider = command({
   access: "provider",
   alone: true,
-  input: z.strictObject({}),
-  run: ({ transaction, loginId, now }): Promise<{}> => transaction(async (db) => {
-    // Waits for whatever else this Login is doing.
-    await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR UPDATE", [loginId]);
-    const { rowCount: hasUser } = await db.query("SELECT 1 FROM tribeo.users WHERE login_id = $1", [loginId]);
-    await (hasUser ? eraseProvider : eraseLogin)(db, loginId, now);
-    return {};
-  }),
+  input: PasswordAgain,
+  async run({ transaction, services, loginId, now }, { password }): Promise<{}> {
+    await requirePassword(services, loginId, password);
+    return transaction(async (db) => {
+      // Waits for whatever else this Login is doing.
+      await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR UPDATE", [loginId]);
+      const { rowCount: hasUser } = await db.query("SELECT 1 FROM tribeo.users WHERE login_id = $1", [loginId]);
+      await (hasUser ? eraseProvider : eraseLogin)(db, loginId, now);
+      return {};
+    });
+  },
+});
+
+/** Deletes the own User account with everything that belongs to it, at once and for good. A Provider account at the same Login stays. */
+export const deleteUser = command({
+  access: "user",
+  alone: true,
+  input: PasswordAgain,
+  async run({ transaction, services, loginId, now }, { password }): Promise<{}> {
+    await requirePassword(services, loginId, password);
+    return transaction(async (db) => {
+      await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR UPDATE", [loginId]); // waits for whatever else this Login is doing
+      await eraseUser(db, loginId, now);
+      return {};
+    });
+  },
 });
 
 /** An Admin Login owns nothing else, so that nobody uses Tribeo privately with Admin power. */

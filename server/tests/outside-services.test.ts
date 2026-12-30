@@ -23,7 +23,7 @@ function watched(onCall: (name: string) => void): Services {
   });
   const { signIn, email, geocoder, images, photos, judge, judgedBy } = tribeo.services;
   return {
-    signIn: watch(signIn, ["signUp", "confirm", "startReset", "reset", "signIn", "verify", "emailsOf", "findByEmail", "remove"]), email: watch(email, ["send"]),
+    signIn: watch(signIn, ["signUp", "confirm", "startReset", "reset", "signIn", "isPassword", "verify", "emailsOf", "findByEmail", "remove"]), email: watch(email, ["send"]),
     geocoder: watch(geocoder, ["geocode"]), images: watch(images, ["save", "read", "remove"]),
     photos: watch(photos, ["save", "remove", "read"]), judge: watch(judge, ["judgeEvents"]), judgedBy,
   };
@@ -64,10 +64,11 @@ test("no database connection is held while an outside service works", async () =
   await core.run("find", { text: "Kim" }, admin);
   await core.run("deleteEvent", { eventId, statement }, admin);
   await core.run("deleteLogin", { loginId, ground: "under_18", statement }, admin);
+  await core.run("deleteUser", { password: PASSWORD }, await tribeo.user());
   await core.emailsSent();
 
   expect(new Set(inUse.map(([name]) => name)))
-    .toEqual(new Set(["signUp", "send", "confirm", "startReset", "reset", "signIn", "verify", "geocode", "save", "judgeEvents", "remove", "read", "emailsOf", "findByEmail"]));
+    .toEqual(new Set(["signUp", "send", "confirm", "startReset", "reset", "signIn", "isPassword", "verify", "geocode", "save", "judgeEvents", "remove", "read", "emailsOf", "findByEmail"]));
   expect(inUse.filter(([, connections]) => connections > 0)).toEqual([]);
 });
 

@@ -130,6 +130,11 @@ export interface Api {
   registerLogin(input: { email: string; interfaceLanguage: InterfaceLanguage }): Promise<{}>;
   confirmEmail(input: { token: string; password: string }): Promise<{}>;
   signIn(input: { email: string; password: string }): Promise<{ accessToken: string; expiresAt: string; interfaceLanguage: InterfaceLanguage }>;
+  /**
+   * Sends a link to choose a new password, which ends every sign-in of the Login. The answer is the same for an
+   * address without a confirmed Login, so the page must not claim that an email was sent.
+   */
+  requestPasswordReset(input: { email: string }): Promise<{}>;
   setInterfaceLanguage(input: { interfaceLanguage: InterfaceLanguage }): Promise<{}>;
   registerProvider(input: ProviderDetails): Promise<{ providerId: string }>;
   /** `occurrenceId` is the first one of a Recurring Event. */
@@ -140,9 +145,9 @@ export interface Api {
   updateProvider(input: ProviderDetails): Promise<{}>;
   /**
    * Cancels every upcoming Occurrence and removes the Provider with its Events and its rating. Without a User
-   * account the Login goes too, so the page signs out in either case.
+   * account the Login goes too, so the page signs out in either case. With `wrong_password` nothing changes.
    */
-  deleteProvider(input: {}): Promise<{}>;
+  deleteProvider(input: { password: string }): Promise<{}>;
   getMyEvents(input: {}): Promise<{ events: MyEvent[] }>;
   /** Users who accepted stay in, whatever changes. Refused when the capacity is below the places taken. */
   updateEvent(input: { eventId: string } & EventChanges): Promise<{}>;

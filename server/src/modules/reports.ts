@@ -67,6 +67,8 @@ export type Notice = { noticeId: string; createdAt: string } & (
   }
   /** eventTitle null: the Report was about a person. */
   | { kind: "report_resolved"; eventTitle: string | null; outcome: string }
+  /** A Report of the User is closed, because the person it was about has deleted the account. */
+  | { kind: "reported_person_left" }
 );
 
 /** What the User should know, newest first: an Accepted Event is off, or a Report has been decided. */
@@ -84,8 +86,9 @@ export const getNotices = query({
     });
     const movedTo = (id: string | null) => moved.find((card) => card.occurrenceId === id) ?? null;
     return { notices: rows.map(({ id, kind, eventTitle, startsAt, outcome, createdAt, occurrenceId }): Notice => ({
-      noticeId: id, createdAt: createdAt.toISOString(), eventTitle,
-      ...(kind === "event_cancelled" ? { kind, startsAt: startsAt.toISOString(), movedTo: movedTo(occurrenceId) } : { kind, outcome }),
+      noticeId: id, createdAt: createdAt.toISOString(),
+      ...(kind === "event_cancelled" ? { kind, eventTitle, startsAt: startsAt.toISOString(), movedTo: movedTo(occurrenceId) }
+        : kind === "report_resolved" ? { kind, eventTitle, outcome } : { kind }),
     })) };
   }),
 });

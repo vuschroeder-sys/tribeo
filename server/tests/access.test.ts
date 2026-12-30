@@ -29,7 +29,7 @@ const USER_INPUTS = {
   getMeeting: { occurrenceId: id }, setIntents: { occurrenceId: id, intents: [] },
   joinEventChat: { occurrenceId: id }, leaveEventChat: { occurrenceId: id },
   getChats: {}, getChat: { chatId: id }, getChatMembers: { chatId: id }, sendMessage: { chatId: id, text: "Hallo" },
-  savePairingProfile: PAIRING_PROFILE, giveDatingConsent: { textVersion: "draft-1" }, withdrawDatingConsent: {},
+  deleteUser: { password: "x" }, savePairingProfile: PAIRING_PROFILE, giveDatingConsent: { textVersion: "draft-1" }, withdrawDatingConsent: {},
   saveDatingSection: DATING_SECTION, optOut: { chatId: id },
   reportEvent: { eventId: id, reason: "other", description: "x", inGoodFaith: true },
   reportUser: { chatId: id, personId: id, reason: "other", description: "x", inGoodFaith: true },
@@ -40,7 +40,7 @@ const USER_INPUTS = {
 const { startsAt, endsAt, venueName, location, ...FACTS } = QUIZ;
 const changes = [{ occurrenceId: id, startsAt, endsAt, venueName, location }];
 const PROVIDER_INPUTS = {
-  publishEvent: QUIZ, getStatementsOfReasons: {}, updateProvider: LOGIN_INPUTS.registerProvider, deleteProvider: {}, getMyEvents: {},
+  publishEvent: QUIZ, getStatementsOfReasons: {}, updateProvider: LOGIN_INPUTS.registerProvider, deleteProvider: { password: "x" }, getMyEvents: {},
   updateEvent: { eventId: id, ...FACTS, image: null }, checkOccurrenceChanges: { changes }, updateOccurrences: { changes, movedIds: [] },
   cancelEvent: { eventId: id }, cancelOccurrence: { occurrenceId: id },
 };

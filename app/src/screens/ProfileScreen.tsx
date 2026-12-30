@@ -33,7 +33,7 @@ export function ProfileScreen({ account }: { account: Account }) {
         )}
         <View style={card}><LanguageSwitch /></View>
         {api.canBlock && <Chip label={t("you.blocked")} onPress={() => setShowsBlocked(true)} />}
-        {account.canLeave && <Chip label={t("account.title")} onPress={() => setShowsAccount(true)} />}
+        <Chip label={t("account.title")} onPress={() => setShowsAccount(true)} />
         <Button title={t("you.signOut")} onPress={account.signOut} />
       </ScrollView>
     </Page>

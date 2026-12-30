@@ -42,6 +42,11 @@ export interface SignInService {
   reset(resetToken: string, password: string): Promise<boolean>;
   /** Null when the address is unknown or not confirmed, or the password is wrong. Never says which. */
   signIn(email: string, password: string): Promise<Session | null>;
+  /**
+   * Is this the password of the Login? Asked before something that cannot be undone. Starts no session that lasts:
+   * with Supabase signInWithPassword, and then signOut for that session.
+   */
+  isPassword(loginId: string, password: string): Promise<boolean>;
   /** The Login an access token belongs to, or null when the token is not valid. */
   verify(accessToken: string): Promise<string | null>;
   /**

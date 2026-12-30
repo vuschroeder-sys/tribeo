@@ -178,7 +178,9 @@ test("nothing is reachable without a sign-in, nor after the account is deleted",
   const api = createDemoApi(0);
   await assert.rejects(api.getMyEvents({}), { reason: "not_signed_in" });
   await api.signIn(DEMO_LOGIN);
-  await api.deleteProvider({});
+  await assert.rejects(api.deleteProvider({ password: "wrong" }), { reason: "wrong_password" });
+  assert.ok((await api.getMyEvents({})).events.length);
+  await api.deleteProvider({ password: DEMO_LOGIN.password });
   await assert.rejects(api.getMyEvents({}), { reason: "not_signed_in" });
 });
 

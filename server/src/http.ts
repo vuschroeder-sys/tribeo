@@ -134,6 +134,8 @@ async function choosePassword(core: TribeoCore, response: ServerResponse, path: 
   const language = languageOf(form);
   const { command, texts: page } = PASSWORD_PAGES[path];
   const texts = { ...textsIn(language).passwordPage, ...textsIn(language)[page] };
+  // Cut off by an email program: no password would help.
+  if (!token || token.length > 500) return showPage(response, 404, language, passwordPage(path, token.slice(0, 500), language, texts.linkNotValid));
   if (password !== form.get("repeated")) {
     return showPage(response, 400, language, passwordPage(path, token, language, texts.notTheSame));
   }

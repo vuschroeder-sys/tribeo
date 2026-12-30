@@ -455,7 +455,7 @@ test("a Report keeps the Event as it was reported, and tells whether the Provide
   expect((await read(later)).eventHasChanged).toBe(true);
 
   // Outlives the Event, and is never shown to the reporter or the Provider.
-  await run("deleteProvider", {}, provider.token);
+  await run("deleteProvider", { password: PASSWORD }, provider.token);
   expect(await read()).toMatchObject({ eventAsReported: asReported, eventHasChanged: null, target: { isDeleted: true } });
   expect(JSON.stringify(await read())).not.toContain("imagePath");
   await run("resolveReport", { reportId, outcome: "Done" });
@@ -525,7 +525,7 @@ test("a reported picture is not deleted before it is safely kept", async () => {
   const provider = await tribeo.provider();
   const { eventId } = await tribeo.event({ image: { ...photo, alt: "Poster" } }, provider);
   const { reportId } = await run("fileReport", { target: { eventId }, reason: "other", ...FAITH });
-  await run("deleteProvider", {}, provider.token);
+  await run("deleteProvider", { password: PASSWORD }, provider.token);
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const save = vi.spyOn(services.photos, "save").mockRejectedValueOnce(new Error("down"));
   await core.runScheduled("removeLeftovers");
@@ -843,7 +843,7 @@ test("a notice about a cancelled Event stays until its date, and at least 30 day
   const left = async (now: string) => {
     tribeo.clock.now = new Date(now);
     await tribeo.core.runScheduled("deleteOldRecords");
-    return (await run("getNotices", {}, user)).notices.map((notice) => notice.eventTitle).sort();
+    return (await run("getNotices", {}, user)).notices.map((notice) => notice.kind === "reported_person_left" ? null : notice.eventTitle).sort();
   };
   expect(await left("2027-01-31T08:59:59Z")).toEqual(dates);
   expect(await left("2027-01-31T09:00:00Z")).toEqual(["2027-04-10"]);

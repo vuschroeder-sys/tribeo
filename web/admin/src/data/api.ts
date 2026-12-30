@@ -95,6 +95,7 @@ export interface Report extends ReportLine {
   eventHasChanged: boolean | null;
   /** The line the reporter was told. */
   outcome: string | null;
+  /** An Admin, or "Tribeo" when the reported User deleted their own account, which closes the Report. */
   resolvedBy: string | null;
   /** Other Reports about the same target. */
   others: ReportLine[];
@@ -149,6 +150,11 @@ export interface Api {
   // Proposal: the server has no second factor yet, so there the first step already gives the name.
   /** First step. A `challenge` opens nothing yet; it only allows the second step. */
   signInAdmin(input: { email: string; password: string }): Promise<{ challenge: string } | { adminName: string }>;
+  /**
+   * Sends a link to choose a new password, which ends every sign-in of the Login. The answer is the same for an
+   * address without a confirmed Login, so the page must not claim that an email was sent.
+   */
+  requestPasswordReset(input: { email: string }): Promise<{}>;
   confirmSecondFactor(input: { challenge: string; code: string }): Promise<{ adminName: string }>;
 
   /** All open ones, oldest first, and the 200 resolved last, newest first. */

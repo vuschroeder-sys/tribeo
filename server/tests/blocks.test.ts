@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Api } from "../src/operations.ts";
 import { cycle, HOUR, photo, seeker, startPairing, tribeo } from "./pairing.ts";
-import { JANUARY } from "./tribeo.ts";
+import { JANUARY, PASSWORD } from "./tribeo.ts";
 
 beforeEach(startPairing);
 afterEach(() => tribeo.stop());
@@ -585,6 +585,6 @@ test("to the Provider a Block looks like an unlike", async () => {
   await run("likeProvider", { providerId: bar.providerId }, user);
   await run("blockProvider", { providerId: bar.providerId }, user);
   expect(await sees()).toEqual(unliked);
-  await run("deleteProvider", {}, bar.token);
+  await run("deleteProvider", { password: PASSWORD }, bar.token);
   expect((await run("getBlocks", {}, user)).providers).toEqual([]);
 });

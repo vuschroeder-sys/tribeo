@@ -189,7 +189,7 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
         eventChat: intents.includes("get_in_touch") ? { chatId: eventChatId(occurrenceId), isMember: isInEventChat } : null,
         pair: pair ? { state: "paired", person: publicPart(pair.person), intent: pair.intent, chatId: pair.chatId, endsAt: endsAt(pair) }
           : !isPairing(state) ? { state: "off" }
-          : { state: "looking", endedWith },
+          : { state: "looking", endedWith: endedWith ? { firstName: endedWith } : null },
       };
     },
     async setIntents({ occurrenceId, intents, pairingOn }) {

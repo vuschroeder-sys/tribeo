@@ -184,6 +184,7 @@ dialog[open] { animation: arrive 0.25s ease-out; }
 dialog::backdrop { background: rgb(74 18 6 / 0.45); }
 dialog h2 { margin: 0 0 14px; }
 dialog p + p, dialog .facts + p { margin-top: 12px; }
+dialog p + div { margin-top: 20px; }
 dialog .actions { margin-top: 26px; }
 
 /* Preview: the app's own look --------------------------------------------- */

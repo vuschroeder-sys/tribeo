@@ -158,13 +158,15 @@ export function Confirm({ title, children, action, keep, onConfirm, onClose }: {
   };
   return (
     <dialog ref={dialog} aria-labelledby={id} onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
-      <h2 id={id}>{title}</h2>
-      {children}
-      <Alert message={refusal} />
-      <div className="actions">
-        <Button look="line" onClick={busy ? undefined : onClose}>{keep}</Button>
-        <Button busy={busy} onClick={confirm}>{action}</Button>
-      </div>
+      <form noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) void confirm(); }}>
+        <h2 id={id}>{title}</h2>
+        {children}
+        <Alert message={refusal} />
+        <div className="actions">
+          <Button look="line" onClick={busy ? undefined : onClose}>{keep}</Button>
+          <Button type="submit" busy={busy}>{action}</Button>
+        </div>
+      </form>
     </dialog>
   );
 }

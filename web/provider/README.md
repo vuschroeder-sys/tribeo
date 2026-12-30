@@ -20,7 +20,7 @@ The site speaks German and English. It starts in the first language of the brows
 1. Start the database and the server as `server/README.md` says, including `npm run seed`.
 2. `npm run dev:server`: starts the site on http://localhost:5181 and asks the server on port 3000. For another one set `VITE_TRIBEO_SERVER`.
 
-Sign in as `ankerbar@made-up.example` with `made-up-data`. Changes are stored until the next `npm run seed`. After registering, the link is printed in the server's terminal, because no email is sent yet. The server's stand-in for the address search needs a postcode ("Musterweg 1, 20095 Hamburg") and takes every other spelling for another place. A pin cannot be set here until there is a real map; one that exists stays. Ratings do not exist on the server yet.
+Sign in as `ankerbar@made-up.example` with `made-up-data`. Changes are stored until the next `npm run seed`. After registering, or asking for a new password, the link is printed in the server's terminal, because no email is sent yet. The server's stand-in for the address search needs a postcode ("Musterweg 1, 20095 Hamburg") and takes every other spelling for another place. A pin cannot be set here until there is a real map; one that exists stays. Ratings do not exist on the server yet.
 
 ## Checks
 

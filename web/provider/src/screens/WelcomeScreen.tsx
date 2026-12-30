@@ -38,6 +38,49 @@ function useCommand() {
 }
 
 function SignIn() {
+  /** The address typed so far. Not a page of its own, so that signing in still leads back to where someone was. */
+  const [forgotten, setForgotten] = useState<string | null>(null);
+  return forgotten === null ? <SignInForm onForgotten={setForgotten} /> : <Forgotten typed={forgotten} onBack={() => setForgotten(null)} />;
+}
+
+function Forgotten({ typed, onBack }: { typed: string; onBack: () => void }) {
+  const [email, setEmail] = useState(typed);
+  const [isSent, setIsSent] = useState(false);
+  const [problem, setProblem] = useState<Message | undefined>();
+  const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const refuse = (text: Message) => { setProblem(text); focusFirstProblem(form.current); };
+  const send = async () => {
+    if (!isEmail(email)) return refuse(message("problem.email"));
+    setProblem(undefined);
+    setBusy(true);
+    try { await api.requestPasswordReset({ email: email.trim() }); setIsSent(true); } catch (error) { refuse(refusalFor(error instanceof ApiError ? error.reason : "internal")); }
+    setBusy(false);
+  };
+  const back = <Button look="plain" className="inline" onClick={onBack} />;
+  return isSent ? (
+    <>
+      <PageTitle key="sent">{t("welcome.sentTitle")}</PageTitle>
+      <p><Rich text="welcome.forgottenSent" values={{ email: email.trim() }} parts={{ strong: <strong /> }} /></p>
+      {IS_DEMO && <p>{t("welcome.forgottenDemo")}</p>}
+      <p><Rich text="welcome.forgottenThen" parts={{ signIn: back }} /></p>
+      <p><Rich text="welcome.forgottenNothing" parts={{ again: <Button look="plain" className="inline" onClick={() => setIsSent(false)} /> }} /></p>
+      <p><Rich text="welcome.forgottenUnconfirmed" parts={{ register: <a href={to("register")} /> }} /></p>
+    </>
+  ) : (
+    <>
+      <PageTitle key="email">{t("welcome.forgottenTitle")}</PageTitle>
+      <p>{t("welcome.forgottenLead")}</p>
+      <form ref={form} noValidate onSubmit={(event) => { event.preventDefault(); void send(); }}>
+        <TextField label={t("welcome.email")} type="email" autoComplete="username" problem={problem} value={email} onText={(text) => { setEmail(text); setProblem(undefined); }} />
+        <div className="actions start"><Button type="submit" busy={busy}>{t("welcome.sendLink")}</Button></div>
+      </form>
+      <p><Rich text="welcome.remembered" parts={{ signIn: back }} /></p>
+    </>
+  );
+}
+
+function SignInForm({ onForgotten }: { onForgotten: (email: string) => void }) {
   const { busy, refusal, start } = useCommand();
   const { hasEnded, signIn } = useStore();
   const [email, setEmail] = useState(IS_DEMO ? DEMO_LOGIN.email : "");
@@ -52,6 +95,7 @@ function SignIn() {
         <Alert message={refusal} />
         <div className="actions start"><Button type="submit" busy={busy}>{t("welcome.signIn")}</Button></div>
       </form>
+      <p><Button look="plain" className="inline" onClick={() => onForgotten(email)}>{t("welcome.forgotten")}</Button></p>
       {IS_DEMO && <p><Rich text="welcome.demoHint" parts={{ new: <Button look="plain" className="inline" onClick={() => void start(() => signIn(NEW_PROVIDER_LOGIN))} /> }} /></p>}
       <p><Rich text="welcome.newHere" parts={{ register: <a href={to("register")} /> }} /></p>
     </>

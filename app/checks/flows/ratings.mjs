@@ -1,3 +1,5 @@
+import { chip } from "../days.mjs";
+
 /** Asked the day after an Event whether one was there, and for stars. */
 export default async ({ check, evaluate, goBack, has, hasButton, stored, tap }) => {
   const day = "Jump to the day after";
@@ -52,6 +54,23 @@ export default async ({ check, evaluate, goBack, has, hasButton, stored, tap }) 
   await tap("Don’t ask me about this");
   await comeBack();
   await check("not asked about it any more", async () => !await has(/Were you there/i));
+  // A second date of an Event with stars: only whether one was there
+  await tap("Liked");
+  for (const date of [7, 14]) {
+    await tap("Open English Conversation Table");
+    await tap(chip(date));
+    await tap("I’m going");
+    await goBack();
+  }
+  await tap("Calendar");
+  await tap(day);
+  await tap("Yes, I was there");
+  await tap("4 stars");
+  await tap("Give 4 stars");
+  await tap(day);
+  await check("rated once: no word about stars at the next date", async () => await has(/Were you there\?/i) && !await has(/can give stars/));
+  await tap("Yes, I was there");
+  await check("the yes is all", async () => !await has(/How was it|Were you there/i));
   await tap(day);
   await check("no Event left", () => has(/There is no Event left to ask about/));
   await check("nothing is stored in the browser", async () => !/star|Geigenabend/i.test(await stored()));

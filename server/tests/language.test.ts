@@ -137,6 +137,14 @@ test("the pages behind the links speak the language of the email, also when some
         expect(await submit(PASSWORD)).toContain(page.linkNotValid);
       }
     }
+    // The end of the link is missing, or something is stuck to it.
+    for (const [path, page] of [["/confirm-email", de.confirmPage], ["/reset-password", de.resetPage]] as const) {
+      for (const token of ["", "x".repeat(501)]) {
+        const text = await (await fetch(base + path, { method: "POST", body: new URLSearchParams({ language: "de", token, password: PASSWORD, repeated: PASSWORD }) })).text();
+        expect(text).toContain(page.linkNotValid);
+        expect(text).not.toContain(de.passwordPage.length);
+      }
+    }
     // Links from before there were languages, and nonsense, are answered in English.
     for (const rest of ["?token=x", "?language=%22%3E%3Cscript%3E&token=x"]) {
       const text = await (await fetch(`${base}/confirm-email${rest}`)).text();

@@ -28,7 +28,7 @@ export function createServerApi(address: string, send: typeof fetch = (...input)
   return {
     forget: () => { accessToken = null; },
     api: {
-      registerLogin: command("registerLogin"), setInterfaceLanguage: command("setInterfaceLanguage"), confirmEmail: command("confirmEmail"),
+      registerLogin: command("registerLogin"), setInterfaceLanguage: command("setInterfaceLanguage"), requestPasswordReset: command("requestPasswordReset"), confirmEmail: command("confirmEmail"),
       async signIn(input) {
         accessToken = null;
         const session = await call("commands", "signIn", input);

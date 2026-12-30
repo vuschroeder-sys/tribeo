@@ -1,6 +1,6 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
-import type { Api } from "./api";
+import { type Api, ApiError } from "./api";
 import { api } from "./index";
 
 interface Store {
@@ -11,7 +11,9 @@ interface Store {
 }
 const StoreContext = createContext<Store | null>(null);
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong.");
+/** The same calm words wherever the User accepts or likes something of a Provider they have blocked. */
+export const PROVIDER_BLOCKED = "You blocked this Provider.";
+const messageOf = (error: unknown) => (error instanceof ApiError && error.reason === "provider_blocked" ? PROVIDER_BLOCKED : error instanceof Error ? error.message : "Something went wrong.");
 
 export function StoreProvider({ children }: PropsWithChildren) {
   const [version, setVersion] = useState(0);
@@ -64,4 +66,10 @@ export function useQuery<T>(query: (api: Api) => Promise<T>, dependencies: unkno
     };
   }, [version, ...dependencies]);
   return state;
+}
+
+/** Tells of a Provider whether the User has blocked them. Until the server has answered, nobody is. */
+export function useIsBlocked(dependencies: unknown[] = []): (providerId: string) => boolean {
+  const { data } = useQuery(async (api) => (api.canBlock ? api.getBlocks({}) : null), dependencies);
+  return (id) => !!data?.providers.some(({ providerId }) => providerId === id);
 }

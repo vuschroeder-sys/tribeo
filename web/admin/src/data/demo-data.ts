@@ -1,6 +1,6 @@
 import { addDays, berlinMoment, sixMonthsAfter, today } from "../dates.ts";
 import { CONTEST } from "../lists.ts";
-import type { EventAsReported, Report, ReportReason, Sanction, Warning } from "./api.ts";
+import type { EventAsReported, Report, ReportReason, Sanction } from "./api.ts";
 
 // Everything here is made up. Days count from today, so the demo never runs out.
 // Names, portraits and some Events also appear in the demos of the app and the Provider Dashboard.
@@ -27,7 +27,6 @@ export interface StoredReport {
   eventAsReported: EventAsReported | null;
 }
 export type StoredSanction = Sanction & { targetId: string };
-export type StoredWarning = Warning & { loginId: string };
 
 const user = (name: string, inDays: number, more: Partial<StoredLogin> = {}, hasMembership = false): StoredLogin => ({
   loginId: `login-${name}`, email: `${name}@made-up.example`, registeredAt: at(inDays, "18:12"), declaredAdultAt: at(inDays, "18:14"),
@@ -147,7 +146,7 @@ export const demoReports = (): StoredReport[] => [
   },
   {
     ...open, reportId: "r-86", ...about("ida"), reason: "harassment", filedAt: at(-24, "20:31"), reporterLogin: "login-lotte", description: "Sie beschimpft mich im Chat vor allen.",
-    resolvedAt: at(-23, "10:25"), resolvedBy: DEMO_ADMIN.name, outcome: "We have warned the person. Please report it again if it continues.",
+    resolvedAt: at(-23, "10:25"), resolvedBy: DEMO_ADMIN.name, outcome: "Tribeo does not judge what happens between two people. You can block the person in the app, and the police help if you are threatened.",
   },
   {
     ...open, reportId: "r-90", ...aboutEvent("language-table", "English Conversation Table"), reason: "misleading", filedAt: at(-3, "16:02"), eventAsReported: tableBefore(), reporterLogin: null, adminName: DEMO_ADMIN.name,
@@ -157,13 +156,6 @@ export const demoReports = (): StoredReport[] => [
   {
     ...open, reportId: "r-87", ...aboutEvent("flohmarkt", "Flohmarkt im Hof"), reason: "other", filedAt: at(-6, "08:40"), reporterLogin: "login-jonas", description: "Letztes Jahr war es viel zu laut.",
     resolvedAt: at(-6, "10:12"), resolvedBy: DEMO_ADMIN.name, outcome: "We checked the Event and found nothing that breaks our rules.",
-  },
-];
-
-export const demoWarnings = (): StoredWarning[] => [
-  {
-    warningId: "w-1", reportId: "r-86", loginId: "login-ida", warnedAt: at(-23, "10:20"), warnedBy: DEMO_ADMIN.name, keptUntil: sixMonthsAfter(at(-23, "10:20")),
-    conduct: "Im Event Chat eines Spieleabends hast du eine andere Person mehrmals beschimpft, auch nachdem sie dich gebeten hatte aufzuhören.",
   },
 ];
 

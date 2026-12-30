@@ -7,7 +7,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import type { EventCard } from "./data/api";
-import { useStore } from "./data/hooks";
+import { PROVIDER_BLOCKED, useStore } from "./data/hooks";
 import { dayNumber, dayOf, month, timeOf, weekday } from "./dates";
 import { categoryColor, color, font, gutter, noBrowserFrame, page, radius } from "./theme";
 
@@ -137,15 +137,15 @@ export function Sheet({ title, onClose, children }: PropsWithChildren<{ title: s
   );
 }
 
-/** Asks before something that cannot be taken back. */
-export function Confirm({ title, lines, action, stay = "Stay", onConfirm, onClose, children }: PropsWithChildren<{
-  title: string; lines: string[]; action: string; stay?: string; onConfirm: () => void; onClose: () => void;
+/** Asks before something is done. The big button is the way back, unless `isWanted`: for what can be undone and the User came for. */
+export function Confirm({ title, lines, action, stay = "Stay", isWanted = false, onConfirm, onClose, children }: PropsWithChildren<{
+  title: string; lines: string[]; action: string; stay?: string; isWanted?: boolean; onConfirm: () => void; onClose: () => void;
 }>) {
   return (
     <Sheet title={title} onClose={onClose}>
       {lines.map((line) => <T key={line}>{line}</T>)}
-      <Button title={stay} onPress={onClose} />
-      <TextButton label={action} onPress={onConfirm} />
+      {isWanted ? <Button title={action} onPress={onConfirm} /> : <Button title={stay} onPress={onClose} />}
+      {isWanted ? <TextButton label={stay} onPress={onClose} /> : <TextButton label={action} onPress={onConfirm} />}
       {children}
     </Sheet>
   );
@@ -228,7 +228,9 @@ function DateTile({ event }: { event: EventCard }) {
 export const priceOf = (event: EventCard) => (event.isFree ? "Free" : event.priceNote ?? "Paid");
 
 /** One Event in a list. `extra` is a line of its own, such as the Guests in the calendar. */
-export function EventRow({ event, onOpen, extra }: { event: EventCard; onOpen: (event: EventCard) => void; extra?: string }) {
+export function EventRow({ event, onOpen, extra, isBlocked = false }: {
+  event: EventCard; onOpen: (event: EventCard) => void; extra?: string; /** The User blocked its Provider, so it cannot be liked. */ isBlocked?: boolean;
+}) {
   const state = event.isCancelled ? "Cancelled" : event.isFull ? "Full" : null;
   return (
     <View style={styles.eventRow}>
@@ -252,10 +254,11 @@ export function EventRow({ event, onOpen, extra }: { event: EventCard; onOpen: (
           <T style={styles.meta}>{timeOf(event.startsAt)} · {priceOf(event)}</T>
           <T style={styles.meta}>{event.venueName}</T>
           <T style={styles.meta}>{extra ?? event.whoIsItFor}</T>
+          {isBlocked && <T style={styles.meta}>{PROVIDER_BLOCKED}</T>}
         </View>
         </View>
       </Pressable>
-      <View style={[styles.rowHeart, { top: event.image ? PHOTO_HEIGHT + 22 : 10 }]}><LikeEventButton event={event} /></View>
+      {!isBlocked && <View style={[styles.rowHeart, { top: event.image ? PHOTO_HEIGHT + 22 : 10 }]}><LikeEventButton event={event} /></View>}
     </View>
   );
 }

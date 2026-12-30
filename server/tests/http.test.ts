@@ -215,8 +215,8 @@ test("without permission a large upload is not kept in memory", async () => {
     }))).then(() => console.log("sent"));
   `, String((server.address() as AddressInfo).port), user]);
   await new Promise((resolve) => sender.stdout.once("data", resolve));
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  expect(megabytes() - before).toBeLessThan(20); // 60 MB have arrived
+  // 60 MB have arrived. What the server lets pass by is freed soon, what it keeps would stay.
+  await vi.waitFor(() => expect(megabytes() - before).toBeLessThan(20), { timeout: 4_000, interval: 200 });
   const log = vi.spyOn(console, "error").mockImplementation(() => {}); // the connections break off
   sender.kill();
   await new Promise((resolve) => sender.once("close", resolve));

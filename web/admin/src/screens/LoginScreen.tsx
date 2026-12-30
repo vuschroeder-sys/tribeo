@@ -1,6 +1,6 @@
 import { to } from "../router.ts";
 import { useAnswer } from "../store.tsx";
-import { moment, PageTitle, ReportTable, Waiting, WarningList } from "../ui.tsx";
+import { moment, PageTitle, ReportTable, Waiting } from "../ui.tsx";
 import { EventTable } from "./EventScreens.tsx";
 
 export function LoginScreen({ loginId, fromReport }: { loginId: string; fromReport: string | undefined }) {
@@ -47,8 +47,6 @@ export function LoginScreen({ loginId, fromReport }: { loginId: string; fromRepo
       {login.reportsAgainst.length ? <ReportTable caption="Reports against this Login" reports={login.reportsAgainst} /> : <p>None.</p>}
       <h2>Reports by this Login</h2>
       {login.reportsBy.length ? <ReportTable caption="Reports by this Login" reports={login.reportsBy} /> : <p>None.</p>}
-      <h2>Warnings</h2>
-      {login.warnings.length ? <WarningList warnings={login.warnings} /> : <p>None. A Warning is written from a Report of harassment.</p>}
       <h2>Sanctions</h2>
       {login.sanctions.length ? <ul className="plain">{login.sanctions.map((sanction) => <li key={sanction.statementId}>{moment(sanction.decidedAt)}: {sanction.kind === "event" ? "Event" : "one date of"} “{sanction.target}” deleted. <a href={to("sanctions")}>Statement of Reasons</a></li>)}</ul> : <p>None.</p>}
       <div className="actions start">

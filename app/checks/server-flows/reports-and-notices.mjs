@@ -81,11 +81,13 @@ export default async ({ backend, check, evaluate, fitsWidth, goBack, has, hasBut
   await ada.command("leaveEventChat", { occurrenceId });
   await check("her message is there", () => has(/Kauft meine Uhren/), 16_000);
   await tap("Leave chat");
-  await check("reporting is offered while leaving, and fits", async () => await isInView("Report someone") && await fitsWidth());
+  await check("reporting is offered while leaving, and fits", async () => await isInView("Block or report someone") && await fitsWidth());
   await picture("small-leave-and-report");
-  await tap("Report someone");
-  await check("she is among them", async () => await hasButton("Report Ada") && await hasButton("Report Ben"));
+  await tap("Block or report someone");
+  await check("she is among them", async () => await hasButton("Choose Ada") && await hasButton("Choose Ben"));
   await picture("small-report-whom");
+  await tap("Choose Ada");
+  await check("she can be blocked too", () => hasButton("Block Ada"));
   await tap("Report Ada");
   await report("Selling something", "Sie verkauft Uhren.");
   await check("someone who left can be reported", () => has(/Thank you/i));

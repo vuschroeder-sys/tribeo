@@ -28,7 +28,7 @@ export default async ({ backend, check, goBack, has, hasButton, stored, tap, wri
   await tap("Your body type: Medium");
   await write("Wished height from (cm)", "175");
   await tap("Done");
-  await check("looking, and no Event Chat", async () => await has(/Looking for someone|Nobody fits yet/) && !await hasButton("Open Event Chat"));
+  await check("looking, and no Event Chat", async () => await has(/No match found yet/i) && !await hasButton("Open Event Chat"));
   await lookForPair(samir, occurrenceId, "dating");
   await check("a Pair for Dating says so", async () => await has(/You and Samir/i) && await has(/You both picked Dating/), A_WHILE);
   await letADayPass(backend, occurrenceId);

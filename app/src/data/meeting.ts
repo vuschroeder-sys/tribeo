@@ -2,7 +2,6 @@ import type { ImageSourcePropType } from "react-native";
 import type { Category } from "./api";
 
 // Meeting people at an Accepted Event: Intents, Event Chat, Pairing and Pair Chat (SPEC.md, Chats and Pairing).
-// The server has none of this yet, so names and shapes here are a proposal.
 
 export type Intent = "get_in_touch" | "dating";
 
@@ -116,7 +115,6 @@ export interface MeetingDemo {
   /** Drawings to take instead of an own photo. */
   portraits: ImageSourcePropType[];
   findPair(occurrenceId: string): Promise<string>;
-  nobodyFits(occurrenceId: string): Promise<string>;
   dayLater(occurrenceId: string): Promise<string>;
 }
 
@@ -141,6 +139,8 @@ export interface MeetingApi {
   /** Ends the Pair and deletes its chat for both. */
   optOut(input: { chatId: string }): Promise<{}>;
   reportUser(input: { chatId: string; personId: string; reason: UserReason; description: string; inGoodFaith: true }): Promise<{}>;
+  /** Works both ways: no messages from each other, never paired, an open Pair ends. The other one is not told. */
+  blockUser(input: { chatId: string; personId: string }): Promise<{}>;
   /** Calls back when something changed, without saying what. Returns how to stop. Missing: chats must be asked for again and again. */
   onNews?(listener: () => void): () => void;
   meetingDemo?: MeetingDemo;

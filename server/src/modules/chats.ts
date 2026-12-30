@@ -5,6 +5,8 @@ import { oneAtATime } from "../core/one-at-a-time.ts";
 import { command, type Context, query } from "../core/operation.ts";
 import { photoVersion } from "../core/photo-links.ts";
 import { INTENTS, type Intent } from "../matching/judge.ts";
+import { withholdMessage } from "./blocks.ts";
+import { chatGone } from "./chat-person.ts";
 import { requireMembership } from "./memberships.ts";
 import { pageSize } from "./paging.ts";
 import { lockUser, requireDatingConsent } from "./pairing-profile.ts";
@@ -40,7 +42,7 @@ export interface ChatSummary {
   lastMessage: Message | null;
 }
 export interface Chat extends ChatSummary {
-  /** Everyone in the chat, the User included. */
+  /** Everyone in the chat, the User included, but nobody the User has blocked. */
   memberCount: number;
   /** Newest first. */
   messages: Message[];
@@ -55,6 +57,15 @@ export type PairState =
   /** Nobody so far. Tribeo looks again at least once a day. */
   | { state: "nobody_fits" }
   | { state: "paired"; person: Person; intent: Intent; chatId: string; endsAt: string | null };
+/** Someone the User was paired with. With these ids the User can still block or report them. */
+export interface EndedPair {
+  firstName: string;
+  chatId: string;
+  personId: string;
+  occurrenceId: string;
+  eventTitle: string;
+  startsAt: string;
+}
 /** What a User set up at one Accepted Event. */
 export interface Meeting {
   intents: Intent[];
@@ -98,6 +109,28 @@ export const getMeeting = query({
       eventChat: getInTouch ? { chatId: accepted.chatId, isMember: accepted.isMember } : null,
       pair: await readPairState(db, context, occurrenceId, picked.filter(({ pairingSince }) => pairingSince), accepted.isAhead),
     };
+  }),
+});
+
+/**
+ * Everyone the User was paired with, newest first, until the chats of that Event are deleted. Also after either
+ * of the two withdrew from it. Without deleted accounts and people the User has blocked already.
+ */
+export const getEndedPairs = query({
+  access: "user",
+  input: z.strictObject({}),
+  run: ({ transaction, userId, now }): Promise<{ pairs: EndedPair[] }> => transaction(async (db) => {
+    const { rows } = await db.query(
+      `SELECT u.first_name AS "firstName", p.chat_id AS "chatId", other.member_id AS "personId",
+              o.id AS "occurrenceId", e.title AS "eventTitle", o.starts_at AS "startsAt"
+       FROM tribeo.pairs p JOIN tribeo.pair_members mine ON mine.pair_id = p.id AND mine.user_id = $1
+       JOIN tribeo.pair_members other ON other.pair_id = p.id AND other.user_id <> $1 JOIN tribeo.users u ON u.id = other.user_id
+       JOIN tribeo.occurrences o ON o.id = p.occurrence_id JOIN tribeo.events e ON e.id = o.event_id
+       WHERE ${isOpen("$2")} AND NOT ${pairLasts("$2")} AND ${notBlockedByMe("u.id", "$1")}
+       ORDER BY p.created_at DESC, p.id`,
+      [userId, now],
+    );
+    return { pairs: rows.map((row) => ({ ...row, startsAt: row.startsAt.toISOString() })) };
   }),
 });
 
@@ -254,9 +287,9 @@ async function leave(db: ClientBase, acceptedEventId: string, now: Date) {
 // Reading and writing -------------------------------------------------------
 
 /** SQL: the chats User $1 is in at time $2. me is their membership, c the chat, p its Pair, o the Occurrence, e its Event. */
-export const myChats = (join = "", { evenIfLeft = false } = {}) => `
+const myChats = (join = "") => `
   FROM tribeo.accepted_events mine
-  JOIN tribeo.chat_members me ON me.accepted_event_id = mine.id ${evenIfLeft ? "" : "AND me.left_at IS NULL"}
+  JOIN tribeo.chat_members me ON me.accepted_event_id = mine.id AND me.left_at IS NULL
   JOIN tribeo.chats c ON c.id = me.chat_id
   JOIN tribeo.occurrences o ON o.id = c.occurrence_id
   JOIN tribeo.events e ON e.id = o.event_id
@@ -283,14 +316,16 @@ const toMessage = (row: any, myId: string, context: UserContext): Message => ({
   id: row.id, from: row.memberId === myId ? null : toPerson(row, myId, context), text: row.text, sentAt: row.sentAt.toISOString(),
 });
 
-async function readMessages(db: ClientBase, chatId: string, limit: number, after?: string) {
+/** What this User may read in the chat, newest first. */
+async function readMessages(db: ClientBase, chatId: string, userId: string, limit: number, after?: string) {
   const { rows } = await db.query(
     `SELECT msg.id, msg.text, msg.sent_at AS "sentAt", ${PERSON}
      FROM tribeo.messages msg JOIN tribeo.chat_members m ON m.id = msg.member_id ${WITH_USER}
      WHERE msg.chat_id = $1 AND msg.text IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM tribeo.withheld_messages w WHERE w.user_id = $4 AND w.message_id = msg.id)
        AND ($2::uuid IS NULL OR msg.position < (SELECT position FROM tribeo.messages WHERE id = $2 AND chat_id = $1))
      ORDER BY msg.position DESC LIMIT $3`,
-    [chatId, after ?? null, limit],
+    [chatId, after ?? null, limit, userId],
   );
   return rows;
 }
@@ -311,7 +346,7 @@ export const getChats = query({
   run: (context): Promise<{ chats: ChatSummary[] }> => context.transaction(async (db) => {
     const { rows } = await db.query(`SELECT ${SUMMARY} ${myChats(PARTNER)} ORDER BY o.starts_at, p.id IS NOT NULL, c.id`, [context.userId, context.now]);
     const chats: ChatSummary[] = [];
-    for (const row of rows) chats.push(toSummary(row, (await readMessages(db, row.chatId, 1))[0], context));
+    for (const row of rows) chats.push(toSummary(row, (await readMessages(db, row.chatId, context.userId, 1))[0], context));
     return { chats };
   }),
 });
@@ -322,14 +357,14 @@ export const getChat = query({
   input: z.strictObject({ chatId: z.uuid(), pageSize, after: z.uuid().optional() }),
   run: (context, input): Promise<Chat | null> => context.transaction(async (db) => {
     const { rows: [chat] } = await db.query(
-      `SELECT ${SUMMARY}, (SELECT count(*)::int FROM tribeo.chat_members m
-                           WHERE m.chat_id = c.id AND m.left_at IS NULL AND m.accepted_event_id IS NOT NULL) AS "memberCount"
+      `SELECT ${SUMMARY}, (SELECT count(*)::int FROM tribeo.chat_members m JOIN tribeo.accepted_events a ON a.id = m.accepted_event_id
+                           WHERE m.chat_id = c.id AND m.left_at IS NULL AND ${notBlockedByMe("a.user_id", "$1")}) AS "memberCount"
        ${myChats(PARTNER)} AND c.id = $3`,
       [context.userId, context.now, input.chatId],
     );
     if (!chat) return null;
-    const last = (await readMessages(db, input.chatId, 1))[0];
-    const rows = await readMessages(db, input.chatId, input.pageSize + 1, input.after);
+    const last = (await readMessages(db, input.chatId, context.userId, 1))[0];
+    const rows = await readMessages(db, input.chatId, context.userId, input.pageSize + 1, input.after);
     const messages = rows.slice(0, input.pageSize).map((row) => toMessage(row, chat.myId, context));
     return {
       ...toSummary(chat, last, context), memberCount: chat.memberCount, messages,
@@ -348,7 +383,14 @@ const memberCursor = z.string().max(500).transform((value, issues) => {
   }
 });
 
-/** Everyone in the chat but the User, by first name. */
+/**
+ * SQL: people the User has blocked disappear for the User. Never the other way round: a name that is gone
+ * would tell the blocked person, someone who writes nothing does not.
+ */
+const notBlockedByMe = (person: string, me: string) =>
+  `NOT EXISTS (SELECT 1 FROM tribeo.blocks b WHERE b.blocker_id = ${me} AND b.blocked_id = ${person})`;
+
+/** Everyone in the chat but the User and those the User has blocked, by first name. */
 export const getChatMembers = query({
   access: "user",
   input: z.strictObject({ chatId: z.uuid(), pageSize, after: memberCursor.optional() }),
@@ -359,11 +401,11 @@ export const getChatMembers = query({
     const { rows } = await db.query(
       `SELECT * FROM (
          SELECT ${PERSON} FROM tribeo.chat_members m ${WITH_USER}
-         WHERE m.chat_id = $1 AND m.left_at IS NULL AND u.id IS NOT NULL
+         WHERE m.chat_id = $1 AND m.left_at IS NULL AND u.id IS NOT NULL AND ${notBlockedByMe("u.id", "$6")}
        ) person
        WHERE "memberId" <> $2 AND ($3::text IS NULL OR ("firstName", "memberId") > ($3, $4::uuid))
        ORDER BY "firstName", "memberId" LIMIT $5`,
-      [input.chatId, chat.myId, ...(input.after ?? [null, null]), input.pageSize + 1],
+      [input.chatId, chat.myId, ...(input.after ?? [null, null]), input.pageSize + 1, context.userId],
     );
     const members = rows.slice(0, input.pageSize).map((row) => toPerson(row, chat.myId, context));
     const last = members.at(-1);
@@ -392,11 +434,10 @@ export const sendMessage = command({
       [userId, now, input.chatId, input.text],
     );
     if (!saved) throw chatGone();
+    await withholdMessage(db, saved.id, userId);
     return { message: { id: saved.id, from: null, text: input.text, sentAt: now.toISOString() } };
   }),
 });
-
-export const chatGone = () => new CoreError("not_found", "chat_gone", "This chat is gone, or you are not in it.");
 
 /** Ends the Pair and deletes its chat for both at once. Both can be paired with others from the next cycle on. */
 export const optOut = command({

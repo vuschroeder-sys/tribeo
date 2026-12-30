@@ -28,6 +28,8 @@ const occurrences: Occurrence[] = demoEvents.flatMap((event) =>
 const likedEvents = new Set(["lange-tafel", "chorprobe"]);
 const reportedEvents = new Set<string>();
 const likedProviders = new Set(["zwoelfbohnen"]);
+/** Provider and the moment of blocking. */
+const blockedProviders = new Map<string, string>();
 const accepted = new Map<string, Guest[]>([
   ["geigenabend-1", [{ kind: "partner" }]],
   ["repair-cafe-1", []],
@@ -84,7 +86,7 @@ function find(occurrenceId: string): Occurrence {
 /** Everything a Search may show, Liked Providers first, then soonest. */
 const candidates = (from: string, to: string) =>
   occurrences
-    .filter((o) => isUpcoming(o) && isEligible(o) && !isFull(o)
+    .filter((o) => isUpcoming(o) && isEligible(o) && !isFull(o) && !blockedProviders.has(o.event.provider)
       && dayOf(o.startsAt) >= from && dayOf(o.startsAt) <= to
       && o.event.distanceKm <= me.radiusKm && me.languages.includes(o.event.language ?? "de"))
     .map(toCard).sort(likedProviderFirst);
@@ -101,6 +103,7 @@ const MOST_CANDIDATES = 50;
 export const demoApi: Api = {
   ...meeting.api,
   canMeet: true,
+  canBlock: true,
   standInNote: "Demo: simple word matching, not the real AI yet",
   examplesThatFit({ texts, from, to, categories }) {
     const cards = inSearch(from, to, categories).slice(0, MOST_CANDIDATES);
@@ -131,7 +134,7 @@ export const demoApi: Api = {
     };
   },
   async getLikedFeed({ pageSize, after }) {
-    const cards = occurrences.filter((o) => isUpcoming(o) && isEligible(o)).map(toCard)
+    const cards = occurrences.filter((o) => isUpcoming(o) && isEligible(o) && !blockedProviders.has(o.event.provider)).map(toCard)
       .filter((card) => card.likedByMe || card.provider.likedByMe).sort(soonest);
     return toPage(cards, pageSize, after);
   },
@@ -170,6 +173,27 @@ export const demoApi: Api = {
   async reportEvent({ eventId }) {
     if (reportedEvents.has(eventId)) throw new ApiError("already_reported", "You have reported this already. We are looking into it.");
     reportedEvents.add(eventId);
+    return {};
+  },
+  async getBlocks() {
+    const providers = [...blockedProviders].map(([providerId, blockedAt]) =>
+      ({ providerId, name: demoProviders[providerId as keyof typeof demoProviders].name, blockedAt })).reverse();
+    return { people: meeting.blockedPeople(), providers };
+  },
+  async getEndedPairs() {
+    return { pairs: meeting.endedPairs() };
+  },
+  async unblockUser({ blockId }) {
+    meeting.unblock(blockId);
+    return {};
+  },
+  async blockProvider({ providerId }) {
+    if (!blockedProviders.has(providerId)) blockedProviders.set(providerId, new Date().toISOString());
+    likedProviders.delete(providerId);
+    return {};
+  },
+  async unblockProvider({ providerId }) {
+    blockedProviders.delete(providerId);
     return {};
   },
   // Nobody decides Reports in the demo, and no Event is cancelled while it runs.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { GROUNDS } from "../src/data/api.ts";
 import { DEMO_ADMIN } from "../src/data/demo-data.ts";
 import { createDemoApi } from "../src/data/demo.ts";
 import { berlinMoment, sixMonthsAfter } from "../src/dates.ts";
@@ -99,36 +100,13 @@ test("the Report about a deleted Login stays open and still says where it came f
   assert.deepEqual([target.isDeleted, resolvedAt, sanctions.length], [true, null, 1]);
 });
 
-test("harassment is a ground only after a Warning and a later Report of it; the other grounds need none", async () => {
+test("a Login is deleted only for one of three grounds, and harassment is none", async () => {
+  assert.deepEqual([...GROUNDS], ["criminal_conduct", "under_18", "false_identity"]);
   const api = await signedIn();
-  const tobias = { loginId: "login-tobias", ground: "continued_harassment", statement } as const;
-  await assert.rejects(api.deleteLogin(tobias), { reason: "warning_missing" });
-  assert.ok(await api.getLogin({ loginId: "login-tobias" }));
-  await api.warnLogin({ reportId: "r-102", conduct: " Threats " });
-  const report = await api.getReport({ reportId: "r-102" });
-  assert.deepEqual([report.warnings.map(({ conduct }) => conduct), report.resolvedAt, report.sanctions.length], [["Threats"], null, 0]);
-  assert.deepEqual((await api.getLogin({ loginId: "login-tobias" })).warnings, report.warnings);
-  await assert.rejects(api.warnLogin({ reportId: "r-102", conduct: "Again" }), { reason: "already_warned" });
-  await assert.rejects(api.deleteLogin(tobias), { reason: "report_missing" });
-  await new Promise((done) => setTimeout(done, 5)); // so that the next Report is later than the Warning
-  const target = { loginId: "login-tobias" };
-  await api.fileReport({ target, reason: "spam", description: "Sells things", inGoodFaith: true });
-  await assert.rejects(api.deleteLogin(tobias), { reason: "report_missing" });
-  await api.fileReport({ target, reason: "harassment", description: "He did it again", inGoodFaith: true });
-  await api.deleteLogin(tobias);
-  assert.equal((await api.getSanctions({})).sanctions[0]!.ground, "continued_harassment");
-  for (const [loginId, ground] of [["login-jonas", "under_18"], ["login-samir", "false_identity"]] as const) await api.deleteLogin({ loginId, ground, statement });
-});
-
-test("a Warning needs an open Report of harassment about a Login, and a text", async () => {
-  const api = await signedIn();
-  const conduct = "Insults";
-  await assert.rejects(api.warnLogin({ reportId: "r-104", conduct }), { reason: "not_harassment" });
-  await assert.rejects(api.warnLogin({ reportId: "r-101", conduct }), { reason: "not_harassment" });
-  await assert.rejects(api.warnLogin({ reportId: "r-86", conduct }), { reason: "already_resolved" });
-  await assert.rejects(api.warnLogin({ reportId: "r-102", conduct: " " }), { reason: "conduct_missing" });
-  await assert.rejects(api.warnLogin({ reportId: "r-102", conduct: "x".repeat(2_001) }), { reason: "too_long" });
-  assert.deepEqual((await api.getReport({ reportId: "r-102" })).warnings, []);
+  for (const [loginId, ground] of [["login-tobias", "criminal_conduct"], ["login-jonas", "under_18"], ["login-samir", "false_identity"]] as const) {
+    await api.deleteLogin({ loginId, ground, statement });
+    assert.equal((await api.getSanctions({})).sanctions[0]!.ground, ground);
+  }
 });
 
 test("after a deletion no name is left, and the email only when an Admin deleted the Login", async () => {

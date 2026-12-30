@@ -68,7 +68,7 @@ test("a reported Event stays as it is until an Admin decides, and the reporter i
   const { reportId } = open[0]!;
   expect(await run("getReport", { reportId })).toMatchObject({
     description: "It is not right.", reporter: { loginId: await loginOf(user), email: expect.stringContaining("@") },
-    adminName: null, from: null, outcome: null, resolvedBy: null, others: [], sanctions: [], warnings: [],
+    adminName: null, from: null, outcome: null, resolvedBy: null, others: [], sanctions: [],
   });
 
   await run("resolveReport", { reportId, outcome: "The Provider corrected it." });
@@ -109,7 +109,7 @@ test("a person is reported from a chat, and the Admin learns from which, but not
   expect((await read()).from).toEqual(from);
 });
 
-test("no Admin query gives away a message, also from a chat that still exists and was reported", async () => {
+test("nothing an Admin asks or does gives away a message, also from a chat that still exists and was reported", async () => {
   const provider = await tribeo.provider();
   const { eventId, occurrenceId } = await tribeo.event({ title: "Quiz" }, provider);
   const [kim, bo] = [await guest(occurrenceId, "Kim"), await guest(occurrenceId, "Bo")];
@@ -130,8 +130,6 @@ test("no Admin query gives away a message, also from a chat that still exists an
   await run("reportEvent", { eventId, reason: "other", ...FAITH }, kim.token);
   const reports = await openReports();
   expect(reports).toHaveLength(3);
-  const [{ reportId: warned }] = [reports.find((report) => report.target.kind === "login")!];
-  await run("warnLogin", { reportId: warned, conduct: "x" });
 
   const asked: { [N in keyof Api]?: Api[N]["input"][] } = {
     getAdmin: [{}], getReports: [{}], getReport: reports.map(({ reportId }) => ({ reportId })), getEvents: [{}], getEvent: [{ eventId }],
@@ -156,6 +154,27 @@ test("no Admin query gives away a message, also from a chat that still exists an
   const { rows } = await tribeo.pool.query(
     "SELECT confrelid::regclass::text AS target FROM pg_constraint WHERE conrelid = 'tribeo.reports'::regclass AND contype = 'f'");
   expect(rows).toEqual([{ target: "tribeo.logins" }]);
+
+  // The same for everything an Admin can do.
+  const done: { [N in keyof Api]?: Api[N]["input"] } = {
+    fileReport: { target: { loginId: kim.loginId }, reason: "other", ...FAITH }, resolveReport: { reportId: reports[0]!.reportId, outcome: "Done" },
+    deleteOccurrence: { occurrenceId, statement: STATEMENT }, deleteEvent: { eventId, statement: STATEMENT },
+    deleteLogin: { loginId: kim.loginId, ground: "criminal_conduct", statement: STATEMENT },
+  };
+  const commands = Object.entries(operations).filter(([, { access, kind }]) => access === "admin" && kind === "command").map(([name]) => name);
+  expect(Object.keys(done).sort()).toEqual(commands.sort()); // a new command has to be added here
+  const results = [];
+  for (const [name, input] of Object.entries(done)) results.push(await run(name as "resolveReport", input as never));
+  await tribeo.core.emailsSent();
+  expect(tribeo.emails.at(-1)!.subject).toBe("Your Tribeo Login has been deleted");
+  for (const word of [...said, "Event Chat", "Pair Chat"]) expect(JSON.stringify([results, tribeo.emails])).not.toContain(word);
+});
+
+test("harassment is no ground for deleting a Login, and there are no Warnings", async () => {
+  const { kim } = await harassment();
+  await expect(run("deleteLogin", { loginId: kim.loginId, ground: "continued_harassment", statement: STATEMENT } as never)).rejects.toMatchObject({ code: "invalid_input" });
+  await expect(run("warnLogin" as never, {} as never)).rejects.toMatchObject({ reason: "unknown_operation" });
+  expect(await loginOf(kim.token)).toBe(kim.loginId);
 });
 
 test("a message that cannot be saved does not end up in the server's log", async () => {
@@ -241,41 +260,7 @@ test("an Admin files Reports too, about an Event or any Login", async () => {
   await expect(run("fileReport", { target: { eventId: crypto.randomUUID() }, reason: "other", ...FAITH })).rejects.toMatchObject({ reason: "event_not_found" });
 });
 
-// Warning and Login Deletion ---------------------------------------------------
-
-test("a Warning goes out by email, restricts nothing and leaves the Report open", async () => {
-  const { kim, reportId } = await harassment();
-  await run("warnLogin", { reportId, conduct: "You insulted another guest." });
-  await tribeo.core.emailsSent();
-  const email = tribeo.emails.at(-1)!;
-  expect(email).toMatchObject({ to: kim.email, subject: "A Warning from Tribeo" });
-  expect(email.text).toContain("You insulted another guest.");
-  expect(email.text).toContain("we will delete your Login");
-  expect(email.text).not.toMatch(/Bo|report/i); // in a Pair Chat, "someone reported you" would say who
-  const warnings = [{
-    warningId: expect.any(String), reportId, conduct: "You insulted another guest.", warnedAt: NOW.toISOString(), warnedBy: "Ada Admin", keptUntil: "2027-07-01T08:00:00.000Z",
-  }];
-  expect(await run("getReport", { reportId })).toMatchObject({ resolvedAt: null, warnings, sanctions: [] });
-  expect(await run("getLogin", { loginId: kim.loginId })).toMatchObject({ warnings });
-  await kim.write("still here");
-  await expect(run("warnLogin", { reportId, conduct: "again" })).rejects.toMatchObject({ reason: "already_warned" });
-});
-
-test("a Warning that cannot be sent is not saved, so it never counts against the person", async () => {
-  const { reportId } = await harassment();
-  const warn = () => run("warnLogin", { reportId, conduct: "x" });
-  const sent = async () => {
-    await tribeo.core.emailsSent();
-    return tribeo.emails.filter(({ subject }) => subject === "A Warning from Tribeo").length;
-  };
-  const emailsOf = vi.spyOn(tribeo.services.signIn, "emailsOf").mockRejectedValueOnce(new Error("down"));
-  await expect(warn()).rejects.toThrow("down");
-  emailsOf.mockResolvedValueOnce(new Map());
-  await expect(warn()).rejects.toMatchObject({ reason: "address_missing" });
-  expect([await count("tribeo.warnings"), await sent()]).toEqual([0, 0]);
-  await warn();
-  expect([await count("tribeo.warnings"), await sent()]).toEqual([1, 1]);
-});
+// Login Deletion ---------------------------------------------------
 
 test("the person learns why, even while an outside service hangs, and the clock goes on", async () => {
   const { core, services } = tribeo;
@@ -498,45 +483,6 @@ test("one round of outside deletions has an end, however slow a service is", asy
   log.mockRestore();
 });
 
-test("only an open Report of harassment against an existing Login allows a Warning", async () => {
-  const { kim, bo, eventId, reportId } = await harassment();
-  const warn = (id: string) => run("warnLogin", { reportId: id, conduct: "x" });
-  const spam = await run("fileReport", { target: { loginId: kim.loginId }, reason: "spam", ...FAITH });
-  const event = await run("fileReport", { target: { eventId }, reason: "other", ...FAITH });
-  for (const report of [spam, event]) await expect(warn(report.reportId)).rejects.toMatchObject({ reason: "not_harassment" });
-  const later = await run("fileReport", { target: { loginId: bo.loginId }, reason: "harassment", ...FAITH });
-  await run("deleteLogin", { loginId: bo.loginId, ground: "under_18", statement: STATEMENT });
-  await expect(warn(later.reportId)).rejects.toMatchObject({ reason: "login_not_found" });
-  await run("resolveReport", { reportId, outcome: "Done" });
-  await expect(warn(reportId)).rejects.toMatchObject({ reason: "already_resolved" });
-  await expect(warn(crypto.randomUUID())).rejects.toMatchObject({ reason: "report_not_found" });
-});
-
-test("harassment is a ground only when it was reported again after a Warning that is still kept", async () => {
-  const { kim, bo, reportId } = await harassment();
-  const erase = (loginId: string) => run("deleteLogin", { loginId, ground: "continued_harassment", statement: STATEMENT });
-  await expect(erase(kim.loginId)).rejects.toMatchObject({ reason: "warning_missing" });
-  await run("warnLogin", { reportId, conduct: "x" });
-  await expect(erase(bo.loginId)).rejects.toMatchObject({ reason: "warning_missing" });
-  // The Report that led to the Warning is not enough, nor is another reason, another person or an Event of theirs.
-  await expect(erase(kim.loginId)).rejects.toMatchObject({ reason: "report_missing" });
-  const again = (loginId: string, reason: "harassment" | "spam") => run("fileReport", { target: { loginId }, reason, ...FAITH });
-  await again(kim.loginId, "harassment"); // at the same moment, so not after it
-  tribeo.clock.now = new Date(NOW.getTime() + 1000);
-  await again(kim.loginId, "spam");
-  await again(bo.loginId, "harassment");
-  await expect(erase(kim.loginId)).rejects.toMatchObject({ reason: "report_missing" });
-  const later = await again(kim.loginId, "harassment");
-  await run("resolveReport", { reportId: later.reportId, outcome: "Seen" }); // resolved ones count too
-
-  tribeo.clock.now = new Date("2027-07-01T08:00:00Z");
-  await expect(erase(kim.loginId)).rejects.toMatchObject({ reason: "warning_missing" });
-  expect(await count("tribeo.statements")).toBe(0);
-  tribeo.clock.now = new Date("2027-07-01T07:59:59Z");
-  await erase(kim.loginId);
-  expect((await run("getSanctions", {})).sanctions).toMatchObject([{ ground: "continued_harassment" }]);
-});
-
 test("a deleted Login is gone with both accounts, the person learns why, and may register again", async () => {
   const { core, pool, services } = tribeo;
   const { kim, bo, occurrenceId, reportId } = await harassment();
@@ -676,7 +622,7 @@ test("what Admins decide and what the clock deletes waits for each other", async
   const statement = STATEMENT;
   const order: string[] = [];
   const work: Record<string, () => Promise<unknown>> = {
-    warn: () => run("warnLogin", { reportId, conduct: "x" }), resolve: () => run("resolveReport", { reportId, outcome: "x" }),
+    resolve: () => run("resolveReport", { reportId, outcome: "x" }),
     occurrence: () => run("deleteOccurrence", { occurrenceId, statement }), event: () => run("deleteEvent", { eventId, statement }),
     login: () => run("deleteLogin", { loginId: kim.loginId, ground: "under_18", statement }),
     chats: () => tribeo.core.runScheduled("deleteOldChats"), records: () => tribeo.core.runScheduled("deleteOldRecords"),
@@ -828,7 +774,7 @@ test("an Admin sees account data, Reports and sanctions, but nothing a Pairing o
     loginId, email: expect.stringContaining("@"), firstName: "Kim", providerName: "Bar", declaredAdultAt: NOW.toISOString(),
     user: { firstName: "Kim", hasMembership: false, photo: { url: expect.stringContaining("/photos/reviewed/") } },
     provider: { name: "Bar", likeCount: 1, contactEmail: "bar@test.example", events: [{ eventId, title: "Quiz", openReports: 1, nextStartsAt: "2027-01-10T19:00:00.000Z" }] },
-    upcoming: { dates: 1, accepted: 1 }, reportsAgainst: [{ target: { kind: "event" } }], reportsBy: [], sanctions: [], warnings: [],
+    upcoming: { dates: 1, accepted: 1 }, reportsAgainst: [{ target: { kind: "event" } }], reportsBy: [], sanctions: [],
   });
   expect((await run("getLogin", { loginId: await loginOf(user) })).reportsBy).toHaveLength(1);
   const event = await run("getEvent", { eventId });
@@ -896,20 +842,19 @@ test("open Reports come oldest first, resolved ones newest first", async () => {
   expect([open, resolved].map((list) => list.map(({ reportId }) => reportId))).toEqual([[ids[2], ids[3]], [ids[1], ids[0]]]);
 });
 
-test("Reports, Warnings and Statements about Logins go after six months, open Reports and Statements about Events stay", async () => {
+test("Reports and Statements about Logins go after six months, open Reports and Statements about Events stay", async () => {
   const { bo, eventId, reportId } = await harassment();
-  await run("warnLogin", { reportId, conduct: "x" });
   await run("fileReport", { target: { eventId }, reason: "other", ...FAITH });
   await run("resolveReport", { reportId, outcome: "Done" });
   await run("deleteEvent", { eventId, statement: STATEMENT });
   await run("deleteLogin", { loginId: bo.loginId, ground: "under_18", statement: STATEMENT });
-  const left = async () => Promise.all(["reports", "warnings", "statements"].map((table) => count(`tribeo.${table}`)));
+  const left = async () => Promise.all(["reports", "statements"].map((table) => count(`tribeo.${table}`)));
   tribeo.clock.now = new Date("2027-07-01T07:59:59Z");
   await tribeo.core.runScheduled("deleteOldRecords");
-  expect(await left()).toEqual([2, 1, 2]);
+  expect(await left()).toEqual([2, 2]);
   expect(await count("tribeo.notices")).toBe(0); // those after 30 days
   tribeo.clock.now = new Date("2027-07-01T08:00:00Z");
   await tribeo.core.runScheduled("deleteOldRecords");
-  expect(await left()).toEqual([1, 0, 1]);
+  expect(await left()).toEqual([1, 1]);
   expect((await run("getSanctions", {})).sanctions).toMatchObject([{ kind: "event" }]);
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import type { EventCard, Notice } from "../data/api";
+import { PROVIDER_BLOCKED, useIsBlocked } from "../data/hooks";
 import { api } from "../data/index";
 import { dayOf, shortDay, timeOf } from "../dates";
 import { color } from "../theme";
@@ -11,11 +12,14 @@ import { placeOf } from "./EventScreen";
  * What the User should know, asked for when the app opens and each time it comes to the front.
  * Closing the sheet without "Got it" leaves the notices for the next time.
  */
-export function Notices({ closedTo, onOpen }: {
+export function Notices({ closedTo, onOpen, onOpenBlocked }: {
   /** Dates the server has just refused to this User. They are not offered again. */
   closedTo: string[]; onOpen: (event: EventCard) => void;
+  /** Shows whom the User has blocked, over the notices, so that these are still there afterwards. */
+  onOpenBlocked: () => void;
 }) {
   const [notices, setNotices] = useState<Notice[]>([]);
+  const isBlocked = useIsBlocked([notices]);
   useEffect(() => {
     let isThere = true;
     // Without an answer there is simply no news; the next time will do.
@@ -48,7 +52,9 @@ export function Notices({ closedTo, onOpen }: {
           {notice.kind === "report_resolved" ? <T>{notice.outcome}</T>
             : notice.movedTo && closedTo.includes(notice.movedTo.occurrenceId)
               ? <T>It was planned for {moment(notice.startsAt)}. The new date is no longer open to you.</T>
-            : notice.movedTo ? <Moved from={notice.startsAt} to={notice.movedTo} onOpen={open} />
+            : notice.movedTo ? (
+              <Moved from={notice.startsAt} to={notice.movedTo} isBlocked={isBlocked(notice.movedTo.provider.id)} onOpen={open} onOpenBlocked={onOpenBlocked} />
+            )
             : <T>It was planned for {moment(notice.startsAt)}, and does not take place.</T>}
         </View>
       ))}
@@ -58,13 +64,24 @@ export function Notices({ closedTo, onOpen }: {
 }
 
 /** Time, place or both may be new, so both are named. */
-function Moved({ from, to, onOpen }: { from: string; to: EventCard; onOpen: (event: EventCard) => void }) {
+function Moved({ from, to, isBlocked, onOpen, onOpenBlocked }: {
+  from: string; to: EventCard; /** The User blocked its Provider. */ isBlocked: boolean; onOpen: (event: EventCard) => void; onOpenBlocked: () => void;
+}) {
   return (
     <>
       <T>It was planned for {moment(from)}.</T>
       <T><T as="strong">Now:</T> {moment(to.startsAt)}, {to.venueName}, {placeOf(to)}</T>
-      <T>{to.acceptedByMe ? "You are going to the new date." : "Your yes was for the old date. Please say again whether you’re going."}</T>
-      <TextButton label={to.acceptedByMe ? `Open ${to.title}` : `Answer for ${to.title}`} onPress={() => onOpen(to)} />
+      {isBlocked && !to.acceptedByMe ? (
+        <>
+          <T>{PROVIDER_BLOCKED}</T>
+          <TextButton label="See whom you blocked" onPress={onOpenBlocked} />
+        </>
+      ) : (
+        <>
+          <T>{to.acceptedByMe ? "You are going to the new date." : "Your yes was for the old date. Please say again whether you’re going."}</T>
+          <TextButton label={to.acceptedByMe ? `Open ${to.title}` : `Answer for ${to.title}`} onPress={() => onOpen(to)} />
+        </>
+      )}
     </>
   );
 }

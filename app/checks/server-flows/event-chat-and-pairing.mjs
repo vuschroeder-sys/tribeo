@@ -76,7 +76,7 @@ export default async (page) => {
   await tap("Gender: Men");
   await write("Age from", "29");
   await tap("Done");
-  await check("nobody fits yet", () => has(/Nobody fits yet/), A_WHILE);
+  await check("no match yet", () => has(/No match found yet/i), A_WHILE);
   const saved = await nora.query("getMeetingProfile");
   await check("the server has photo and wishes, one side left open", !!saved.card.photo
     && JSON.stringify([saved.pairing.wishedGenders, saved.pairing.wishedAge]) === JSON.stringify([["male"], { min: 29, max: null }]));

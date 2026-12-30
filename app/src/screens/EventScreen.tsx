@@ -4,12 +4,14 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLook, DRAWING_RATIO } from "../categories";
 import { ApiError, type CalendarEntry, CHILD_AGE_BANDS, type ChildAgeBand, type EventCard, type Guest, GUEST_KINDS, type GuestKind } from "../data/api";
-import { useQuery, useStore } from "../data/hooks";
+import { PROVIDER_BLOCKED, useIsBlocked, useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
 import { dayOf, shortDay, timeOf } from "../dates";
 import { ageBandText, guestName, sameGuests, withGuests } from "../guests";
 import { color, font, gradient, gutter, radius } from "../theme";
-import { Button, Chip, Confirm, Icon, LikeEventButton, Notice, Page, priceOf, sidePadding, T, titleSize, TopLine } from "../ui";
+import { Button, Chip, Confirm, Icon, LikeEventButton, Notice, Page, priceOf, Sheet, sidePadding, T, titleSize, TopLine } from "../ui";
+import { BlockProvider } from "./Block";
+import { EarlierPairs } from "./EarlierPairs";
 import { MeetSection } from "./MeetSection";
 import { ReportEvent } from "./ReportSheet";
 
@@ -31,23 +33,24 @@ export function EventScreen({ event: opened, backTo, onBack, onOpenChat, onClose
   const [event, setEvent] = useState(opened);
   /** Lies over the whole page: a question, or the steps before meeting people. */
   const [overlay, setOverlay] = useState<ReactNode>(null);
+  const isBlocked = useIsBlocked()(event.provider.id);
   const entry = data?.entries.find(({ occurrenceId }) => occurrenceId === event.occurrenceId);
 
   return (
     <Page tone="event">
       <View style={sidePadding}>
         <TopLine back={backTo} onBack={onBack} 
-          right={<LikeEventButton event={event} size={28} onLiked={(likedByMe) => setEvent({ ...event, likedByMe })} />} />
+          right={!isBlocked && <LikeEventButton event={event} size={28} onLiked={(likedByMe) => setEvent({ ...event, likedByMe })} />} />
       </View>
       {!data && !!error && <View style={sidePadding}><Notice>{error}</Notice></View>}
-      {data && <Content key={entry ? "going" : "open"} event={event} entry={entry} onChange={setEvent} onOverlay={setOverlay} onOpenChat={onOpenChat} onClosed={onClosed} />}
+      {data && <Content key={entry ? "going" : "open"} event={event} entry={entry} isBlocked={isBlocked} onChange={setEvent} onOverlay={setOverlay} onOpenChat={onOpenChat} onClosed={onClosed} />}
       {overlay}
     </Page>
   );
 }
 
-function Content({ event, entry, onChange, onOverlay, onOpenChat, onClosed }: {
-  event: EventCard; entry: CalendarEntry | undefined; onChange: (event: EventCard) => void;
+function Content({ event, entry, isBlocked, onChange, onOverlay, onOpenChat, onClosed }: {
+  event: EventCard; entry: CalendarEntry | undefined; /** The User blocked its Provider. */ isBlocked: boolean; onChange: (event: EventCard) => void;
   onOverlay: (overlay: ReactNode) => void; onOpenChat: (chatId: string) => void; onClosed: (occurrenceId: string) => void;
 }) {
   const { run } = useStore();
@@ -95,6 +98,16 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat, onClosed }: {
     onOverlay(<Confirm title="Not going after all?" lines={lines} action="Withdraw" stay="I’m still going" onConfirm={withdraw} onClose={() => onOverlay(null)} />);
   };
   const report = () => onOverlay(<ReportEvent eventId={event.eventId} title={event.title} onClose={() => onOverlay(null)} />);
+  const { data: ended } = useQuery((api) => api.getEndedPairs({}), []);
+  const earlierPairs = ended?.pairs.filter((pair) => pair.occurrenceId === occurrenceId) ?? [];
+  const showEarlierPairs = () => onOverlay(
+    <Sheet title="Earlier Pairs here" onClose={() => onOverlay(null)}>
+      <T>You can still block or report someone after your Pair has ended.</T>
+      <EarlierPairs pairs={earlierPairs} onOverlay={onOverlay} />
+    </Sheet>,
+  );
+  const block = () => onOverlay(<BlockProvider provider={provider} isGoing={isGoing} onClose={() => onOverlay(null)} />);
+  const unblock = async () => setRefusal(await run((api) => api.unblockProvider({ providerId: provider.id })));
   const likeProvider = async () => {
     const likedByMe = !provider.likedByMe;
     const problem = await run((api) =>
@@ -133,6 +146,8 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat, onClosed }: {
               <MeetSection occurrenceId={occurrenceId} onOverlay={onOverlay} onOpenChat={onOpenChat} />
             </>
           )}
+          {/* Also after withdrawing, which someone may do because of the other person. */}
+          {earlierPairs.length > 0 && <View style={styles.earlier}><Link label="Something wrong with an earlier Pair?" onPress={showEarlierPairs} /></View>}
           <Heading>About</Heading>
           <T style={onOrange}>{event.description}</T>
           <T as="strong" style={[onOrange, { marginTop: 6 }]}>{event.whoIsItFor}</T>
@@ -144,16 +159,19 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat, onClosed }: {
             <View style={{ flex: 1 }}>
               <T as="strong" style={onOrange}>{provider.name}</T>
               <Rating rating={provider.rating} />
+              {isBlocked && isGoing && <T style={onOrange}>{PROVIDER_BLOCKED}</T>}
               <T style={onOrange}>Liked by {provider.likeCount} {provider.likeCount === 1 ? "User" : "Users"}</T>
             </View>
-            <Chip label={provider.likedByMe ? "Liked" : "Like Provider"} icon="heart" on={provider.likedByMe} onPress={likeProvider} />
+            {isBlocked ? <Chip label="Unblock" spoken={`Unblock ${provider.name}`} onPress={unblock} />
+              : <Chip label={provider.likedByMe ? "Liked" : "Like Provider"} icon="heart" on={provider.likedByMe} onPress={likeProvider} />}
           </View>
 
-          <Pressable accessibilityRole="button" onPress={report} style={styles.report}>
-            <T style={[onOrange, { textDecorationLine: "underline" }]}>Report this Event</T>
-          </Pressable>
+          <View style={styles.links}>
+            <Link label="Report this Event" onPress={report} />
+            {api.canBlock && !isBlocked && <Link label="Block this Provider" onPress={block} />}
+          </View>
 
-          {canGo && (
+          {canGo && !(isBlocked && !isGoing) && (
             <>
               <Heading>{isGoing ? "Your Guests" : "Bringing Guests?"}</Heading>
               <View style={styles.chips}>
@@ -188,12 +206,15 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat, onClosed }: {
       </ScrollView>
 
       <View style={[styles.actions, { paddingBottom: Math.max(bottom, 16) }]}>
-        {!!refusal && <T as="strong" accessibilityRole="alert" style={[onOrange, { textAlign: "center" }]}>{refusal}</T>}
+        {/* The line below says it already. */}
+        {!!refusal && !(isBlocked && refusal === PROVIDER_BLOCKED) && <T as="strong" accessibilityRole="alert" style={[onOrange, { textAlign: "center" }]}>{refusal}</T>}
         {event.isCancelled ? (
           <T as="strong" style={[onOrange, styles.status]}>This Event was cancelled.</T>
         ) : isClosed ? (
           // The reason stays unsaid, because it could be gender or age.
           <T as="strong" accessibilityRole="alert" style={[onOrange, styles.status]}>This Event is no longer open to you.</T>
+        ) : isBlocked && !isGoing ? (
+          <T as="strong" style={[onOrange, styles.status]}>{PROVIDER_BLOCKED}</T>
         ) : !canGo ? (
           <T as="strong" style={[onOrange, styles.status]}>This Event is full.</T>
         ) : !isGoing || isChanged ? (
@@ -213,6 +234,14 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat, onClosed }: {
         )}
       </View>
     </>
+  );
+}
+
+function Link({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
+      <T style={[onOrange, { textDecorationLine: "underline" }]}>{label}</T>
+    </Pressable>
   );
 }
 
@@ -245,7 +274,9 @@ const styles = StyleSheet.create({
   sheet: { flexGrow: 1, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 20 },
   heading: { borderBottomWidth: 1.5, borderBottomColor: color.eventLine, paddingBottom: 6, marginBottom: 10 },
   provider: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 16 },
-  report: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", marginBottom: 12 },
+  links: { flexDirection: "row", flexWrap: "wrap", columnGap: 24, marginBottom: 12 },
+  earlier: { marginBottom: 16 },
+  link: { minHeight: 44, justifyContent: "center" },
   chips: { flexDirection: "row", gap: 7 },
   guest: { marginTop: 6 },
   guestLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

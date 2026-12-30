@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command, query } from "../core/operation.ts";
-import { chatGone, myChats } from "./chats.ts";
+import { chatGone, findPerson, personGone, readChatOf } from "./chat-person.ts";
 import { type EventCard, readCards } from "./event-card.ts";
 import { readForReport } from "./reported-event.ts";
 import { text } from "./values.ts";
@@ -35,23 +35,14 @@ export const reportUser = command({
   access: "user",
   input: z.strictObject({ chatId: z.uuid(), personId: z.uuid(), reason: z.enum(USER_REASONS), ...declaration }),
   run: ({ transaction, loginId, userId, now }, input): Promise<{}> => transaction(async (db) => {
-    const findPerson = async () => (await db.query<{ userId: string; loginId: string }>(
-      `SELECT u.id AS "userId", u.login_id AS "loginId" FROM tribeo.chat_members m
-       JOIN tribeo.accepted_events a ON a.id = m.accepted_event_id JOIN tribeo.users u ON u.id = a.user_id
-       WHERE m.id = $1 AND m.chat_id = $2 AND u.id <> $3`,
-      [input.personId, input.chatId, userId],
-    )).rows[0];
     // Holds the person's Login and then the chat, so that neither is deleted before the Report is saved.
-    const found = await findPerson();
+    const found = await findPerson(db, userId, input);
     if (found) await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR KEY SHARE", [found.loginId]);
-    const { rows: [chat] } = await db.query(
-      `SELECT p.id IS NOT NULL AS "isPair", e.title, o.starts_at AS "startsAt" ${myChats("", { evenIfLeft: true })} AND c.id = $3 FOR KEY SHARE OF c`,
-      [userId, now, input.chatId],
-    );
+    const chat = await readChatOf(db, { userId, now }, input.chatId, { hold: true });
     if (!chat) throw chatGone();
     // Again, now that nothing can change any more.
-    const person = found && await findPerson();
-    if (!person) throw new CoreError("not_found", "person_gone", "This person is no longer going to this Event.");
+    const person = found && await findPerson(db, userId, input);
+    if (!person) throw personGone();
     const { rowCount } = await db.query(
       `INSERT INTO tribeo.reports (login_id, reason, description, filed_at, reporter_login_id,
                                    chat_kind, chat_event_title, chat_starts_at)

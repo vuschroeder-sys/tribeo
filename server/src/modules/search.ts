@@ -6,9 +6,10 @@ import { matchFeedRequest } from "../matching/feed-request.ts";
 import { JudgeError } from "../matching/judge.ts";
 import { MAX_EVENTS } from "../matching/questions.ts";
 import {
-  DISTANCE, EVENT_LIKED, type EventCard, HEADCOUNT, IS_ELIGIBLE, IS_FULL, PROVIDER_LIKED, readCards,
+  ACCEPTED, DISTANCE, EVENT_LIKED, type EventCard, HEADCOUNT, IS_ELIGIBLE, IS_FULL, PROVIDER_BLOCKED, PROVIDER_LIKED, readCards,
 } from "./event-card.ts";
 import { cursor, pageSize, toPage } from "./paging.ts";
+import { lockUser } from "./pairing-profile.ts";
 import { endPairs, lockIntents, ofUser } from "./pairs.ts";
 import { CATEGORIES, CHILD_AGE_BANDS, day, GUEST_KINDS, MAX_FEED_REQUEST, text, TIME_ZONE } from "./values.ts";
 
@@ -41,6 +42,7 @@ function findCandidates(
       AND e.language = ANY (u.languages)
       AND ${DISTANCE} <= u.radius_km
       AND ${IS_ELIGIBLE}
+      AND NOT ${PROVIDER_BLOCKED}
       AND NOT ${IS_FULL}
       AND ($6::uuid IS NULL
            OR (NOT ${PROVIDER_LIKED}, o.starts_at, o.id) > (NOT $7::boolean, $8::timestamptz, $6::uuid))`,
@@ -146,6 +148,7 @@ export const getLikedFeed = query({
       where: `(${EVENT_LIKED} OR ${PROVIDER_LIKED})
         AND o.starts_at > $2 AND o.cancelled_at IS NULL
         AND ${IS_ELIGIBLE}
+        AND NOT ${PROVIDER_BLOCKED}
         AND ($3::uuid IS NULL OR (o.starts_at, o.id) > ($4::timestamptz, $3::uuid))`,
       orderBy: "o.starts_at, o.id",
       values: [now, input.after?.occurrenceId ?? null, input.after?.startsAt ?? null],
@@ -164,12 +167,13 @@ export const likeEvent = command({
     // Holds the Event, so that it is not deleted before the like is saved.
     await db.query("SELECT 1 FROM tribeo.events WHERE id = $1 FOR KEY SHARE", [eventId]);
     const { rows } = await db.query(
-      `SELECT bool_or(${IS_ELIGIBLE}) AS eligible
+      `SELECT bool_or(${IS_ELIGIBLE}) AS eligible, bool_or(${PROVIDER_BLOCKED}) AS blocked
        FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.users u ON u.id = $1
        WHERE e.id = $2 AND e.deleted_at IS NULL GROUP BY e.id`,
       [userId, eventId],
     );
     if (!rows[0]) throw eventNotFound();
+    if (rows[0].blocked) throw providerBlocked();
     if (!rows[0].eligible) throw eventNotAvailable();
     await db.query(
       "INSERT INTO tribeo.liked_events (user_id, event_id, liked_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
@@ -192,8 +196,11 @@ export const likeProvider = command({
   access: "user",
   input: z.strictObject({ providerId: z.uuid() }),
   run: ({ transaction, userId, now }, { providerId }): Promise<{}> => transaction(async (db) => {
+    await lockUser(db, userId); // against a Block at the same moment
     const provider = await db.query("SELECT 1 FROM tribeo.providers WHERE id = $1 FOR KEY SHARE", [providerId]);
     if (!provider.rowCount) throw new CoreError("not_found", "provider_not_found", "This Provider does not exist.");
+    const blocked = await db.query("SELECT 1 FROM tribeo.blocked_providers WHERE user_id = $1 AND provider_id = $2", [userId, providerId]);
+    if (blocked.rowCount) throw providerBlocked();
     await db.query(
       "INSERT INTO tribeo.liked_providers (user_id, provider_id, liked_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
       [userId, providerId, now],
@@ -224,7 +231,7 @@ export const acceptEvent = command({
   run: ({ transaction, userId, now }, { occurrenceId, guests }): Promise<{}> => transaction(async (db) => {
     // The lock makes two people wait for each other when they want the last place.
     const { rows } = await db.query(
-      `SELECT o.starts_at > $3 AS open, ${IS_ELIGIBLE} AS eligible
+      `SELECT o.starts_at > $3 AS open, ${IS_ELIGIBLE} AS eligible, ${PROVIDER_BLOCKED} AND NOT ${ACCEPTED} AS blocked
        FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.users u ON u.id = $1
        WHERE o.id = $2 AND o.cancelled_at IS NULL FOR NO KEY UPDATE OF o`,
       [userId, occurrenceId, now],
@@ -233,6 +240,7 @@ export const acceptEvent = command({
     if (!occurrence) throw eventNotFound();
     if (!occurrence.open) throw new CoreError("conflict", "event_started", "This Event has already started.");
     if (!occurrence.eligible) throw eventNotAvailable();
+    if (occurrence.blocked) throw providerBlocked(); // whoever is going already may still change their Guests
 
     // A repeated acceptance starts over, so that the User's old Guests do not count.
     const { rows: accepted } = await db.query(
@@ -290,4 +298,5 @@ export const withdrawAcceptance = command({
 
 /** Does not say whether gender or age is the reason. */
 const eventNotAvailable = () => new CoreError("not_allowed", "event_not_available", "This Event is not available to you.");
+const providerBlocked = () => new CoreError("conflict", "provider_blocked", "You have blocked this Provider. Please undo that first.");
 const eventNotFound = () => new CoreError("not_found", "event_not_found", "This Event does not exist.");

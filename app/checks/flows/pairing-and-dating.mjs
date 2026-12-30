@@ -47,13 +47,14 @@ export default async (page) => {
   await check("wished height starts empty", await written("Wished height from (cm)") === "" && await written("Wished height to (cm)") === "");
   await picture("dating-body");
   await tap("Done");
-  await check("Dating: looking, and no Event Chat", async () => await has(/Looking for someone/) && !await hasButton("Open Event Chat"));
+  await check("Dating: looking, and no Event Chat", async () => await has(/No match found yet/i) && !await hasButton("Open Event Chat"));
 
-  await tap("Demo: Nobody fits yet");
-  await check("nobody fits yet", () => has(/Pairing stays on/));
-  await picture("pair-nobody-fits");
+  await check("says when Tribeo looks, and nothing twice", async () => await has(/once every 24 hours until the Event/) && !await has(/looks for one person/));
+  await evaluate(() => [...document.querySelectorAll("h1,h2,h3,[role=heading]")].findLast((element) => element.offsetParent && /^no match found yet$/i.test(element.innerText)).scrollIntoView({ block: "center" }));
+  await picture("no-match-yet");
   const first = await findPair();
   await check(`Pair within the wishes: ${first}`, ["Jonas", "Samir", "Kofi", "Tobias"].includes(first));
+  await check("the Pair takes its place", async () => !await has(/No match found yet/i));
   await check("24-hour rule is told", () => has(/within 24 hours/));
   await check("both see what they picked", () => has(/You both picked Dating/));
   await check("no reasons, no score", !/match|%|partnership/i.test((await text()).split(/About/i)[0]));
@@ -99,7 +100,7 @@ export default async (page) => {
   await tap("Get in touch");
   await check("Get in touch asks nothing again", () => hasButton("Open Event Chat"));
   await switchPairing();
-  await check("Pairing for Get in touch, profile reused", () => has(/Looking for someone/));
+  await check("Pairing for Get in touch, profile reused", () => has(/No match found yet/i));
   const third = await findPair();
   await check("a Pair for Get in touch says so", () => has(/You both picked Get in touch/));
   await switchPairing();
@@ -110,7 +111,7 @@ export default async (page) => {
   await tap("End this Pair");
   await picture("opt-out");
   await tap("End the Pair");
-  await check("opted out, looking again", () => has(/Looking for someone/));
+  await check("opted out, looking again", () => has(/No match found yet/i));
   await findPair();
   await tap("Withdraw");
   await check("withdrawing names both losses", async () => await has(/not why/) && await has(/You leave the Event Chat/));

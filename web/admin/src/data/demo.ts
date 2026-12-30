@@ -1,5 +1,5 @@
-import { type Api, ApiError, type EventLine, type Ground, MAX_OUTCOME, MAX_TEXT, reportsAfterWarning, type LoginLine, type ReportLine, type Sanction, type Statement, type Target, type Warning } from "./api.ts";
-import { DEMO_ADMIN, demoEvents, demoLogins, demoReports, demoSanctions, demoWarnings, snapshotOf, type StoredEvent, type StoredLogin, type StoredReport, type StoredSanction, type StoredWarning, townOf, usual } from "./demo-data.ts";
+import { type Api, ApiError, type EventLine, type Ground, MAX_OUTCOME, MAX_TEXT, type LoginLine, type ReportLine, type Sanction, type Statement, type Target } from "./api.ts";
+import { DEMO_ADMIN, demoEvents, demoLogins, demoReports, demoSanctions, snapshotOf, type StoredEvent, type StoredLogin, type StoredReport, type StoredSanction, townOf, usual } from "./demo-data.ts";
 import { sixMonthsAfter } from "../dates.ts";
 
 /** Stands in for the server. Everything stays in the memory of this page and is gone after a reload. */
@@ -10,7 +10,6 @@ export function createDemoApi(pause = 120): Api {
   let events = demoEvents();
   let reports = demoReports();
   let sanctions = demoSanctions();
-  let warnings = demoWarnings();
   let launch = { isOn: true, changedAt: null as string | null, changedBy: null as string | null };
   let lastId = 200;
 
@@ -37,8 +36,6 @@ export function createDemoApi(pause = 120): Api {
     reportId: report.reportId, target: targetOf(report), reason: report.reason, filedAt: report.filedAt, filedByAdmin: report.adminName !== null, resolvedAt: report.resolvedAt,
   });
   const sanction = ({ targetId: _, ...rest }: StoredSanction): Sanction => rest;
-  const warningsOf = (loginId: string | null): Warning[] =>
-    newestFirst(warnings.filter((warning) => warning.loginId === loginId && warning.keptUntil > now()), ({ warnedAt }) => warnedAt).map(({ loginId: _, ...rest }: StoredWarning) => rest);
   const newestFirst = <T>(list: T[], when: (item: T) => string) => [...list].sort((a, b) => when(b).localeCompare(when(a)));
 
   const checked = (statement: Statement): Statement => {
@@ -84,7 +81,6 @@ export function createDemoApi(pause = 120): Api {
         outcome: report.outcome, resolvedBy: report.resolvedBy,
         others: reports.filter((other) => other !== report && (other.targetEvent ?? other.targetLogin) === targetId).map(reportLine),
         sanctions: sanctions.filter((other) => other.targetId === targetId).map(sanction),
-        warnings: warningsOf(report.targetLogin),
       };
     },
     async fileReport({ target, reason, description }) {
@@ -101,19 +97,6 @@ export function createDemoApi(pause = 120): Api {
       if (!outcome.trim()) throw new ApiError("outcome_missing", "The outcome is missing.");
       if (outcome.trim().length > MAX_OUTCOME) throw new ApiError("too_long", `The outcome may have at most ${MAX_OUTCOME} characters.`);
       reports = reports.map((other) => (other === report ? { ...report, outcome: outcome.trim(), resolvedAt: now(), resolvedBy: admin } : other));
-      return {};
-    },
-
-    async warnLogin({ reportId, conduct }) {
-      const report = must(reports.find((other) => other.reportId === reportId) ?? null, "Report");
-      if (report.resolvedAt) throw new ApiError("already_resolved", "This Report is already resolved.");
-      if (report.reason !== "harassment" || !report.targetLogin) throw new ApiError("not_harassment", "A Warning needs a Report of harassment about a Login.");
-      must(loginWith(report.targetLogin), "Login");
-      if (warnings.some((warning) => warning.reportId === reportId)) throw new ApiError("already_warned", "A Warning was already sent for this Report.");
-      if (!conduct.trim()) throw new ApiError("conduct_missing", "Say what the person did.");
-      if (conduct.trim().length > MAX_TEXT) throw new ApiError("too_long", `A Warning may have at most ${MAX_TEXT} characters.`);
-      const warnedAt = now();
-      warnings = [{ warningId: `w-${++lastId}`, reportId, loginId: report.targetLogin, conduct: conduct.trim(), warnedAt, warnedBy: admin!, keptUntil: sixMonthsAfter(warnedAt) }, ...warnings];
       return {};
     },
 
@@ -142,7 +125,6 @@ export function createDemoApi(pause = 120): Api {
         reportsAgainst: reports.filter((report) => report.targetLogin === loginId || own.some(({ eventId }) => eventId === report.targetEvent)).map(reportLine),
         reportsBy: reports.filter((report) => report.reporterLogin === loginId).map(reportLine),
         sanctions: sanctions.filter(({ targetId }) => targetId === loginId || own.some(({ eventId }) => eventId === targetId)).map(sanction),
-        warnings: warningsOf(loginId),
       };
     },
     async find({ text }) {
@@ -156,11 +138,7 @@ export function createDemoApi(pause = 120): Api {
 
     async deleteLogin({ loginId, ground, statement }) {
       const login = must(loginWith(loginId), "Login");
-      if (ground === "continued_harassment" && !warningsOf(loginId).length) throw new ApiError("warning_missing", "Harassment needs an earlier Warning. If it is itself a crime, choose criminal conduct.");
-      if (ground === "continued_harassment" && !reportsAfterWarning({ warnings: warningsOf(loginId), reportsAgainst: reports.filter((report) => report.targetLogin === loginId).map(reportLine) }).length)
-        throw new ApiError("report_missing", "No harassment was reported after the Warning. If it is itself a crime, choose criminal conduct.");
       record("login", loginId, login.email, checked(statement), { ground });
-      warnings = warnings.filter((warning) => warning.loginId !== loginId);
       logins = logins.filter((other) => other !== login);
       events = events.filter((event) => event.loginId !== loginId);
       // Reports against this Login stay open: each reporter is still owed an outcome.

@@ -1,5 +1,6 @@
 import type { InputOf, OutputOf } from "./core/core.ts";
 import * as accounts from "./modules/accounts.ts";
+import * as blocks from "./modules/blocks.ts";
 import { getCalendar } from "./modules/calendar.ts";
 import * as chats from "./modules/chats.ts";
 import * as deletion from "./modules/deletion.ts";
@@ -49,6 +50,7 @@ export const operations = {
   withdrawDatingConsent: pairingProfile.withdrawDatingConsent,
   saveDatingSection: pairingProfile.saveDatingSection,
   getMeeting: chats.getMeeting,
+  getEndedPairs: chats.getEndedPairs,
   setIntents: chats.setIntents,
   joinEventChat: chats.joinEventChat,
   leaveEventChat: chats.leaveEventChat,
@@ -62,6 +64,11 @@ export const operations = {
   runPairingCycles: pairing.runPairingCycles,
   reportEvent: reports.reportEvent,
   reportUser: reports.reportUser,
+  getBlocks: blocks.getBlocks,
+  blockUser: blocks.blockUser,
+  unblockUser: blocks.unblockUser,
+  blockProvider: blocks.blockProvider,
+  unblockProvider: blocks.unblockProvider,
   getNotices: reports.getNotices,
   dismissNotice: reports.dismissNotice,
   getStatementsOfReasons: moderation.getStatementsOfReasons,
@@ -70,7 +77,6 @@ export const operations = {
   getReport: moderation.getReport,
   fileReport: moderation.fileReport,
   resolveReport: moderation.resolveReport,
-  warnLogin: moderation.warnLogin,
   getEvents: moderation.getEvents,
   getEvent: moderation.getEvent,
   getLogin: moderation.getLogin,

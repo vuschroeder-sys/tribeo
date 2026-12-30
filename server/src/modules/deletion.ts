@@ -149,7 +149,7 @@ export const removeLeftovers = command({
 });
 
 /**
- * Deletes resolved Reports, Warnings and Statements about Logins after their time, and notices after 30 days,
+ * Deletes resolved Reports and Statements about Logins after their time, and notices after 30 days,
  * but not before the date they are about, nor before the one that took its place.
  */
 export const deleteOldRecords = command({
@@ -165,7 +165,6 @@ export const deleteOldRecords = command({
        WHERE path IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tribeo.reports WHERE kept_image_path = path) ON CONFLICT DO NOTHING`,
       [gone.map(({ path }) => path)],
     );
-    await db.query(`DELETE FROM tribeo.warnings WHERE ${keptUntil("warned_at")} <= $1`, [now]);
     await db.query(`DELETE FROM tribeo.statements WHERE kind = 'login' AND ${keptUntil("decided_at")} <= $1`, [now]);
     await db.query(
       `DELETE FROM tribeo.notices n WHERE greatest(created_at + interval '720 hours', starts_at,

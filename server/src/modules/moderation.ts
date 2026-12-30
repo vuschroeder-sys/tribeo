@@ -13,7 +13,7 @@ import { EVENT_REASONS, reportText, USER_REASONS } from "./reports.ts";
 import { type EventAsReported, readForReport, SNAPSHOT, type StoredEvent } from "./reported-event.ts";
 import { type CATEGORIES, KEPT, keptUntil, text } from "./values.ts";
 
-export const GROUNDS = ["criminal_conduct", "under_18", "false_identity", "continued_harassment"] as const;
+export const GROUNDS = ["criminal_conduct", "under_18", "false_identity"] as const;
 export type Ground = (typeof GROUNDS)[number];
 type ReportReason = (typeof EVENT_REASONS)[number] | (typeof USER_REASONS)[number];
 
@@ -63,16 +63,6 @@ export interface Report extends ReportLine {
   /** Other Reports about the same target. */
   others: ReportLine[];
   sanctions: Sanction[];
-  warnings: Warning[];
-}
-export interface Warning {
-  warningId: string;
-  /** The Report it was written for. null: that Report is deleted. */
-  reportId: string | null;
-  conduct: string;
-  warnedAt: string;
-  warnedBy: string;
-  keptUntil: string;
 }
 export interface Sanction {
   statementId: string;
@@ -103,7 +93,6 @@ export interface LoginDetails extends LoginLine {
   reportsAgainst: ReportLine[];
   reportsBy: ReportLine[];
   sanctions: Sanction[];
-  warnings: Warning[];
 }
 export interface EventDetails extends EventLine {
   description: string;
@@ -192,17 +181,6 @@ async function readSanctions(db: ClientBase, where: string, value: unknown): Pro
   }));
 }
 
-/** SQL: Warnings to Login $1 that are still kept at time $2. The clock deletes the others. */
-const KEPT_WARNINGS = `FROM tribeo.warnings WHERE login_id = $1 AND ${keptUntil("warned_at")} > $2::timestamptz`;
-async function readWarnings(db: ClientBase, loginId: string | null, now: Date): Promise<Warning[]> {
-  const { rows } = await db.query(
-    `SELECT id AS "warningId", report_id AS "reportId", conduct, warned_at AS "warnedAt", warned_by AS "warnedBy", ${keptUntil("warned_at")} AS "keptUntil"
-     ${KEPT_WARNINGS} ORDER BY warned_at DESC, id`,
-    [loginId, now],
-  );
-  return rows.map((row) => ({ ...row, warnedAt: row.warnedAt.toISOString(), keptUntil: row.keptUntil.toISOString() }));
-}
-
 export const getReports = query({
   access: "admin",
   input: z.strictObject({}),
@@ -245,15 +223,14 @@ export const getReport = query({
       );
       return {
         row, others, event, reporter: row.reporterLoginId ? (await readLoginLines(db, [row.reporterLoginId]))[0] : undefined,
-        warnings: await readWarnings(db, row.loginId, now),
         sanctions: await readSanctions(db, row.eventId ? "event_id = $1" : "login_id = $1", row.eventId ?? row.loginId),
       };
     });
-    const { row, others, event, reporter, warnings, sanctions } = found;
+    const { row, others, event, reporter, sanctions } = found;
     const emails = await emailsOf(context, row.loginId, reporter?.loginId);
     return {
       ...toReportLine(row, emails), description: row.description, reporter: reporter ? withEmail(reporter, emails) : null,
-      adminName: row.adminName, eventAsReported: toEventAsReported(context, reportId, event), eventHasChanged: event.hasChanged, outcome: row.outcome, resolvedBy: row.resolvedBy, warnings, sanctions,
+      adminName: row.adminName, eventAsReported: toEventAsReported(context, reportId, event), eventHasChanged: event.hasChanged, outcome: row.outcome, resolvedBy: row.resolvedBy, sanctions,
       from: row.chatKind && { kind: row.chatKind, eventTitle: row.chatEventTitle, startsAt: row.chatStartsAt.toISOString() },
       others: others.map((other) => toReportLine(other, emails)),
     };
@@ -364,7 +341,7 @@ export const getLogin = query({
         line, row, upcoming, events: row.providerId ? await readEventLines(db, now, "p.id = $2", [row.providerId]) : [],
         against: (await db.query(`${REPORT} WHERE r.login_id = $1 OR r.${ofTheirs} ORDER BY r.filed_at DESC, r.id`, [loginId])).rows,
         by: (await db.query(`${REPORT} WHERE r.reporter_login_id = $1 ORDER BY r.filed_at DESC, r.id`, [loginId])).rows,
-        sanctions: await readSanctions(db, `login_id = $1 OR ${ofTheirs}`, loginId), warnings: await readWarnings(db, loginId, now),
+        sanctions: await readSanctions(db, `login_id = $1 OR ${ofTheirs}`, loginId),
       };
     });
     const { line, row, against, by } = found;
@@ -381,7 +358,7 @@ export const getLogin = query({
         name: row.name, category: row.category, address: row.address, contactEmail: row.contactEmail, contactPhone: row.contactPhone,
         website: row.website, likeCount: row.likeCount, events: found.events.map((event) => event.line),
       },
-      upcoming: found.upcoming, sanctions: found.sanctions, warnings: found.warnings,
+      upcoming: found.upcoming, sanctions: found.sanctions,
       reportsAgainst: against.map((report) => toReportLine(report, emails)), reportsBy: by.map((report) => toReportLine(report, emails)),
     };
   },
@@ -474,47 +451,6 @@ export const resolveReport = command({
   }),
 });
 
-/** Written notice after a Report of harassment, sent by email. Restricts nothing. Once per Report. */
-export const warnLogin = command({
-  access: "admin",
-  input: z.strictObject({ reportId: z.uuid(), conduct: reportText }),
-  async run(context, { reportId, conduct }): Promise<{}> {
-    const { transaction, adminName, now, sendEmail } = context;
-    // The address comes first: a Warning that nobody was sent must not be saved, because it counts against the person.
-    const { rows: [about] } = await transaction((db) => db.query<{ loginId: string | null }>(
-      `SELECT login_id AS "loginId" FROM tribeo.reports WHERE id = $1`, [reportId]));
-    if (!about) throw reportGone();
-    const to = about.loginId && (await emailsOf(context, about.loginId)).get(about.loginId);
-    await transaction(async (db) => {
-      await oneAtATime(db);
-      const { rows: [report] } = await db.query(
-        `SELECT login_id AS "loginId", reason, resolved_at AS "resolvedAt" FROM tribeo.reports WHERE id = $1 FOR UPDATE`, [reportId]);
-      if (!report) throw reportGone();
-      if (report.reason !== "harassment") throw new CoreError("conflict", "not_harassment", "A Warning needs a Report of harassment.");
-      if (report.resolvedAt) throw alreadyResolved();
-      const { rowCount: exists } = await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR KEY SHARE", [report.loginId]);
-      if (!exists) throw loginGone();
-      if (!to) throw new CoreError("conflict", "address_missing", "There is no email address for this Login, so a Warning cannot be sent.");
-      const { rowCount } = await db.query(
-        `INSERT INTO tribeo.warnings (login_id, report_id, conduct, warned_at, warned_by) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (report_id) DO NOTHING`,
-        [report.loginId, reportId, conduct, now, adminName],
-      );
-      if (!rowCount) throw new CoreError("conflict", "already_warned", "There is already a Warning for this Report.");
-    });
-    sendEmail({ to: to!, subject: "A Warning from Tribeo", text: warningEmail(conduct) });
-    return {};
-  },
-});
-/** Does not mention a Report: in a Pair Chat only one other person could have written it. */
-const warningEmail = (conduct: string) => `A person at Tribeo has looked at your conduct on Tribeo.
-
-What you did:
-${conduct}
-
-Please stop. If it happens again, we will delete your Login with everything that belongs to it.
-Nothing is restricted for now.`;
-
 const Statement = z.strictObject({ facts: reportText, ruleBroken: reportText, howToContest: reportText });
 type Statement = z.output<typeof Statement>;
 
@@ -553,7 +489,6 @@ export const deleteLogin = command({
       if (!(await readLoginLines(db, [loginId])).length) {
         throw new CoreError("not_allowed", "admin_login", "An Admin Login cannot be deleted here.");
       }
-      if (ground === "continued_harassment") await requireContinuedHarassment(db, loginId, now);
       await saveStatement(db, context, statement, { kind: "login", loginId, email, ground });
       await eraseLogin(db, loginId, now);
     });
@@ -561,24 +496,8 @@ export const deleteLogin = command({
     return { hasAddress: email !== null };
   },
 });
-/** "Continues after a Warning": the Report that led to the Warning is not enough, there must be a later one. */
-async function requireContinuedHarassment(db: ClientBase, loginId: string, now: Date) {
-  const { rows: [found] } = await db.query(
-    `SELECT count(*)::int AS warnings, coalesce(bool_or(EXISTS (
-       SELECT 1 FROM tribeo.reports r WHERE r.login_id = $1 AND r.reason = 'harassment' AND r.filed_at > warned_at)), false) AS "goesOn"
-     ${KEPT_WARNINGS}`,
-    [loginId, now],
-  );
-  if (!found.warnings) {
-    throw new CoreError("conflict", "warning_missing", "This Login has no Warning. Please send one first, unless the harassment is criminal conduct.");
-  }
-  if (!found.goesOn) {
-    throw new CoreError("conflict", "report_missing", "Nobody has reported harassment by this Login since the Warning.");
-  }
-}
 const GROUND_TEXTS: Record<Ground, string> = {
   criminal_conduct: "criminal conduct", under_18: "being under 18", false_identity: "a false identity",
-  continued_harassment: "harassment that continued after a Warning",
 };
 const deletionEmail = (ground: Ground, statement: Statement) => `We have deleted your Tribeo Login with everything that belonged to it.
 

@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
-import { type Api, type Ground, GROUNDS, MAX_TEXT, type Report, reportsAfterWarning, type Statement, type Warning } from "../data/api.ts";
+import { type Api, type Ground, GROUNDS, MAX_TEXT, type Statement } from "../data/api.ts";
 import { CONTEST, count, groundName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
-import { Button, Confirm, focusFirstProblem, moment, PageTitle, StatementText, TextField, Tick, Waiting, WarningList } from "../ui.tsx";
+import { Button, Confirm, focusFirstProblem, moment, PageTitle, StatementText, TextField, Tick, Waiting } from "../ui.tsx";
 
 interface Plan {
   title: string;
@@ -16,10 +16,6 @@ interface Plan {
   isLogin: boolean;
   /** Of a Login: has to be typed before it is deleted. */
   email: string | null;
-  /** Only for a Login: harassment is a ground only after one of them. */
-  warnings: Warning[];
-  /** Harassment reported after a Warning, newest first. */
-  later: Report[];
   back: { href: string; label: string };
   done: string;
   /** `ground` is only null when no Login is deleted. */
@@ -30,17 +26,16 @@ const told = (accepted: number) => (accepted ? `${count(accepted, "acceptance")}
 
 async function planFor(api: Api, kind: string, id: string, occurrenceId: string | undefined): Promise<Plan | null> {
   if (kind === "login") {
-    const { email, firstName, providerName, user, provider, upcoming, warnings, reportsAgainst } = await api.getLogin({ loginId: id });
-    const later = await Promise.all(reportsAfterWarning({ warnings, reportsAgainst }).sort((a, b) => b.filedAt.localeCompare(a.filedAt)).slice(0, 5).map(({ reportId }) => api.getReport({ reportId })));
+    const { email, firstName, providerName, user, provider, upcoming } = await api.getLogin({ loginId: id });
     const name = email ?? firstName ?? providerName ?? "without an email";
     return {
-      title: "Delete a Login", action: "Delete the Login", isLogin: true, email, warnings, later, done: `The Login ${name} is deleted.`, back: { href: to("login", id), label: name },
+      title: "Delete a Login", action: "Delete the Login", isLogin: true, email, done: `The Login ${name} is deleted.`, back: { href: to("login", id), label: name },
       what: `Your Login with ${[user && "your User account", provider && "your Provider account"].filter(Boolean).join(" and ") || "everything in it"}.`,
       reader: email ? `Sent by email to ${email}, because the person can no longer sign in.` : "No email address is known, so nothing can be sent.",
       effects: [
         `${[user && "The User account", provider && `${user ? "the" : "The"} Provider account “${provider.name}”`].filter(Boolean).join(" and ") || "The Login"} will be gone, with everything in it. Pictures follow within about a minute.`,
         ...(provider ? [`${count(upcoming.dates, "upcoming date")} will disappear. ${told(upcoming.accepted)}`] : []),
-        "Messages in chats stay, without the name.",
+        ...(user ? ["Pair Chats are deleted at once. Messages in Event Chats stay for now, without the name."] : []),
         "This Statement and the email address are kept for six months.",
         "The person can register again. Nothing prevents that.",
       ],
@@ -53,7 +48,7 @@ async function planFor(api: Api, kind: string, id: string, occurrenceId: string 
   const reader = `Shown to ${event.provider.name} in the Provider Dashboard. No email is sent.`;
   if (kind === "event") {
     return {
-      title: "Delete an Event", action: "Delete the Event", isLogin: false, email: null, warnings: [], later: [], done: `The Event “${event.title}” is deleted.`, back, reader, what: `The whole Event “${event.title}”.`,
+      title: "Delete an Event", action: "Delete the Event", isLogin: false, email: null, done: `The Event “${event.title}” is deleted.`, back, reader, what: `The whole Event “${event.title}”.`,
       effects: [`The Event will be gone, with ${count(upcoming.length, "upcoming date")}. ${told(upcoming.reduce((sum, { acceptedCount }) => sum + acceptedCount, 0))}`, "The Provider keeps the account and the other Events."],
       run: (open, statement) => open.deleteEvent({ eventId: id, statement }),
     };
@@ -61,7 +56,7 @@ async function planFor(api: Api, kind: string, id: string, occurrenceId: string 
   const occurrence = upcoming.find((other) => other.occurrenceId === occurrenceId);
   if (kind !== "occurrence" || !occurrence) return null;
   return {
-    title: "Delete one date", action: "Delete this date", isLogin: false, email: null, warnings: [], later: [], done: `${moment(occurrence.startsAt)} of “${event.title}” is deleted.`, back, reader, what: `Only the date ${moment(occurrence.startsAt)} of “${event.title}”. The other dates stay.`,
+    title: "Delete one date", action: "Delete this date", isLogin: false, email: null, done: `${moment(occurrence.startsAt)} of “${event.title}” is deleted.`, back, reader, what: `Only the date ${moment(occurrence.startsAt)} of “${event.title}”. The other dates stay.`,
     effects: [`Only ${moment(occurrence.startsAt)} will be gone. ${told(occurrence.acceptedCount)}`, `${count(upcoming.length - 1, "other upcoming date")} will stay.`],
     run: (open, statement) => open.deleteOccurrence({ occurrenceId: occurrence.occurrenceId, statement }),
   };
@@ -127,7 +122,7 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
       {plan.isLogin && !plan.email && <p className="note"><strong>The person cannot be told.</strong> No email address is known for this Login, so the Statement of Reasons cannot be sent.</p>}
       <div className="two">
         <form ref={form} noValidate onSubmit={(event) => { event.preventDefault(); check(); }}>
-          {plan.isLogin && <GroundField ground={ground} warnings={plan.warnings} later={plan.later} problem={problems.ground} onGround={(value) => { setGround(value); setProblems({ ...problems, ground: undefined }); }} />}
+          {plan.isLogin && <GroundField ground={ground} problem={problems.ground} onGround={(value) => { setGround(value); setProblems({ ...problems, ground: undefined }); }} />}
           <h2>Statement of Reasons</h2>
           <p className="hint">Nothing can be deleted without it. Write so that the person understands it without knowing Tribeo from the inside. Never name who reported it.</p>
           <TextField label="What did you find?" rows={5} maxLetters={MAX_TEXT} hint="The facts: what happened, where and when" problem={problems.facts} value={statement.facts} onText={change("facts")} />
@@ -153,35 +148,18 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
   );
 }
 
-function GroundField({ ground, warnings, later, problem, onGround }: { ground: Ground | null; warnings: Warning[]; later: Report[]; problem: string | undefined; onGround: (ground: Ground) => void }) {
-  const hasContinued = later.length > 0;
+function GroundField({ ground, problem, onGround }: { ground: Ground | null; problem: string | undefined; onGround: (ground: Ground) => void }) {
   return (
     <>
       <h2 id="ground">Ground</h2>
       <fieldset className="field" aria-labelledby="ground" aria-describedby={problem ? "ground-hint ground-problem" : "ground-hint"}>
-        <p className="hint" id="ground-hint">
-          {hasContinued ? "Harassment only counts here if it happened after the Warning."
-            : warnings.length ? "Harassment cannot be picked, because nobody has reported any since the Warning. It needs a new Report; if you learned of it outside the app, file one yourself."
-            : "Harassment cannot be picked, because this Login has no earlier Warning."} Harassment that is itself a crime is criminal conduct and needs no Warning.
-        </p>
+        <p className="hint" id="ground-hint">These three are the only ones. Harassment or a dispute is no ground by itself; Tribeo does not judge it.</p>
         {GROUNDS.map((value) => (
           <label key={value} className="tick">
-            <input type="radio" name="ground" checked={ground === value} disabled={value === "continued_harassment" && !hasContinued} aria-invalid={problem ? true : undefined} onChange={() => onGround(value)} />
+            <input type="radio" name="ground" checked={ground === value} aria-invalid={problem ? true : undefined} onChange={() => onGround(value)} />
             <span>{groundName[value]}</span>
           </label>
         ))}
-        {warnings.length > 0 && (ground === "continued_harassment" || !hasContinued) && <WarningList warnings={warnings} />}
-        {hasContinued && ground === "continued_harassment" && (
-          <ul className="warnings">
-            {later.map((report) => (
-              <li key={report.reportId}>
-                <p className="from"><strong>Reported again {moment(report.filedAt)}</strong>{report.filedByAdmin && ", by an Admin"}. {report.resolvedAt ? `Closed ${moment(report.resolvedAt)}.` : "Still open."}</p>
-                <p className="as-typed">{report.description}</p>
-                {report.outcome && <p>Outcome: <strong>{report.outcome}</strong></p>}
-              </li>
-            ))}
-          </ul>
-        )}
         {problem && <p className="problem" id="ground-problem">{problem}</p>}
       </fieldset>
     </>

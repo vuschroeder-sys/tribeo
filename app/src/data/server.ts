@@ -142,6 +142,13 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
 
   const api: Api = {
     canMeet: true,
+    canBlock: true,
+    getEndedPairs: (input) => query("getEndedPairs", input),
+    getBlocks: (input) => query("getBlocks", input),
+    unblockUser: command("unblockUser"),
+    blockProvider: command("blockProvider"),
+    unblockProvider: command("unblockProvider"),
+    blockUser: command("blockUser"),
     getMyProfile: (input) => query("getMyProfile", input),
     async search(input) {
       return { feeds: toFeeds((await query<{ feeds: ServerFeed[] }>("search", input)).feeds) };

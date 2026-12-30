@@ -129,7 +129,7 @@ A User's recorded agreement, given once at registration, to one purpose Tribeo m
 _Avoid_: Agreement, opt-in, permission, terms
 
 **Login Deletion**:
-An Admin's deletion of a whole Login with everything it owns, the only sanction against a person, used for criminal conduct, being under 18, or a false identity. Cascades like a self-service deletion, except that the Statement of Reasons and the Login's contact are kept for six months as the audit trail. Contested by email to the published contact address and handled by hand; nothing is restored, the person may register again, and nothing stops them.
+An Admin's deletion of a whole Login with everything it owns, the only sanction against a person, used for criminal conduct, being under 18, a false identity, or a sexually explicit photo. Cascades like a self-service deletion, except that the Statement of Reasons and the Login's contact are kept for six months as the audit trail. Contested by email to the published contact address and handled by hand; nothing is restored, the person may register again, and nothing stops them.
 _Avoid_: Ban, suspension, account deletion (that is the User's or Provider's own act)
 
 **Block**:

@@ -7,6 +7,8 @@ The User App, built with Expo. It runs as a demo with made-up data, or with the 
 - Check it after every change: `npm run check` checks the types, builds the app and taps through it in headless Chrome. It needs only Node and Chrome, and works beside a running `npm run web`. `npm run check -- get-in-touch` runs one of the flows in `checks/flows/`; `PICTURES=<folder> npm run check` also saves pictures of the screens.
 - Check it against the server: `npm run check:server` starts the server with a temporary database of its own and runs `checks/server-flows/`. It needs `npm install` in `../server`.
 
+Blocking with the server is checked from both sides, except for one rare case: a blocked person deleting the account.
+
 ## The Tribeo figures
 
 One character per category, in `assets/drawings/`. The ones there now are placeholders. New files with the same names replace them everywhere: category screen, Feed header, Events without a photo and chats.

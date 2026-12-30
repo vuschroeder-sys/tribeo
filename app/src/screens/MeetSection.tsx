@@ -76,17 +76,18 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
         </View>
       )}
       {intents.includes("dating") && pair.state !== "paired" && (
-        <T style={onOrange}>For Dating there is no group chat. Tribeo looks for one person for you.</T>
+        <T style={onOrange}>For Dating there is no group chat.</T>
       )}
 
       <PairCard pair={pair} onOpenChat={onOpenChat} />
       {api.meetingDemo && intents.length > 0 && (
-        <DemoStrip demo={api.meetingDemo} occurrenceId={occurrenceId} jumps={pair.state === "off" ? [] : ["findPair", "nobodyFits", "dayLater"]} />
+        <DemoStrip demo={api.meetingDemo} occurrenceId={occurrenceId} jumps={pair.state === "off" ? [] : ["findPair", "dayLater"]} />
       )}
     </View>
   );
 }
 
+/** The same words from the first moment until there is a Pair, whether or not Tribeo has looked already (SPEC.md, Chats and Pairing). */
 function PairCard({ pair, onOpenChat }: { pair: Meeting["pair"]; onOpenChat: (chatId: string) => void }) {
   if (pair.state === "off") return null;
   if (pair.state === "paired") {
@@ -107,12 +108,9 @@ function PairCard({ pair, onOpenChat }: { pair: Meeting["pair"]; onOpenChat: (ch
   }
   return (
     <View style={styles.card} aria-live="polite">
-      <T as="strong" style={onOrange}>{pair.state === "nobody_fits" ? "Nobody fits yet" : "Looking for someone who suits you"}</T>
-      <T style={onOrange}>
-        {pair.state === "nobody_fits" ? "Pairing stays on, and we try again every day until the Event."
-          : pair.endedWith ? `Your Pair with ${pair.endedWith} has ended. We are looking for someone new.`
-          : "As soon as there is a Pair, you both see it here."}
-      </T>
+      {pair.state === "looking" && !!pair.endedWith && <T style={onOrange}>Your Pair with {pair.endedWith} has ended.</T>}
+      <T as="heading" style={onOrange}>No match found yet</T>
+      <T style={onOrange}>Tribeo looks for a match once every 24 hours until the Event. When there is one, you both see it here.</T>
     </View>
   );
 }

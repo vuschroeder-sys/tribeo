@@ -39,10 +39,10 @@ test("a wrong password and a Login that is no Admin look the same, and leave no 
 });
 
 test("passes refusals on, but not the words meant for programmers", async () => {
-  const { api } = serverWith({ deleteLogin: [409, "report_missing"], warnLogin: [400, "invalid_input"], getReport: [400, "invalid_input"], getEvents: [500, "internal"] });
+  const { api } = serverWith({ deleteLogin: [409, "already_deleted"], resolveReport: [400, "invalid_input"], getReport: [400, "invalid_input"], getEvents: [500, "internal"] });
   const statement = { facts: "f", ruleBroken: "r", howToContest: "h" };
-  await assert.rejects(api.deleteLogin({ loginId: "l", ground: "continued_harassment", statement }), { reason: "report_missing", message: "about report_missing" });
-  await assert.rejects(api.warnLogin({ reportId: "r", conduct: "" }), { message: /too long/ });
+  await assert.rejects(api.deleteLogin({ loginId: "l", ground: "criminal_conduct", statement }), { reason: "already_deleted", message: "about already_deleted" });
+  await assert.rejects(api.resolveReport({ reportId: "r", outcome: "" }), { message: /too long/ });
   await assert.rejects(api.getReport({ reportId: "nope" }), { message: /does not exist/ });
   await assert.rejects(api.getEvents({}), { message: /try again/ });
   const silent = createServerApi("http://server", (async () => { throw new TypeError("fetch failed"); }) as typeof fetch);

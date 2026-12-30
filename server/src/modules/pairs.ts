@@ -48,7 +48,7 @@ export async function endPairs(db: ClientBase, now: Date, which: string, values:
 /**
  * Locks the Intents of these acceptances, always in the same order, so that two who need the same ones
  * wait for each other instead of getting stuck. Before anything that changes several of them, and
- * in this order: Logins, Events, Occurrences, acceptances, Pairs, chats, Intents, the judge's answers.
+ * in this order: Logins, Users, Events, Occurrences, acceptances, Pairs, chats, Intents, the judge's answers.
  */
 export const lockIntents = (db: ClientBase, acceptedEventIds: string[]) => db.query(
   "SELECT 1 FROM tribeo.intents WHERE accepted_event_id = ANY ($1) ORDER BY accepted_event_id, intent FOR UPDATE", [acceptedEventIds]);

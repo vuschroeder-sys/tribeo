@@ -11,6 +11,7 @@ import { StoreProvider } from "./src/data/hooks";
 import { account, api } from "./src/data/index";
 import { dayRange } from "./src/dates";
 import { useFeedRequest } from "./src/feedRequest";
+import { BlockedScreen } from "./src/screens/BlockedScreen";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { CategoriesScreen } from "./src/screens/CategoriesScreen";
 import { ChatScreen } from "./src/screens/ChatScreen";
@@ -67,6 +68,7 @@ function Main() {
   const [shownFeed, setShownFeed] = useState<Category | null>(null);
   const [event, setEvent] = useState<EventCard | null>(null);
   const [chatId, setChatId] = useState<string | null>(null);
+  const [showsBlocked, setShowsBlocked] = useState(false);
   const [closedTo, setClosedTo] = useState<string[]>([]);
 
   const { from, to } = dates;
@@ -108,11 +110,12 @@ function Main() {
   return (
     <View style={{ flex: 1 }}>
       {/* The list stays underneath, so that it is where it was when the Event's page closes. */}
-      <View style={[{ flex: 1 }, (event || chatId) && { display: "none" }]}>
+      <View style={[{ flex: 1 }, (event || chatId || showsBlocked) && { display: "none" }]}>
         <View style={{ flex: 1 }}>{list()}</View>
         <TabBar current={tab} onChange={setTab} />
-        <Notices closedTo={closedTo} onOpen={setEvent} />
+        <Notices closedTo={closedTo} onOpen={setEvent} onOpenBlocked={() => setShowsBlocked(true)} />
       </View>
+      {showsBlocked && <BlockedScreen backTo="Good to know" onBack={() => setShowsBlocked(false)} />}
       {event && (
         <View style={[{ flex: 1 }, chatId && { display: "none" }]}>
           <EventScreen event={event} onBack={() => setEvent(null)} onOpenChat={setChatId}

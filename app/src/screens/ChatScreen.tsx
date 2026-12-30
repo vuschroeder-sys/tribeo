@@ -8,6 +8,7 @@ import type { Chat, Message, Person } from "../data/meeting";
 import { dayOf, shortDay, timeOf } from "../dates";
 import { color, font, noBrowserFrame } from "../theme";
 import { Button, Confirm, Icon, Notice, Page, Portrait, Sheet, sidePadding, T, TextButton, TopLine } from "../ui";
+import { BlockUser } from "./Block";
 import { DemoStrip } from "./DemoStrip";
 import { intentName, pairRule } from "./MeetSection";
 import { ReportUser } from "./ReportSheet";
@@ -26,7 +27,10 @@ export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo:
   const chat = data?.chat;
   const { pairedWith } = chat ?? {};
 
-  const report = (person: Person) => setOverlay(<ReportUser chatId={chatId} person={person} onClose={close} />);
+  const report = (person: Person) => setOverlay(<ReportUser chatId={chatId} person={person} onBlock={() => block(person)} onClose={close} />);
+  const block = (person: Person) => setOverlay(
+    <BlockUser chatId={chatId} person={person} isPair={!!pairedWith} onDone={pairedWith ? onBack : close} onClose={close} />);
+  const blockButton = (person: Person) => api.canBlock && <TextButton label={`Block ${person.firstName}`} onPress={() => block(person)} />;
   const endWith = async (command: (api: Api) => Promise<unknown>) => {
     close();
     const refusal = await run(command);
@@ -37,9 +41,9 @@ export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo:
   const choosePerson = ({ members, messages }: Chat) => {
     const people = new Map([...messages.flatMap(({ from }) => from ?? []), ...members].map((person) => [person.id, person]));
     setOverlay(
-      <Sheet title="Whom do you want to report?" onClose={close}>
+      <Sheet title="Who is it about?" onClose={close}>
         {[...people.values()].map((person) => (
-          <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`Report ${person.firstName}`} onPress={() => report(person)}
+          <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`Choose ${person.firstName}`} onPress={() => showPerson(person)}
             style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 }}>
             <Portrait person={person} size={44} />
             <T as="strong">{person.firstName}</T>
@@ -59,20 +63,22 @@ export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo:
     ) : (
       <Confirm title="Leave this chat?" action="Leave" lines={["You can come back from the Event’s page while the Event is open."]} onClose={close}
         onConfirm={() => endWith((api) => api.leaveEventChat({ occurrenceId }))}>
-        {/* Whoever leaves because of someone should not have to come back to report them. */}
-        <TextButton label="Report someone" onPress={() => choosePerson(chat)} />
+        {/* Whoever leaves because of someone should not have to come back to block or report them. */}
+        <TextButton label={api.canBlock ? "Block or report someone" : "Report someone"} onPress={() => choosePerson(chat)} />
       </Confirm>
     ));
   };
   const more = () => pairedWith && setOverlay(
     <Sheet title={pairedWith.firstName} onClose={close}>
       <Button title="End this Pair" onPress={leave} />
+      {blockButton(pairedWith)}
       <TextButton label={`Report ${pairedWith.firstName}`} onPress={() => report(pairedWith)} />
     </Sheet>,
   );
   const showPerson = (person: Person) => setOverlay(
     <Sheet title={person.firstName} onClose={close}>
       <View style={{ alignItems: "center", paddingVertical: 8 }}><Portrait person={person} size={160} /></View>
+      {blockButton(person)}
       <TextButton label={`Report ${person.firstName}`} onPress={() => report(person)} />
     </Sheet>,
   );

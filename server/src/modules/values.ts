@@ -19,7 +19,7 @@ export const DATING_CONSENT_VERSIONS = ["draft-1"] as const;
 /** Dates without a time, such as those of a Search, are days in this time zone. */
 export const TIME_ZONE = "Europe/Berlin";
 
-/** How long resolved Reports, Warnings and Statements about deleted Logins are kept. To be confirmed by the lawyer. */
+/** How long resolved Reports and Statements about deleted Logins are kept. To be confirmed by the lawyer. */
 export const KEPT = "6 months";
 /** SQL: until when something from the moment in `column` is kept. Counted in German time, whatever the database is set to. */
 export const keptUntil = (column: string) => `((${column} AT TIME ZONE '${TIME_ZONE}' + interval '${KEPT}') AT TIME ZONE '${TIME_ZONE}')`;

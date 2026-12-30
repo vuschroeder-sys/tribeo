@@ -74,6 +74,9 @@ export const DISTANCE = distanceKm("t.latitude", "t.longitude", "o.latitude", "o
 export const EVENT_LIKED = "EXISTS (SELECT 1 FROM tribeo.liked_events le WHERE le.user_id = u.id AND le.event_id = e.id)";
 export const PROVIDER_LIKED =
   "EXISTS (SELECT 1 FROM tribeo.liked_providers lp WHERE lp.user_id = u.id AND lp.provider_id = p.id)";
+/** SQL: the User has blocked the Provider: nothing of theirs is found or can be accepted anew. */
+export const PROVIDER_BLOCKED =
+  "EXISTS (SELECT 1 FROM tribeo.blocked_providers bp WHERE bp.user_id = u.id AND bp.provider_id = e.provider_id)";
 export const ACCEPTED =
   "EXISTS (SELECT 1 FROM tribeo.accepted_events a WHERE a.user_id = u.id AND a.occurrence_id = o.id)";
 

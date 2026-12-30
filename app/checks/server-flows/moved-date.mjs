@@ -1,7 +1,7 @@
 import { findEvent } from "../server-meeting.mjs";
 
 /** A Provider moves the date of an Accepted Event; the User learns of it and accepts the new one. On a small phone. */
-export default async ({ backend, check, evaluate, fitsWidth, goBack, has, hasButton, isInView, picture, size, tap, write }) => {
+export default async ({ backend, check, evaluate, fitsWidth, goBack, has, hasButton, isInView, picture, size, tap, text, write }) => {
   await size(360, 640);
   const { occurrenceId, title } = await findEvent(backend, { without: "pair" });
   const ruth = await backend.person("Ruth", { gender: "female", yearOfBirth: 1985 });
@@ -50,6 +50,32 @@ export default async ({ backend, check, evaluate, fitsWidth, goBack, has, hasBut
   await check("moved again: the answer is open again", () => hasButton(`Answer for ${title}`));
   const second = await newDate();
   await check("and it is about the latest date", second.occurrenceId !== first.occurrenceId && !second.acceptedByMe);
+
+  // She blocked the Provider: both times, but nothing to answer until she undoes it.
+  const { id: providerId, name } = second.provider;
+  await ruth.command("blockProvider", { providerId });
+  await comeBack();
+  await check("blocked: said calmly, and not offered", async () => await has(/You blocked this Provider\./) && !await hasButton(`Answer for ${title}`));
+  await check("with the old and the new time", async () => await has(/It was planned for \w+ \d+ \w+, \d\d:\d\d\./) && await has(/Now: \w+ \d+ \w+, \d\d:\d\d, Haus am Deich, /));
+  await check("that fits too", async () => await fitsWidth() && await isInView("Got it") && await isInView("See whom you blocked"));
+  await picture("small-notice-provider-blocked");
+  await tap("See whom you blocked");
+  await tap(`Unblock ${name}`);
+  await check("undone in the list", async () => !await hasButton(`Unblock ${name}`));
+  await goBack();
+  await check("the notice is still there, and can be answered now", () => hasButton(`Answer for ${title}`));
+
+  // Blocked on another phone while the page is open here
+  await tap(`Answer for ${title}`);
+  await check("can be accepted", () => hasButton("I’m going"));
+  await ruth.command("blockProvider", { providerId });
+  await tap("I’m going");
+  await check("refused with the same words, once", async () =>
+    !await hasButton("I’m going") && (await text()).match(/You blocked this Provider|You have blocked this Provider/g)?.length === 1);
+  await tap(`Unblock ${name}`);
+  await check("undone here too", () => hasButton("I’m going"));
+  await goBack();
+  await comeBack();
 
   // Meanwhile the Provider opens the Event to men only.
   const [{ image_alt, ...facts }] = await backend.sql(

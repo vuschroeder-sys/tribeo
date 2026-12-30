@@ -33,6 +33,8 @@ const USER_INPUTS = {
   saveDatingSection: DATING_SECTION, optOut: { chatId: id },
   reportEvent: { eventId: id, reason: "other", description: "x", inGoodFaith: true },
   reportUser: { chatId: id, personId: id, reason: "other", description: "x", inGoodFaith: true },
+  getEndedPairs: {}, getBlocks: {}, blockUser: { chatId: id, personId: id }, unblockUser: { blockId: id },
+  blockProvider: { providerId: id }, unblockProvider: { providerId: id },
   getNotices: {}, dismissNotice: { noticeId: id },
 };
 const { startsAt, endsAt, venueName, location, ...FACTS } = QUIZ;
@@ -46,7 +48,7 @@ const report = { reason: "other", description: "x", inGoodFaith: true };
 const ADMIN_INPUTS = {
   getAdmin: {}, getReports: {}, getReport: { reportId: id }, getEvents: {}, getEvent: { eventId: id }, getLogin: { loginId: id },
   find: { text: "Kim" }, getSanctions: {},
-  fileReport: { target: { eventId: id }, ...report }, resolveReport: { reportId: id, outcome: "Done" }, warnLogin: { reportId: id, conduct: "x" },
+  fileReport: { target: { eventId: id }, ...report }, resolveReport: { reportId: id, outcome: "Done" },
   deleteLogin: { loginId: id, ground: "under_18", statement: STATEMENT }, deleteEvent: { eventId: id, statement: STATEMENT },
   deleteOccurrence: { occurrenceId: id, statement: STATEMENT },
 };

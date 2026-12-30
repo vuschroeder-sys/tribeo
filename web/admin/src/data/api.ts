@@ -7,8 +7,8 @@
 
 export const USER_REASONS = ["harassment", "fake", "underage", "spam", "other"] as const;
 export const EVENT_REASONS = ["not_an_event", "misleading", "unsafe", "illegal", "other"] as const;
-/** The only four grounds for deleting a Login (SPEC.md, Moderation). */
-export const GROUNDS = ["criminal_conduct", "under_18", "false_identity", "continued_harassment"] as const;
+/** The only three grounds for deleting a Login. Tribeo does not judge harassment or disputes between Users (SPEC.md, Moderation). */
+export const GROUNDS = ["criminal_conduct", "under_18", "false_identity"] as const;
 export type Ground = (typeof GROUNDS)[number];
 export type ReportReason = (typeof USER_REASONS)[number] | (typeof EVENT_REASONS)[number];
 
@@ -51,16 +51,6 @@ export interface ReportLine {
   filedByAdmin: boolean;
   /** null: still open. */
   resolvedAt: string | null;
-}
-
-/** Written by an Admin after a Report of harassment and sent by email. Restricts nothing. */
-export interface Warning {
-  warningId: string;
-  /** The Report it was written from. null: that Report is deleted by now. */
-  reportId: string | null;
-  conduct: string; warnedAt: string; warnedBy: string;
-  /** Decided by the server; no page may name the period. */
-  keptUntil: string;
 }
 
 export interface EventFacts {
@@ -106,8 +96,6 @@ export interface Report extends ReportLine {
   others: ReportLine[];
   /** Deletions of the same target. */
   sanctions: Sanction[];
-  /** All Warnings kept about the reported Login, newest first. Empty for an Event. */
-  warnings: Warning[];
 }
 
 export interface LoginDetails extends LoginLine {
@@ -123,8 +111,6 @@ export interface LoginDetails extends LoginLine {
   reportsAgainst: ReportLine[];
   reportsBy: ReportLine[];
   sanctions: Sanction[];
-  /** Newest first. */
-  warnings: Warning[];
 }
 
 export interface EventDetails extends EventLine, EventFacts {
@@ -151,7 +137,7 @@ export interface Sanction extends Statement {
 }
 
 export const MAX_OUTCOME = 500;
-/** For the description of a Report, each part of a Statement and the conduct in a Warning. */
+/** For the description of a Report and each part of a Statement. */
 export const MAX_TEXT = 2_000;
 
 export interface Api {
@@ -167,9 +153,6 @@ export interface Api {
   /** Closes the Report and tells the reporter this one line. Does nothing to the target. */
   resolveReport(input: { reportId: string; outcome: string }): Promise<{}>;
 
-  /** Refused unless the Report is open, is about a Login and has the reason "harassment", once per Report (already_warned) and only with a known email address (address_missing). The server sends the email. */
-  warnLogin(input: { reportId: string; conduct: string }): Promise<{}>;
-
   /** Newest first, in pages. */
   getEvents(input: { pageSize?: number; after?: string }): Promise<{ events: EventLine[]; nextCursor: string | null }>;
   getEvent(input: { eventId: string }): Promise<EventDetails>;
@@ -177,7 +160,7 @@ export interface Api {
   /** By part of an email address, a first name or an Event title. At most 50 of each. */
   find(input: { text: string }): Promise<{ logins: LoginLine[]; events: EventLine[] }>;
 
-  /** "continued_harassment" is refused with warning_missing when no Warning is kept, and with report_missing when no harassment was reported after it. `hasAddress` false: the Statement could not be sent. */
+  /** `hasAddress` false: the Statement could not be sent. */
   deleteLogin(input: { loginId: string; ground: Ground; statement: Statement }): Promise<{ hasAddress: boolean }>;
   deleteEvent(input: { eventId: string; statement: Statement }): Promise<{}>;
   deleteOccurrence(input: { occurrenceId: string; statement: Statement }): Promise<{}>;
@@ -188,10 +171,6 @@ export interface Api {
   getLaunchPhase(input: {}): Promise<{ isOn: boolean; changedAt: string | null; changedBy: string | null }>;
   setLaunchPhase(input: { isOn: boolean }): Promise<{}>;
 }
-
-/** "Continues after a Warning": someone, a User or an Admin, reported harassment by this Login after a Warning that is still kept. */
-export const reportsAfterWarning = ({ warnings, reportsAgainst }: Pick<LoginDetails, "warnings" | "reportsAgainst">) =>
-  reportsAgainst.filter(({ target, reason, filedAt }) => target.kind === "login" && reason === "harassment" && warnings.some(({ warnedAt }) => new Date(filedAt) > new Date(warnedAt)));
 
 /** A refusal with a text for the Admin, like the server's CoreError. */
 export class ApiError extends Error {

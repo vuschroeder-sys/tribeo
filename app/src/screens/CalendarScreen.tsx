@@ -1,12 +1,13 @@
 import { FlatList, View } from "react-native";
 import type { EventCard } from "../data/api";
-import { useQuery } from "../data/hooks";
+import { useIsBlocked, useQuery } from "../data/hooks";
 import { withGuests } from "../guests";
 import { EventRow, Notice, Page, sidePadding, T } from "../ui";
 
 /** The Accepted Events, soonest first. Nothing else is in the calendar. */
 export function CalendarScreen({ onOpen }: { onOpen: (event: EventCard) => void }) {
   const { data, error } = useQuery((api) => api.getCalendar({}), []);
+  const isBlocked = useIsBlocked();
   return (
     <Page tone="list">
       <FlatList data={data?.entries ?? []} keyExtractor={(entry) => entry.occurrenceId}
@@ -18,7 +19,7 @@ export function CalendarScreen({ onOpen }: { onOpen: (event: EventCard) => void 
           </View>
         }
         renderItem={({ item }) => (
-          <EventRow event={item} onOpen={onOpen}
+          <EventRow event={item} onOpen={onOpen} isBlocked={isBlocked(item.provider.id)}
             extra={item.isCancelled ? "This Event does not take place." : `You’re going${item.guests.length ? ` ${withGuests(item.guests)}` : ""}`} />
         )}
         ListEmptyComponent={error ? <Notice>{error}</Notice> : data

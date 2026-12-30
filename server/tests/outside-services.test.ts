@@ -59,7 +59,6 @@ test("no database connection is held while an outside service works", async () =
   await core.run("getReport", { reportId }, admin);
   await core.run("getLogin", { loginId }, admin);
   await core.run("find", { text: "Kim" }, admin);
-  await core.run("warnLogin", { reportId, conduct: "x" }, admin);
   await core.run("deleteEvent", { eventId, statement }, admin);
   await core.run("deleteLogin", { loginId, ground: "under_18", statement }, admin);
   await core.emailsSent();

@@ -10,7 +10,6 @@ import { ReportScreen, ReportsScreen } from "./screens/ReportScreens.tsx";
 import { SanctionsScreen } from "./screens/SanctionsScreen.tsx";
 import { SearchScreen } from "./screens/SearchScreen.tsx";
 import { SignInScreen } from "./screens/SignInScreen.tsx";
-import { WarnScreen } from "./screens/WarnScreen.tsx";
 import { StoreProvider, useStore } from "./store.tsx";
 import { Button, PageTitle } from "./ui.tsx";
 
@@ -20,7 +19,7 @@ export function App() {
 
 const PAGES = [["reports", "Reports"], ["events", "Events"], ["search", "Search"], ["sanctions", "Sanctions"], ["launch", "Launch phase"]] as const;
 /** Which entry is marked for the pages below it. */
-const PARENT: Record<string, string> = { "": "reports", report: "reports", file: "reports", warn: "reports", event: "events", login: "search" };
+const PARENT: Record<string, string> = { "": "reports", report: "reports", file: "reports", event: "events", login: "search" };
 
 function Site() {
   const { adminName, notice, clearNotice, signOut } = useStore();
@@ -35,7 +34,6 @@ function Site() {
     if (page === "" || page === "reports") return <ReportsScreen />;
     if (page === "report") return <ReportScreen reportId={id} />;
     if (page === "file" && (id === "event" || id === "login") && more) return <FileScreen kind={id} id={more} />;
-    if (page === "warn") return <WarnScreen reportId={id} />;
     if (page === "events") return <EventsScreen />;
     if (page === "event") return <EventScreen eventId={id} fromReport={more} />;
     if (page === "search") return <SearchScreen text={id} />;

@@ -5,6 +5,7 @@ import { describeError } from "../core/errors.ts";
 import { command, type Context } from "../core/operation.ts";
 import { INTENTS, type Intent, type Judge, type PairingText } from "../matching/judge.ts";
 import { type ChosenPair, choosePairs, type DirectedJudgment, runPairingCycle } from "../matching/pairing.ts";
+import { areBlocked } from "./blocks.ts";
 import { hasRunningMembership } from "./memberships.ts";
 import { toPairingText } from "./pairing-profile.ts";
 import { endPairs, lockIntents, ofUser, pairLasts } from "./pairs.ts";
@@ -276,6 +277,7 @@ async function readEligible(
                        JOIN tribeo.pair_members with_whom ON with_whom.pair_id = before.pair_id
                        WHERE before.occurrence_id = $2 AND before.user_id = x.id AND with_whom.user_id = y.id)
        AND NOT EXISTS (SELECT 1 FROM tribeo.kept_apart k WHERE k.user_a = x.id AND k.user_b = y.id)
+       AND NOT ${areBlocked("x.id", "y.id")}
      ORDER BY x.id, y.id`,
     [now, occurrenceId, intent, only],
   );
@@ -362,16 +364,16 @@ async function saveJudgments(
 
 /** The Pair and its chat start for both at the same moment. */
 async function createPair(db: ClientBase, occurrenceId: string, pair: ChosenPair<string> & { intent: Intent }, now: Date) {
-  const { rows: [{ id }] } = await db.query(
+  const { rows: [{ id }] } = await db.query( // the ids of the chat and its members are made here and outlive it
     "INSERT INTO tribeo.pairs (occurrence_id, intent, score, created_at) VALUES ($1, $2, $3, $4) RETURNING id",
     [occurrenceId, pair.intent, pair.score, now]);
   await db.query(
     "INSERT INTO tribeo.pair_members (pair_id, occurrence_id, user_id) SELECT $1, $2, unnest($3::uuid[])", [id, occurrenceId, pair.users]);
-  const { rows: [chat] } = await db.query(
-    "INSERT INTO tribeo.chats (occurrence_id, pair_id) VALUES ($1, $2) RETURNING id", [occurrenceId, id]);
+  await db.query("INSERT INTO tribeo.chats (id, occurrence_id, pair_id) SELECT chat_id, occurrence_id, id FROM tribeo.pairs WHERE id = $1", [id]);
   await db.query(
-    `INSERT INTO tribeo.chat_members (chat_id, accepted_event_id)
-     SELECT $1, id FROM tribeo.accepted_events WHERE occurrence_id = $2 AND user_id = ANY ($3)`,
-    [chat.id, occurrenceId, pair.users],
+    `INSERT INTO tribeo.chat_members (id, chat_id, accepted_event_id)
+     SELECT pm.member_id, p.chat_id, a.id FROM tribeo.pair_members pm JOIN tribeo.pairs p ON p.id = pm.pair_id
+     JOIN tribeo.accepted_events a ON a.occurrence_id = pm.occurrence_id AND a.user_id = pm.user_id WHERE p.id = $1`,
+    [id],
   );
 }

@@ -4,7 +4,7 @@ import { dayOf, shortDay, sixMonthsAfter, whenText } from "../dates.ts";
 import { agesText, categoryName, count, languageName, openToName, placeOf, reasonName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
-import { Alert, Button, focusFirstProblem, moment, PageTitle, Picture, ReportTable, targetName, TextField, Waiting, WarningList } from "../ui.tsx";
+import { Alert, Button, focusFirstProblem, moment, PageTitle, Picture, ReportTable, targetName, TextField, Waiting } from "../ui.tsx";
 
 export function ReportsScreen() {
   const { answer, refusal } = useAnswer("reports", (api) => api.getReports({}));
@@ -50,11 +50,11 @@ export function ReportScreen({ reportId }: { reportId: string }) {
         <h2>{report.adminName ? "What the Admin wrote" : "What the reporter wrote"}</h2>
         <blockquote className="account as-typed">{report.description}</blockquote>
         {!isEvent && <p className="hint">Chats are private and nobody at Tribeo can open them in the Admin Console, so your decision rests on {report.adminName ? "this text" : "what the reporter wrote"}.</p>}
+        {report.reason === "harassment" && <p className="note">Tribeo does not judge harassment or disputes between people. {report.adminName ? "Whoever is affected" : "The reporter"} can block this person in the app. If someone is threatened, the police are the right place.</p>}
       </section>
 
       {report.eventAsReported && <AsReported report={report} event={report.eventAsReported} />}
 
-      {report.warnings.length > 0 && <><h2>Earlier Warnings to this User</h2><WarningList warnings={report.warnings} /></>}
       {report.others.length > 0 && <><h2>Other Reports about the same {isEvent ? "Event" : "User"}</h2><ReportTable caption="Other Reports" reports={report.others} /></>}
       {report.sanctions.length > 0 && (
         <><h2>Past sanctions</h2><ul className="plain">{report.sanctions.map((sanction) => <li key={sanction.statementId}>{moment(sanction.decidedAt)}: {sanction.kind === "login" ? "Login deleted" : sanction.kind === "event" ? "Event deleted" : `date ${shortDay(dayOf(sanction.occurrenceStartsAt!))} deleted`}. <a href={to("sanctions")}>Statement of Reasons</a></li>)}</ul></>
@@ -117,8 +117,7 @@ function AsReported({ report, event }: { report: Report; event: EventAsReported 
 
 function Decision({ report }: { report: Report }) {
   const { run, goAndTell } = useStore();
-  const { target, reportId, sanctions, warnings, filedAt } = report;
-  const warned = warnings.find((warning) => warning.reportId === reportId);
+  const { target, reportId, sanctions, filedAt } = report;
   const isHandled = target.isDeleted || sanctions.some(({ decidedAt }) => decidedAt > filedAt);
   const [outcome, setOutcome] = useState("");
   const [problem, setProblem] = useState<string | undefined>();
@@ -138,7 +137,7 @@ function Decision({ report }: { report: Report }) {
   return (
     <div className="decision">
       <section>
-        <h3>1. If a rule was broken: {target.kind === "event" ? "delete" : "warn or delete"}</h3>
+        <h3>1. {target.kind === "event" ? "If a rule was broken: delete" : "Only if one of the three grounds applies: delete"}</h3>
         {target.isDeleted ? <p>This is already deleted.</p> : target.kind === "event" ? (
           <>
             {isHandled && <p>One date of it was deleted since.</p>}
@@ -150,10 +149,8 @@ function Decision({ report }: { report: Report }) {
           </>
         ) : (
           <>
-            {warned && <p>A Warning was sent for this Report on {moment(warned.warnedAt)}.</p>}
-            {report.reason === "harassment" && !warned && <p>A Warning goes out by email and restricts nothing. If the harassment continues and is reported again, you may delete the Login.</p>}
-            <p>A Login may only be deleted for criminal conduct, being under 18, a false identity, or harassment that continues after a Warning.</p>
-            <div className="actions start">{report.reason === "harassment" && !warned && <a className="button line" href={to("warn", reportId)}>Write a Warning …</a>}<a className="button danger" href={to("delete", "login", target.loginId, "", reportId)}>Delete the Login …</a></div>
+            <p>A Login may only be deleted for criminal conduct, being under 18, or a false identity.</p>
+            <div className="actions start"><a className="button danger" href={to("delete", "login", target.loginId, "", reportId)}>Delete the Login …</a></div>
           </>
         )}
       </section>

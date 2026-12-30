@@ -1,5 +1,5 @@
 import { dayOf } from "../dates";
-import { ApiError, type EventCard } from "./api";
+import { ApiError, type Blocks, type EventCard } from "./api";
 import { type DemoPerson, demoPeople, groupReplies, openingLines, pairReplies, portraitsForUser } from "./demo-people";
 import type { Chat, ChatSummary, Intent, Meeting, MeetingApi, MeetingProfile, Message, Person, Range } from "./meeting";
 
@@ -11,13 +11,12 @@ const DAY = 24 * 60 * 60 * 1000;
 const REPLY_AFTER = 1600;
 const GROUP_SIZE = 4;
 
-interface Pair { chatId: string; person: DemoPerson; intent: Intent; endsAt: string; iWrote: boolean; theyWrote: boolean }
+interface Pair { chatId: string; person: DemoPerson; intent: Intent; event: EventCard; endsAt: string; iWrote: boolean; theyWrote: boolean }
 interface State {
   intents: Intent[];
   pairingOn: boolean;
   isInEventChat: boolean;
   pair: Pair | null;
-  nobodyFits: boolean;
   endedWith: string | null;
   /** Ids of everyone the User was paired with at this Event. */
   met: Set<string>;
@@ -35,6 +34,10 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
   const listeners = new Set<() => void>();
   /** Never paired with the User again. */
   const reported = new Set<string>();
+  /** By the id of the person, which is the same in every chat of the demo. */
+  const blocked = new Map<string, Blocks["people"][number]>();
+  /** Newest first. Kept after the User has withdrawn. */
+  const ended: Pair[] = [];
   let lastId = 0;
   const nextId = () => `${++lastId}`;
   const tellNews = () => listeners.forEach((listener) => listener());
@@ -44,13 +47,15 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
     const start = [...occurrenceId].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
     return Array.from({ length: GROUP_SIZE }, (_, i) => demoPeople[(start + i * 3) % demoPeople.length]!);
   };
+  /** Without what blocked people wrote. */
+  const messagesOf = (chatId: string) => (messages.get(chatId) ?? []).filter(({ from }) => !from || !blocked.has(from.id));
   const isPairing = ({ intents, pairingOn }: State) => intents.includes("dating") || (intents.includes("get_in_touch") && pairingOn);
 
   function stateOf(occurrenceId: string): State {
     if (!cardOf(occurrenceId)) throw new ApiError("not_accepted", "You are not going to this Event.");
     let state = states.get(occurrenceId);
     if (!state) {
-      state = { intents: [], pairingOn: false, isInEventChat: false, pair: null, nobodyFits: false, endedWith: null, met: new Set() };
+      state = { intents: [], pairingOn: false, isInEventChat: false, pair: null, endedWith: null, met: new Set() };
       states.set(occurrenceId, state);
     }
     return state;
@@ -59,6 +64,7 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
   function endPair(state: State, tell: boolean) {
     if (!state.pair) return;
     messages.delete(state.pair.chatId);
+    ended.unshift(state.pair);
     state.endedWith = tell ? state.pair.person.firstName : null;
     state.pair = null;
   }
@@ -100,12 +106,22 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
     return chat;
   }
 
+  /** Someone in this chat, or whose Pair with the User has ended. */
+  function personIn(chatId: string, personId: string): { person: DemoPerson; event: EventCard } {
+    const before = ended.find((pair) => pair.chatId === chatId && pair.person.id === personId);
+    if (before) return { person: before.person, event: before.event };
+    const { occurrenceId, pair } = requireChat(chatId);
+    const person = (pair ? [pair.person] : membersOf(occurrenceId)).find(({ id }) => id === personId);
+    if (!person) throw new ApiError("person_gone", "This person is no longer going to this Event.");
+    return { person, event: cardOf(occurrenceId)! };
+  }
+
   function summary(occurrenceId: string, chatId: string, pair: Pair | null): ChatSummary | null {
     const card = cardOf(occurrenceId);
     if (!card || card.isCancelled || Date.parse(card.endsAt) + DAY < Date.now()) return null;
     return {
       chatId, event: { occurrenceId, title: card.title, category: card.category, startsAt: card.startsAt },
-      pairedWith: pair && publicPart(pair.person), intent: pair && pair.intent, endsAt: pair && endsAt(pair), lastMessage: messages.get(chatId)?.at(-1) ?? null,
+      pairedWith: pair && publicPart(pair.person), intent: pair && pair.intent, endsAt: pair && endsAt(pair), lastMessage: messagesOf(chatId).at(-1) ?? null,
     };
   }
 
@@ -119,7 +135,8 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
       const script = chat.pair ? pairReplies : groupReplies;
       const text = script[own - 1];
       if (!text) return;
-      const people = membersOf(chat.occurrenceId);
+      const people = membersOf(chat.occurrenceId).filter(({ id }) => !blocked.has(id));
+      if (!chat.pair && !people.length) return;
       const person = chat.pair ? chat.pair.person : people[(own + 1) % people.length]!;
       messages.set(chatId, [...written, { id: nextId(), from: publicPart(person), text, sentAt: new Date().toISOString() }]);
       if (chat.pair) chat.pair.theyWrote = true;
@@ -165,13 +182,13 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
     async getMeeting({ occurrenceId }): Promise<Meeting | null> {
       if (!cardOf(occurrenceId)) return null;
       const state = stateOf(occurrenceId);
-      const { intents, pairingOn, isInEventChat, pair, nobodyFits, endedWith } = state;
+      const { intents, pairingOn, isInEventChat, pair, endedWith } = state;
       return {
         intents, pairingOn,
         eventChat: intents.includes("get_in_touch") ? { chatId: eventChatId(occurrenceId), isMember: isInEventChat } : null,
         pair: pair ? { state: "paired", person: publicPart(pair.person), intent: pair.intent, chatId: pair.chatId, endsAt: endsAt(pair) }
           : !isPairing(state) ? { state: "off" }
-          : nobodyFits ? { state: "nobody_fits" } : { state: "looking", endedWith },
+          : { state: "looking", endedWith },
       };
     },
     async setIntents({ occurrenceId, intents, pairingOn }) {
@@ -193,7 +210,6 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
       const { pair } = state;
       if (pair && !(pair.intent === "dating" ? intents.includes("dating") : next.pairingOn)) endPair(state, false);
       if (!wasPairing || !isPairing(state)) {
-        state.nobodyFits = false;
         state.endedWith = null;
       }
       return {};
@@ -220,8 +236,8 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
       const chat = findChat(chatId);
       const about = chat && summary(chat.occurrenceId, chatId, chat.pair);
       if (!about) return null;
-      const written = messages.get(chatId) ?? [];
-      const members = chat.pair ? [chat.pair.person] : membersOf(chat.occurrenceId);
+      const written = messagesOf(chatId);
+      const members = chat.pair ? [chat.pair.person] : membersOf(chat.occurrenceId).filter(({ id }) => !blocked.has(id));
       return { ...about, members: members.map(publicPart), messages: written.slice(-newest), hasOlder: written.length > newest };
     },
     async sendMessage({ chatId, text }) {
@@ -236,11 +252,17 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
       return {};
     },
     async reportUser({ chatId, personId }) {
-      const { occurrenceId, pair } = requireChat(chatId);
-      const people = pair ? [pair.person] : membersOf(occurrenceId);
-      if (!people.some(({ id }) => id === personId)) throw new ApiError("not_found", "This person is not in the chat.");
+      personIn(chatId, personId);
       if (reported.has(personId)) throw new ApiError("already_reported", "You have reported this already. We are looking into it.");
       reported.add(personId);
+      return {};
+    },
+    async blockUser({ chatId, personId }) {
+      const { person, event: { title, startsAt } } = personIn(chatId, personId);
+      if (!blocked.has(personId)) {
+        blocked.set(personId, { blockId: personId, firstName: person.firstName, eventTitle: title, startsAt, blockedAt: new Date().toISOString() });
+      }
+      for (const state of states.values()) if (state.pair?.person.id === personId) endPair(state, false);
       return {};
     },
     onNews(listener) {
@@ -253,35 +275,26 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
       async findPair(occurrenceId) {
         const state = requirePairing(occurrenceId);
         if (state.pair) return `You already have a Pair here: ${state.pair.person.firstName}.`;
-        const startsAt = cardOf(occurrenceId)!.startsAt;
+        const event = cardOf(occurrenceId)!;
         const active: Intent[] = state.intents.filter((intent) => intent === "dating" || state.pairingOn);
-        const free = demoPeople.filter(({ id }) => !state.met.has(id) && !reported.has(id));
+        const free = demoPeople.filter(({ id }) => !state.met.has(id) && !reported.has(id) && !blocked.has(id));
         for (const intent of active) {
-          const person = free.find((candidate) => fits(candidate, intent, startsAt));
+          const person = free.find((candidate) => fits(candidate, intent, event.startsAt));
           if (!person) continue;
           const chatId = `pair/${occurrenceId}/${nextId()}`;
-          state.pair = { chatId, person, intent, endsAt: new Date(Date.now() + DAY).toISOString(), iWrote: false, theyWrote: false };
+          state.pair = { chatId, person, intent, event, endsAt: new Date(Date.now() + DAY).toISOString(), iWrote: false, theyWrote: false };
           state.met.add(person.id);
-          state.nobodyFits = false;
-          state.endedWith = null;
+            state.endedWith = null;
           messages.set(chatId, []);
           return "";
         }
-        state.nobodyFits = true;
         return "No other made-up person passes your wishes for gender, age, height or body type.";
-      },
-      async nobodyFits(occurrenceId) {
-        const state = requirePairing(occurrenceId);
-        endPair(state, false);
-        state.nobodyFits = true;
-        return "";
       },
       async dayLater(occurrenceId) {
         const state = requirePairing(occurrenceId);
         if (!state.pair) return "24 hours later: still looking.";
         if (!endsAt(state.pair)) return "24 hours later: you both wrote, so the Pair stays.";
         endPair(state, true);
-        state.nobodyFits = false;
         return "";
       },
     },
@@ -290,6 +303,11 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
   return {
     api,
     hasDatingConsent: () => profile.datingConsent,
+    endedPairs: () => ended.filter(({ person }) => !blocked.has(person.id)).map(({ chatId, person, event }) => ({
+      firstName: person.firstName, chatId, personId: person.id, occurrenceId: event.occurrenceId, eventTitle: event.title, startsAt: event.startsAt,
+    })),
+    blockedPeople: () => [...blocked.values()].reverse(),
+    unblock: (blockId: string) => void blocked.delete(blockId),
     /** The User is no longer going: out of the Event Chat, and the Pair ends. */
     forget(occurrenceId: string) {
       const state = states.get(occurrenceId);

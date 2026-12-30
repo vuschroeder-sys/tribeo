@@ -6,7 +6,7 @@ export const reasonName: Record<ReportReason, string> = {
   not_an_event: "Not a real Event", misleading: "Wrong or misleading", unsafe: "Dangerous", illegal: "Against the law", other: "Something else",
 };
 export const groundName: Record<Ground, string> = {
-  criminal_conduct: "Criminal conduct", under_18: "Being under 18", false_identity: "A false identity", continued_harassment: "Harassment that continued after a Warning",
+  criminal_conduct: "Criminal conduct", under_18: "Being under 18", false_identity: "A false identity",
 };
 const categoryNames: Record<string, string> = {
   culture_stage: "Kultur & Bühne", going_out_social: "Ausgehen & Geselliges", sport_outdoors: "Sport, Bewegung & Draußen", learning_creative: "Lernen & Kreatives",

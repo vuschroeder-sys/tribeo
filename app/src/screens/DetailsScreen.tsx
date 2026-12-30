@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useQuery, useStore } from "../data/hooks";
+import { api } from "../data/index";
 import { color } from "../theme";
 import { Chip, Confirm, Page, Portrait, sidePadding, T, TextButton, TopLine, useBackButton } from "../ui";
+import { BlockedScreen } from "./BlockedScreen";
 import { MeetSetup, type SetupGroup } from "./MeetSetup";
 
 /** What the User gave for meeting people, to change it or to turn dating off. */
@@ -11,10 +13,12 @@ export function DetailsScreen({ onBack }: { onBack: () => void }) {
   const { data: profile } = useQuery((api) => api.getMeetingProfile({}), []);
   const [editing, setEditing] = useState<SetupGroup[] | null>(null);
   const [isLeavingDating, setIsLeavingDating] = useState(false);
+  const [showsBlocked, setShowsBlocked] = useState(false);
   useBackButton(onBack);
   if (!profile) return <Page tone="list" />;
   const { card, pairing, datingConsent, dating } = profile;
 
+  if (showsBlocked) return <BlockedScreen backTo="Your details" onBack={() => setShowsBlocked(false)} />;
   return (
     <Page tone="list">
       <View style={sidePadding}><TopLine back="Chats" onBack={onBack} /></View>
@@ -41,6 +45,13 @@ export function DetailsScreen({ onBack }: { onBack: () => void }) {
           {dating && <Chip label="Change your dating answers" onPress={() => setEditing(["dating"])} />}
           {datingConsent && <TextButton label="Turn dating off" onPress={() => setIsLeavingDating(true)} />}
         </View>
+        {api.canBlock && (
+          <View style={styles.card}>
+            <T as="heading">Blocked</T>
+            <T>People and Providers you want nothing to do with. You can also block an earlier Pair here.</T>
+            <Chip label="Block or unblock" onPress={() => setShowsBlocked(true)} />
+          </View>
+        )}
       </ScrollView>
       {editing && (
         <MeetSetup groups={editing} profile={profile} needsPhoto={!!pairing} onDone={() => setEditing(null)} onClose={() => setEditing(null)} />

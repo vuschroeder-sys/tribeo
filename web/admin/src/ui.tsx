@@ -1,5 +1,5 @@
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import type { Ground, ReportLine, Statement, Warning } from "./data/api.ts";
+import type { Ground, ReportLine, Statement } from "./data/api.ts";
 import { dayOf, shortDay, timeOf } from "./dates.ts";
 import { groundName, reasonName } from "./lists.ts";
 import { to } from "./router.ts";
@@ -145,14 +145,6 @@ export function ReportTable({ caption, reports }: { caption: string; reports: Re
     }))} />
   );
 }
-
-export const WarningList = ({ warnings }: { warnings: Warning[] }) => (
-  <ul className="warnings">
-    {warnings.map(({ warningId, conduct, warnedAt, warnedBy, keptUntil }) => (
-      <li key={warningId}><p className="from"><strong>{moment(warnedAt)}</strong>, by {warnedBy}. Kept until {shortDay(dayOf(keptUntil))}.</p><p className="as-typed">{conduct}</p></li>
-    ))}
-  </ul>
-);
 
 /** A Statement of Reasons as the person reads it. */
 export function StatementText({ facts, ruleBroken, howToContest, what, ground, decidedAt }: Statement & { what: string; ground: Ground | null; decidedAt: string }) {

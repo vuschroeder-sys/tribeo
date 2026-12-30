@@ -73,6 +73,16 @@ export type Notice = { noticeId: string; createdAt: string } & (
   | { kind: "report_resolved"; eventTitle: string | null; outcome: string }
 );
 
+/** Someone whose Pair with the User has ended. They can still be blocked and reported, until the Event's chats are deleted. */
+export interface EndedPair { firstName: string; chatId: string; personId: string; occurrenceId: string; eventTitle: string; startsAt: string }
+
+/** Everyone the User has blocked, newest first. */
+export interface Blocks {
+  /** Where the two met tells people of the same name apart. firstName null: the account is deleted. */
+  people: { blockId: string; firstName: string | null; eventTitle: string; startsAt: string; blockedAt: string }[];
+  providers: { providerId: string; name: string; blockedAt: string }[];
+}
+
 /** Which model judged a Feed Request, and when. Never holds the text. */
 export interface Provenance {
   model: string;
@@ -106,6 +116,8 @@ export interface MyProfile {
 export interface Api extends MeetingApi {
   /** Whether Event Chat and Pairing are there. */
   canMeet: boolean;
+  /** Whether people and Providers can be blocked. */
+  canBlock: boolean;
   /** Shown at the Feed Request when it is known from the start that no real AI answers. The server says so only with its answer. */
   standInNote?: string;
   /** Of these example requests, the ones that find something in this Search. Only a stand-in can tell without asking the AI. */
@@ -126,6 +138,13 @@ export interface Api extends MeetingApi {
   acceptEvent(input: { occurrenceId: string; guests: Guest[] }): Promise<{}>;
   withdrawAcceptance(input: { occurrenceId: string }): Promise<{}>;
   reportEvent(input: { eventId: string; reason: EventReason; description: string; inGoodFaith: true }): Promise<{}>;
+  getBlocks(input: {}): Promise<Blocks>;
+  /** Newest first, across all Events, also after one of the two has withdrawn. Without those already blocked. */
+  getEndedPairs(input: {}): Promise<{ pairs: EndedPair[] }>;
+  unblockUser(input: { blockId: string }): Promise<{}>;
+  /** Their Events leave the Search and the Liked Feed. Accepted ones stay. */
+  blockProvider(input: { providerId: string }): Promise<{}>;
+  unblockProvider(input: { providerId: string }): Promise<{}>;
   /** Newest first. */
   getNotices(input: {}): Promise<{ notices: Notice[] }>;
   dismissNotice(input: { noticeId: string }): Promise<{}>;

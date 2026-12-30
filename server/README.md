@@ -68,11 +68,21 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - A Report from an Event Chat is also possible after leaving it. When `getLogin` gives no email address, the person cannot be sent the Statement; `deleteLogin` answers that with `hasAddress`.
 - A Report about an Event keeps its texts, dates and places as they were when it was filed (`eventAsReported`), and tells the Admin whether anything changed since. That copy goes with the Report. So does the picture: when the Event stops using it, the clock first moves it to where only the core can read it, and only Admins can open it from then on.
 - Chats are private to their members: no Admin can read one, and a Report never contains or copies a message. The user decided this on 2026-12-30. A Report about a person says only from which kind of chat it came, with the Event and its date; the database keeps no link to the chat.
-- A Warning needs an open Report of harassment and goes out by email. Deleting a Login needs one of four grounds; continued harassment needs a Report filed after a Warning.
+- Deleting a Login needs one of three grounds: criminal conduct, being under 18 or a false identity. There are no Warnings, and Tribeo does not judge harassment between Users; for that there are Blocks.
 - Deleting a Login, an Event or a date needs a Statement of Reasons, saved in the same step. For a Login it goes out by email; for the rest the Provider reads it with `getStatementsOfReasons`.
 - `src/modules/deletion.ts` holds what a deletion takes along. What outside services must delete, sign-in accounts and pictures, is noted in `leftovers` first, and only the clock passes it on, so a deleted sign-in account is gone within about a minute.
-- Resolved Reports, Warnings and Statements about Logins are deleted after six months (`KEPT` in `src/modules/values.ts`). For Warnings that is an assumption, and the lawyer has to confirm all three.
+- Resolved Reports and Statements about Logins are deleted after six months (`KEPT` in `src/modules/values.ts`). The lawyer has to confirm both.
 - An Admin Login has no other account. `npm run create-admin -- ada@example.com "Ada Admin"` makes one and prints its password; there is no other way. The made-up data has `admin@made-up.example`.
+
+## Blocks
+
+- `src/modules/blocks.ts`: a User blocks another User or a Provider, sees the list and can undo it. No reason, no Admin, and the blocked side is never told.
+- Between Users it works both ways, at every Event: the open Pair ends, the two are not paired, and neither gets the other's messages. The blocked person disappears for the blocker, but not the other way round, because a name that is gone would tell.
+- Who does not get which message is noted when it is sent (`withheld_messages`), for everybody in a Block with the writer, also outside that chat. It stays withheld until the chat is deleted, also when the Block is undone or somebody withdraws and comes back. Only what the blocker could read before the Block comes back with undoing it. So until the chat is deleted, the database still shows that there was a Block.
+- None of this may leave the server: not in an answer to an Admin, not in a log. The Data Export is not built yet; when it is, it must contain a User's own Blocks, but neither `withheld_messages` nor that somebody else has blocked them.
+- After a Pair has ended, either can still block or report the other until the chats of that Event are deleted, also when one of them withdrew (`getEndedPairs`).
+- A blocked Provider loses the like and disappears from Search and Liked Events. Likes for their Events are only hidden, and accepted Events stay.
+- A new query or command that shows Users something about each other must be checked against Blocks: no answer, refusal or number may tell.
 
 ## Provider Dashboard
 
@@ -87,9 +97,9 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Admins sign in with a password alone. `SPEC.md` requires a second factor, a code from an authenticator app. No Admin may exist outside this computer before that works.
 - An Admin cannot change the password they were given: that needs the password reset, which does not exist yet.
 - The only sign of a cancelled Event is in `getNotices`, so people see it when they open the app. The push message in `SPEC.md` does not exist yet.
-- Warnings and Statements of Reasons are emails too, so the queue below matters for them: someone whose Login is deleted has no other way to learn why.
+- Statements of Reasons are emails too, so the queue below matters for them: someone whose Login is deleted has no other way to learn why.
 - Statements about Events have no end date yet, and `SPEC.md` names none.
-- Someone who withdraws from an Event, or ends a Pair, can no longer be reported from that chat, and what they wrote there is gone.
+- Someone who withdraws from an Event can no longer be reported or blocked from its Event Chat, and what they wrote there is gone. After a Pair both stay possible, see Blocks.
 - Supabase writes the email address into its own audit log when an account is deleted ([source](https://github.com/supabase/auth/blob/master/internal/api/admin.go), `adminUserDelete`). Find out how long that is kept and whether it can be switched off.
 
 - Emails go out after the answer, so neither their duration nor a failure shows who is registered. But they wait only in memory, and each is given up after 10 seconds. Use a queue that survives a restart and does not depend on the finished request: on Cloud Run with request-based billing, access to the processor is ["disabled or severely limited"](https://cloud.google.com/run/docs/tips/general) once a request is answered, so emails could be delayed or lost.
@@ -109,7 +119,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Memberships from the launch phase have no end. Before a price is switched on, they need one.
 - Users cannot delete their own account yet, only Providers can. `eraseLogin` in `src/modules/deletion.ts` does most of it. `SPEC.md` wants open Reports against them to be closed; now they stay open, also when a Provider goes.
 - Tribeo's own programs show messages to nobody but the members of a chat, but whoever can read the database can read them. Give that access to as few people as possible, and to no Admin.
-- The database's own log must not contain messages. PostgreSQL writes a refused row in full, and with [`log_min_duration_statement`](https://www.postgresql.org/docs/current/runtime-config-logging.html) slow commands with their values. Set `log_error_verbosity = terse` and `log_parameter_max_length = 0`, and check that Supabase allows both. Backups contain the messages of the chats that existed at that time.
+- The database's own log must not contain messages. PostgreSQL writes a refused row in full, and with [`log_min_duration_statement`](https://www.postgresql.org/docs/current/runtime-config-logging.html) slow commands with their values. Set `log_error_verbosity = terse` and `log_parameter_max_length = 0`, and check that Supabase allows both; the first is the one that matters most. Backups contain the messages of the chats that existed at that time.
 - There is no limit on calls to the geocoder: publishing makes one, correcting a long series up to 110. Set one before a geocoder is used that costs money.
 - A long list of changed dates keeps one of the five upload places while the geocoder looks up its addresses. Before a real, slower geocoder is used, give the place back once such a request has been read, or limit the calls.
 - A picture that was reported is kept for Admins until six months after the Report is resolved. Some kinds of illegal pictures may not be kept at all: the lawyer has to say which, and what to do with them instead.

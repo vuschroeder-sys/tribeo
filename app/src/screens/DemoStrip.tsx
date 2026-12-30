@@ -5,8 +5,8 @@ import type { MeetingDemo } from "../data/meeting";
 import { color } from "../theme";
 import { T } from "../ui";
 
-type Jump = "findPair" | "nobodyFits" | "dayLater";
-const names: Record<Jump, string> = { findPair: "A Pair was found", nobodyFits: "Nobody fits yet", dayLater: "24 hours later" };
+type Jump = "findPair" | "dayLater";
+const names: Record<Jump, string> = { findPair: "A Pair was found", dayLater: "24 hours later" };
 
 /** Not part of the app: jumps to what would take hours. Dashed, so that nobody takes it for a feature. */
 export function DemoStrip({ demo, occurrenceId, jumps }: { demo: MeetingDemo; occurrenceId: string; jumps: Jump[] }) {

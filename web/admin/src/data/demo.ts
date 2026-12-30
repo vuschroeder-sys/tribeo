@@ -31,7 +31,7 @@ export function createDemoApi(pause = 120): Api {
   const targetOf = (report: StoredReport): Target => (report.targetEvent !== null
     ? { kind: "event", eventId: report.targetEvent, title: report.targetName, isDeleted: !eventWith(report.targetEvent) }
     : loginWith(report.targetLogin!) ? { kind: "login", loginId: report.targetLogin!, name: report.targetName, email: report.targetEmail, isDeleted: false }
-      : { kind: "login", loginId: report.targetLogin!, name: null, email: sanctions.find(({ targetId }) => targetId === report.targetLogin)?.target ?? null, isDeleted: true });
+      : { kind: "login", loginId: report.targetLogin!, name: null, email: sanctions.find(({ targetId, kind }) => targetId === report.targetLogin && kind === "login")?.target ?? null, isDeleted: true });
   const reportLine = (report: StoredReport): ReportLine => ({
     reportId: report.reportId, target: targetOf(report), reason: report.reason, filedAt: report.filedAt, filedByAdmin: report.adminName !== null, resolvedAt: report.resolvedAt,
   });
@@ -46,7 +46,7 @@ export function createDemoApi(pause = 120): Api {
   };
   const record = (kind: Sanction["kind"], targetId: string, target: string, statement: Statement, { ground = null, occurrenceStartsAt = null }: { ground?: Ground | null; occurrenceStartsAt?: string | null } = {}) => {
     const decidedAt = now();
-    sanctions = [{ ...statement, statementId: `s-${++lastId}`, targetId, kind, ground, target, occurrenceStartsAt, decidedAt, decidedBy: admin!, keptUntil: kind === "login" ? sixMonthsAfter(decidedAt) : null }, ...sanctions];
+    sanctions = [{ ...statement, statementId: `s-${++lastId}`, targetId, kind, ground, target, occurrenceStartsAt, decidedAt, decidedBy: admin!, keptUntil: kind === "login" || kind === "photo" ? sixMonthsAfter(decidedAt) : null }, ...sanctions];
   };
 
   const operations: Api = {
@@ -143,6 +143,15 @@ export function createDemoApi(pause = 120): Api {
       events = events.filter((event) => event.loginId !== loginId);
       // Reports against this Login stay open: each reporter is still owed an outcome.
       reports = reports.map((report) => (report.reporterLogin === loginId ? { ...report, reporterLogin: null } : report));
+      return { hasAddress: login.email !== null };
+    },
+    async removePhoto({ loginId, photoId, statement }) {
+      const login = must(loginWith(loginId), "Login");
+      const photo = login.user?.photo;
+      if (!photo) throw new ApiError("photo_missing", "There is no photo any more.");
+      if (photo.photoId !== photoId) throw new ApiError("photo_changed", "The person has another photo by now. Please look at it first.");
+      record("photo", loginId, login.email, checked(statement));
+      logins = logins.map((other) => (other === login ? { ...login, user: { ...login.user!, photo: null } } : other));
       return { hasAddress: login.email !== null };
     },
     async deleteEvent({ eventId, statement }) {

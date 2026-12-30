@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { type EventAsReported, MAX_OUTCOME, type Report } from "../data/api.ts";
 import { dayOf, shortDay, sixMonthsAfter, whenText } from "../dates.ts";
-import { agesText, categoryName, count, languageName, openToName, placeOf, reasonName } from "../lists.ts";
+import { agesText, categoryName, count, languageName, openToName, placeOf, reasonName, sanctionName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
-import { Alert, Button, focusFirstProblem, moment, PageTitle, Picture, ReportTable, targetName, TextField, Waiting } from "../ui.tsx";
+import { Alert, Button, focusFirstProblem, moment, PageTitle, Picture, PictureRules, ReportTable, targetName, TextField, Waiting } from "../ui.tsx";
 
 export function ReportsScreen() {
   const { answer, refusal } = useAnswer("reports", (api) => api.getReports({}));
@@ -57,7 +57,7 @@ export function ReportScreen({ reportId }: { reportId: string }) {
 
       {report.others.length > 0 && <><h2>Other Reports about the same {isEvent ? "Event" : "User"}</h2><ReportTable caption="Other Reports" reports={report.others} /></>}
       {report.sanctions.length > 0 && (
-        <><h2>Past sanctions</h2><ul className="plain">{report.sanctions.map((sanction) => <li key={sanction.statementId}>{moment(sanction.decidedAt)}: {sanction.kind === "login" ? "Login deleted" : sanction.kind === "event" ? "Event deleted" : `date ${shortDay(dayOf(sanction.occurrenceStartsAt!))} deleted`}. <a href={to("sanctions")}>Statement of Reasons</a></li>)}</ul></>
+        <><h2>Past sanctions</h2><ul className="plain">{report.sanctions.map((sanction) => <li key={sanction.statementId}>{moment(sanction.decidedAt)}: {sanctionName[sanction.kind]}{sanction.occurrenceStartsAt && `, ${shortDay(dayOf(sanction.occurrenceStartsAt))}`}. <a href={to("sanctions")}>Statement of Reasons</a></li>)}</ul></>
       )}
 
       <h2>Decision</h2>
@@ -111,6 +111,7 @@ function AsReported({ report, event }: { report: Report; event: EventAsReported 
         </dl>
         {event.image && <figure><Picture {...event.image} /><figcaption>The picture as it was reported. It is kept as long as this Report.</figcaption></figure>}
       </div>
+      <PictureRules of="event" />
     </section>
   );
 }
@@ -119,6 +120,7 @@ function Decision({ report }: { report: Report }) {
   const { run, goAndTell } = useStore();
   const { target, reportId, sanctions, filedAt } = report;
   const isHandled = target.isDeleted || sanctions.some(({ decidedAt }) => decidedAt > filedAt);
+  const isPhotoGone = sanctions.some(({ kind, decidedAt }) => kind === "photo" && decidedAt > filedAt);
   const [outcome, setOutcome] = useState("");
   const [problem, setProblem] = useState<string | undefined>();
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -137,7 +139,7 @@ function Decision({ report }: { report: Report }) {
   return (
     <div className="decision">
       <section>
-        <h3>1. {target.kind === "event" ? "If a rule was broken: delete" : "Only if one of the three grounds applies: delete"}</h3>
+        <h3>1. {target.kind === "event" ? "If a rule was broken: delete" : "Only if one of these grounds applies: delete"}</h3>
         {target.isDeleted ? <p>This is already deleted.</p> : target.kind === "event" ? (
           <>
             {isHandled && <p>One date of it was deleted since.</p>}
@@ -149,8 +151,10 @@ function Decision({ report }: { report: Report }) {
           </>
         ) : (
           <>
-            <p>A Login may only be deleted for criminal conduct, being under 18, or a false identity.</p>
+            {isPhotoGone && <p>The photo was removed since.</p>}
+            <p>A Login may only be deleted for criminal conduct, being under 18, a false identity, or a sexually explicit photo.</p>
             <div className="actions start"><a className="button danger" href={to("delete", "login", target.loginId, "", reportId)}>Delete the Login …</a></div>
+            {!isPhotoGone && <p className="hint after">Is only the photo not allowed? <a href={to("login", target.loginId, reportId)}>Look at it</a> and remove it alone.</p>}
           </>
         )}
       </section>

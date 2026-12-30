@@ -50,6 +50,7 @@ const ADMIN_INPUTS = {
   find: { text: "Kim" }, getSanctions: {},
   fileReport: { target: { eventId: id }, ...report }, resolveReport: { reportId: id, outcome: "Done" },
   deleteLogin: { loginId: id, ground: "under_18", statement: STATEMENT }, deleteEvent: { eventId: id, statement: STATEMENT },
+  removePhoto: { loginId: id, photoId: "x", statement: STATEMENT },
   deleteOccurrence: { occurrenceId: id, statement: STATEMENT },
 };
 const PROTECTED = Object.entries({ ...LOGIN_INPUTS, ...USER_INPUTS, ...PROVIDER_INPUTS, ...ADMIN_INPUTS });

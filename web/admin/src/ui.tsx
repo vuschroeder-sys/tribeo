@@ -146,6 +146,15 @@ export function ReportTable({ caption, reports }: { caption: string; reports: Re
   );
 }
 
+/** SPEC.md, "What pictures and Event texts may show". */
+export const PictureRules = ({ of }: { of: "user" | "event" }) => (
+  <p className="hint after">
+    <strong>What a picture may show:</strong> people wear at least underwear. {of === "user"
+      ? "Only a photo that shows genitals or a sexual act is a ground for deleting the Login. If another photo is not allowed, remove only the photo."
+      : "A sexy picture is fine within that, for example for a sex-positive party. If the picture or a text is not allowed, delete the Event."}
+  </p>
+);
+
 /** A Statement of Reasons as the person reads it. */
 export function StatementText({ facts, ruleBroken, howToContest, what, ground, decidedAt }: Statement & { what: string; ground: Ground | null; decidedAt: string }) {
   return (

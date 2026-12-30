@@ -1,6 +1,7 @@
+import { sanctionName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer } from "../store.tsx";
-import { moment, PageTitle, ReportTable, Waiting } from "../ui.tsx";
+import { moment, PageTitle, PictureRules, ReportTable, Waiting } from "../ui.tsx";
 import { EventTable } from "./EventScreens.tsx";
 
 export function LoginScreen({ loginId, fromReport }: { loginId: string; fromReport: string | undefined }) {
@@ -21,13 +22,14 @@ export function LoginScreen({ loginId, fromReport }: { loginId: string; fromRepo
         <>
           <h2>User account</h2>
           <div className="person">
-            {user.photo && <img src={user.photo.url} alt={`Photo of ${user.firstName}`} />}
+            {user.photo && <img src={user.photo.url} alt={`Photo of ${user.firstName ?? "this person"}`} />}
             <dl className="facts">
               <dt>First name</dt><dd>{user.firstName ?? "Not given yet"}</dd>
-              {!user.photo && <><dt>Photo</dt><dd>Not given yet</dd></>}
+              {!user.photo && <><dt>Photo</dt><dd>None</dd></>}
               <dt>Membership</dt><dd>{user.hasMembership ? "Active" : "None"}</dd>
             </dl>
           </div>
+          {user.photo && <><PictureRules of="user" /><div className="actions start"><a className="button line" href={to("delete", "photo", loginId, "", fromReport ?? "")}>Remove only the photo …</a></div></>}
         </>
       )}
       {provider && (
@@ -48,7 +50,7 @@ export function LoginScreen({ loginId, fromReport }: { loginId: string; fromRepo
       <h2>Reports by this Login</h2>
       {login.reportsBy.length ? <ReportTable caption="Reports by this Login" reports={login.reportsBy} /> : <p>None.</p>}
       <h2>Sanctions</h2>
-      {login.sanctions.length ? <ul className="plain">{login.sanctions.map((sanction) => <li key={sanction.statementId}>{moment(sanction.decidedAt)}: {sanction.kind === "event" ? "Event" : "one date of"} “{sanction.target}” deleted. <a href={to("sanctions")}>Statement of Reasons</a></li>)}</ul> : <p>None.</p>}
+      {login.sanctions.length ? <ul className="plain">{login.sanctions.map((sanction) => <li key={sanction.statementId}>{moment(sanction.decidedAt)}: {sanctionName[sanction.kind]}{sanction.kind !== "photo" && `, “${sanction.target}”`}. <a href={to("sanctions")}>Statement of Reasons</a></li>)}</ul> : <p>None.</p>}
       <div className="actions start">
         <a className="button line" href={to("file", "login", loginId)}>File a Report …</a>
         <a className="button danger" href={to("delete", "login", loginId, "", fromReport ?? "")}>Delete the Login …</a>

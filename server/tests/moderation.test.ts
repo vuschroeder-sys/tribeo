@@ -159,6 +159,7 @@ test("nothing an Admin asks or does gives away a message, also from a chat that 
   const done: { [N in keyof Api]?: Api[N]["input"] } = {
     fileReport: { target: { loginId: kim.loginId }, reason: "other", ...FAITH }, resolveReport: { reportId: reports[0]!.reportId, outcome: "Done" },
     deleteOccurrence: { occurrenceId, statement: STATEMENT }, deleteEvent: { eventId, statement: STATEMENT },
+    removePhoto: { loginId: bo.loginId, photoId: (await run("getLogin", { loginId: bo.loginId })).user!.photo!.photoId, statement: STATEMENT },
     deleteLogin: { loginId: kim.loginId, ground: "criminal_conduct", statement: STATEMENT },
   };
   const commands = Object.entries(operations).filter(([, { access, kind }]) => access === "admin" && kind === "command").map(([name]) => name);
@@ -168,6 +169,16 @@ test("nothing an Admin asks or does gives away a message, also from a chat that 
   await tribeo.core.emailsSent();
   expect(tribeo.emails.at(-1)!.subject).toBe("Your Tribeo Login has been deleted");
   for (const word of [...said, "Event Chat", "Pair Chat"]) expect(JSON.stringify([results, tribeo.emails])).not.toContain(word);
+});
+
+test("each of the four grounds is named in the email and in the list of sanctions", async () => {
+  const grounds = { criminal_conduct: "criminal conduct", under_18: "being under 18", false_identity: "a false identity", explicit_photo: "a sexually explicit photo" } as const;
+  for (const [ground, words] of Object.entries(grounds) as [keyof typeof grounds, string][]) {
+    await run("deleteLogin", { loginId: await loginOf(await tribeo.user()), ground, statement: STATEMENT });
+    await tribeo.core.emailsSent();
+    expect(tribeo.emails.at(-1)!.text).toContain(`Ground: ${words}\n`);
+  }
+  expect((await run("getSanctions", {})).sanctions.map(({ ground }) => ground).sort()).toEqual(Object.keys(grounds).sort());
 });
 
 test("harassment is no ground for deleting a Login, and there are no Warnings", async () => {
@@ -258,6 +269,111 @@ test("an Admin files Reports too, about an Event or any Login", async () => {
   await expect(run("fileReport", { target: { eventId }, reason: "harassment", ...FAITH } as never)).rejects.toMatchObject({ code: "invalid_input" });
   await expect(run("fileReport", { target: { loginId: crypto.randomUUID() }, reason: "fake", ...FAITH })).rejects.toMatchObject({ reason: "login_not_found" });
   await expect(run("fileReport", { target: { eventId: crypto.randomUUID() }, reason: "other", ...FAITH })).rejects.toMatchObject({ reason: "event_not_found" });
+});
+
+// Removing only a photo ---------------------------------------------------------
+
+const photoIdOf = async (loginId: string) => (await run("getLogin", { loginId })).user!.photo?.photoId ?? null;
+const openPhoto = (url: string) => {
+  const { pathname, searchParams } = new URL(url);
+  const [, , of, id] = pathname.split("/");
+  return tribeo.core.run("openPhoto", { of, id, ...Object.fromEntries(searchParams) } as never);
+};
+
+test("an Admin removes only the photo: nobody can open it any more, the reason goes out, the account stays", async () => {
+  const { eventId, kim, bo, reportId } = await harassment();
+  const { photo: seen } = (await run("getLogin", { loginId: kim.loginId })).user!;
+  const inChat = (await run("getChatMembers", { chatId: bo.chatId }, bo.token)).members.find(({ firstName }) => firstName === "Kim")!.photo!;
+  const own = (await run("getMeetingProfile", {}, kim.token)).card!.photo!;
+  for (const { url } of [seen!, inChat, own]) await openPhoto(url);
+
+  expect(await run("removePhoto", { loginId: kim.loginId, photoId: seen!.photoId, statement: STATEMENT })).toEqual({ hasAddress: true });
+  await tribeo.core.emailsSent();
+  for (const { url } of [seen!, inChat, own]) await expect(openPhoto(url)).rejects.toMatchObject({ reason: "photo_not_found" });
+  expect((await run("getChatMembers", { chatId: bo.chatId }, bo.token)).members).toMatchObject([{ firstName: "Kim", photo: null }]);
+  expect((await run("getMeetingProfile", {}, kim.token)).card).toEqual({ firstName: "Kim", photo: null });
+  // The stored picture goes too, and only this one.
+  await tribeo.core.runScheduled("removeLeftovers");
+  expect((await tribeo.pool.query("SELECT 1 FROM local_stand_in.photos")).rowCount).toBe(1);
+
+  const email = tribeo.emails.at(-1)!;
+  expect(email).toMatchObject({ to: kim.email, subject: "Your photo on Tribeo has been removed" });
+  for (const words of Object.values(STATEMENT)) expect(email.text).toContain(words);
+  expect(email.text).not.toMatch(/Report|Bo\b|Ada/); // neither who reported nor who decided
+  // Everything else goes on.
+  await kim.write("still here");
+  expect((await run("getReport", { reportId })).resolvedAt).toBeNull();
+  const sanction = {
+    kind: "photo", target: kim.email, ground: null, occurrenceStartsAt: null, ...STATEMENT, decidedBy: "Ada Admin", keptUntil: "2027-07-01T08:00:00.000Z",
+  };
+  expect((await run("getSanctions", {})).sanctions).toMatchObject([sanction]);
+  expect((await run("getLogin", { loginId: kim.loginId })).sanctions).toMatchObject([sanction]);
+  expect(await run("getReport", { reportId })).toMatchObject({ sanctions: [sanction], target: { isDeleted: false } });
+  expect((await run("getEvent", { eventId })).title).toBeTruthy();
+});
+
+test("only the photo the Admin has seen is removed", async () => {
+  const { kim } = await harassment();
+  const photoId = (await photoIdOf(kim.loginId))!;
+  const remove = (loginId = kim.loginId) => run("removePhoto", { loginId, photoId, statement: STATEMENT });
+  await run("saveCard", { firstName: "Kim", photo }, kim.token); // another one in the meantime
+  await expect(remove()).rejects.toMatchObject({ code: "conflict", reason: "photo_changed" });
+  expect(await photoIdOf(kim.loginId)).not.toBeNull();
+  await run("saveCard", { firstName: "Kim", photo: null }, kim.token);
+  await expect(remove()).rejects.toMatchObject({ reason: "photo_missing" });
+  await expect(remove(await loginOf((await tribeo.provider()).token))).rejects.toMatchObject({ reason: "photo_missing" });
+  for (const loginId of [crypto.randomUUID(), await loginOf(admin)]) await expect(remove(loginId)).rejects.toMatchObject({ reason: "login_not_found" });
+  expect([await count("tribeo.statements"), tribeo.emails.filter(({ subject }) => subject.includes("photo")).length]).toEqual([0, 0]);
+});
+
+test("a removed photo does not count twice: Reports stay single, and the Statements go after six months", async () => {
+  const { kim, reportId } = await harassment();
+  for (let i = 0; i < 2; i++) {
+    await run("removePhoto", { loginId: kim.loginId, photoId: (await photoIdOf(kim.loginId))!, statement: STATEMENT });
+    await run("saveCard", { firstName: "Kim", photo }, kim.token);
+  }
+  expect(await openReports()).toHaveLength(1);
+  expect((await run("getLogin", { loginId: kim.loginId })).reportsAgainst).toHaveLength(1);
+  await run("deleteLogin", { loginId: kim.loginId, ground: "explicit_photo", statement: STATEMENT });
+  expect(await openReports()).toMatchObject([{ reportId, target: { email: kim.email, isDeleted: true } }]);
+  expect((await run("getReport", { reportId })).sanctions.map(({ kind }) => kind).sort()).toEqual(["login", "photo", "photo"]);
+  tribeo.clock.now = new Date("2027-07-01T07:59:59Z");
+  await tribeo.core.runScheduled("deleteOldRecords");
+  expect(await count("tribeo.statements")).toBe(3);
+  tribeo.clock.now = new Date("2027-07-01T08:00:00Z");
+  await tribeo.core.runScheduled("deleteOldRecords");
+  expect(await count("tribeo.statements")).toBe(0);
+});
+
+test("a photo that is just being replaced is not mistaken for the new one", async () => {
+  const { kim } = await harassment();
+  const photoId = (await photoIdOf(kim.loginId))!;
+  const db = await tribeo.pool.connect();
+  await db.query("BEGIN");
+  await db.query("UPDATE tribeo.users SET photo_path = 'another' WHERE login_id = $1", [kim.loginId]);
+  const removing = run("removePhoto", { loginId: kim.loginId, photoId, statement: STATEMENT }).then(() => null, (error) => error.reason);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await db.query("COMMIT");
+  db.release();
+  expect(await removing).toBe("photo_changed");
+  expect(await photoIdOf(kim.loginId)).not.toBeNull();
+});
+
+test("a new photo and its removal at the same moment: one of the two goes first, and no picture is left behind", async () => {
+  const { kim } = await harassment();
+  for (let round = 0; round < 6; round++) {
+    await run("saveCard", { firstName: "Kim", photo }, kim.token);
+    const photoId = (await photoIdOf(kim.loginId))!;
+    const [removed] = await Promise.allSettled([
+      run("removePhoto", { loginId: kim.loginId, photoId, statement: STATEMENT }), run("saveCard", { firstName: "Kim", photo }, kim.token),
+      run("saveCard", { firstName: "Kimmy" }, kim.token), // must not bring the old photo back
+    ]);
+    if (removed.status === "rejected") expect(removed.reason).toMatchObject({ reason: "photo_changed" });
+    expect(await photoIdOf(kim.loginId)).not.toBe(photoId);
+    expect(await photoIdOf(kim.loginId)).not.toBeNull();
+    await tribeo.core.runScheduled("removeLeftovers");
+    expect((await tribeo.pool.query("SELECT 1 FROM local_stand_in.photos")).rowCount).toBe(2); // Kim's and Bo's
+  }
 });
 
 // Login Deletion ---------------------------------------------------

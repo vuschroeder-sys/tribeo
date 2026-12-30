@@ -50,7 +50,7 @@ export function createServerApi(address: string, send: typeof fetch = (...input)
     getReports: query("getReports"), getReport: query("getReport"), getEvents: query("getEvents"), getEvent: query("getEvent"),
     getLogin: query("getLogin"), find: query("find"), getSanctions: query("getSanctions"),
     fileReport: command("fileReport"), resolveReport: command("resolveReport"),
-    deleteLogin: command("deleteLogin"), deleteEvent: command("deleteEvent"), deleteOccurrence: command("deleteOccurrence"),
+    deleteLogin: command("deleteLogin"), removePhoto: command("removePhoto"), deleteEvent: command("deleteEvent"), deleteOccurrence: command("deleteOccurrence"),
 
     // Not on the server yet. The page says so.
     async getLaunchPhase() { return { isOn: true, changedAt: null, changedBy: null }; },

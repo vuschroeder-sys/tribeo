@@ -302,6 +302,44 @@ test("a Block ends the Pair as opting out does, and the two are not paired while
   expect([await state(kim.token), await state(bo.token)]).toEqual(["paired", "paired"]);
 });
 
+test("whoever of the two has set the Block, they are not paired", async () => {
+  // The candidates are asked for with the smaller id first, and the ids are random: so each of the two blocks once.
+  for (const blocker of ["Kim", "Bo"]) {
+    const { occurrenceId } = await tribeo.event();
+    const two = { Kim: await seeker(occurrenceId, "Kim"), Bo: await seeker(occurrenceId, "Bo") };
+    const { token, meeting } = two[blocker as "Kim"];
+    const { chatId } = (await meeting()).eventChat!;
+    const { members } = await run("getChatMembers", { chatId }, token);
+    await run("blockUser", { chatId, personId: members[0]!.id }, token);
+    expect(await cycle()).toBe(0);
+    // The same two the other way round, so that both orders of the ids are there in every run.
+    await tribeo.pool.query("UPDATE tribeo.blocks SET blocker_id = blocked_id, blocked_id = blocker_id");
+    later(25 * HOUR);
+    expect(await cycle()).toBe(0);
+    await tribeo.pool.query("DELETE FROM tribeo.blocks");
+    later(25 * HOUR);
+    expect(await cycle()).toBe(1);
+  }
+});
+
+test("undoing a Block while the clock deletes old chats gets nobody stuck", async () => {
+  await tribeo.pool.query(`
+    CREATE FUNCTION slow() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_sleep(0.05); RETURN OLD; END';
+    CREATE TRIGGER slow BEFORE DELETE ON tribeo.withheld_messages FOR EACH ROW EXECUTE FUNCTION slow()`);
+  const { kim, bo } = await three();
+  for (let i = 0; i < 4; i++) await bo.write(`B${i}`);
+  await kim.block("Bo");
+  // In reverse order in the table, which is what makes the two meet.
+  await tribeo.pool.query(`
+    CREATE TEMP TABLE kept AS SELECT w.* FROM tribeo.withheld_messages w JOIN tribeo.messages m ON m.id = w.message_id ORDER BY m.position DESC;
+    ALTER TABLE tribeo.withheld_messages DISABLE TRIGGER slow; DELETE FROM tribeo.withheld_messages; ALTER TABLE tribeo.withheld_messages ENABLE TRIGGER slow;
+    INSERT INTO tribeo.withheld_messages SELECT * FROM kept`);
+  const { blockId } = (await run("getBlocks", {}, kim.token)).people[0]!;
+  tribeo.clock.now = new Date("2027-01-11T22:00:00Z");
+  await Promise.all([run("unblockUser", { blockId }, kim.token), tribeo.core.runScheduled("deleteOldChats")]);
+  expect((await run("getBlocks", {}, kim.token)).people).toEqual([]);
+});
+
 test("a Block set while the judge is thinking still keeps the two apart", async () => {
   const { occurrenceId } = await tribeo.event();
   const [kim, bo] = [await seeker(occurrenceId, "Kim"), await seeker(occurrenceId, "Bo")];

@@ -13,7 +13,7 @@ import { EVENT_REASONS, reportText, USER_REASONS } from "./reports.ts";
 import { type EventAsReported, readForReport, SNAPSHOT, type StoredEvent } from "./reported-event.ts";
 import { type CATEGORIES, KEPT, keptUntil, text } from "./values.ts";
 
-export const GROUNDS = ["criminal_conduct", "under_18", "false_identity"] as const;
+export const GROUNDS = ["criminal_conduct", "under_18", "false_identity", "explicit_photo"] as const;
 export type Ground = (typeof GROUNDS)[number];
 type ReportReason = (typeof EVENT_REASONS)[number] | (typeof USER_REASONS)[number];
 
@@ -66,9 +66,11 @@ export interface Report extends ReportLine {
 }
 export interface Sanction {
   statementId: string;
-  kind: "login" | "event" | "occurrence";
-  /** The email of a Login, or the title of an Event. */
+  /** photo: only the photo of a User was removed. */
+  kind: "login" | "event" | "occurrence" | "photo";
+  /** The email of a person, or the title of an Event. */
   target: string | null;
+  /** Only when a Login was deleted. */
   ground: Ground | null;
   occurrenceStartsAt: string | null;
   facts: string;
@@ -76,13 +78,14 @@ export interface Sanction {
   howToContest: string;
   decidedAt: string;
   decidedBy: string;
-  /** Only for a Login. */
+  /** Only about a person. */
   keptUntil: string | null;
 }
 export interface LoginDetails extends LoginLine {
   registeredAt: string;
   declaredAdultAt: string | null;
-  user: { firstName: string | null; photo: { url: string } | null; hasMembership: boolean } | null;
+  /** photoId is for removePhoto. */
+  user: { firstName: string | null; photo: { photoId: string; url: string } | null; hasMembership: boolean } | null;
   provider: {
     name: string; category: string; address: string; contactEmail: string; contactPhone: string | null; website: string | null;
     likeCount: number; events: EventLine[];
@@ -143,7 +146,7 @@ const REPORT = `
   LEFT JOIN tribeo.logins l ON l.id = r.login_id
   LEFT JOIN tribeo.users u ON u.login_id = l.id
   LEFT JOIN tribeo.providers p ON p.login_id = l.id
-  LEFT JOIN tribeo.statements s ON s.login_id = r.login_id`;
+  LEFT JOIN tribeo.statements s ON s.login_id = r.login_id AND s.kind = 'login'`;
 
 type Emails = Map<string, string>;
 const emailsOf = ({ services }: Pick<AdminContext, "services">, ...ids: (string | null | undefined)[]): Promise<Emails> =>
@@ -172,7 +175,7 @@ async function readSanctions(db: ClientBase, where: string, value: unknown): Pro
   const { rows } = await db.query(
     `SELECT id AS "statementId", kind, coalesce(email, event_title) AS target, ground, starts_at AS "occurrenceStartsAt", facts,
             rule_broken AS "ruleBroken", how_to_contest AS "howToContest", decided_at AS "decidedAt", decided_by AS "decidedBy",
-            CASE WHEN kind = 'login' THEN ${keptUntil("decided_at")} END AS "keptUntil"
+            CASE WHEN kind IN ('login', 'photo') THEN ${keptUntil("decided_at")} END AS "keptUntil"
      FROM tribeo.statements WHERE ${where} ORDER BY decided_at DESC, id LIMIT 500`,
     [value],
   );
@@ -351,7 +354,7 @@ export const getLogin = query({
       user: row.userId && {
         firstName: line.firstName, hasMembership: row.hasMembership,
         photo: row.photoPath ? {
-          url: photoLinks.make({ of: "reviewed", id: row.userId, viewer: context.loginId, version: photoVersion(row.photoPath) }, now),
+          photoId: photoVersion(row.photoPath), url: photoLinks.make({ of: "reviewed", id: row.userId, viewer: context.loginId, version: photoVersion(row.photoPath) }, now),
         } : null,
       },
       provider: row.providerId && {
@@ -457,22 +460,22 @@ type Statement = z.output<typeof Statement>;
 /** Without this row nothing may be deleted, so it is written in the same transaction. */
 async function saveStatement(
   db: ClientBase, { now, adminName }: Pick<AdminContext, "now" | "adminName">, statement: Statement,
-  about: { kind: "login"; loginId: string; email: string | null; ground: Ground }
+  about: { kind: "login"; loginId: string; email: string | null; ground: Ground } | { kind: "photo"; loginId: string; email: string | null }
     | { kind: "event" | "occurrence"; eventId: string; title: string; startsAt: Date | null; providerId: string },
 ) {
-  const login = about.kind === "login" ? about : null;
-  const event = about.kind === "login" ? null : about;
+  const person = "loginId" in about ? about : null;
+  const event = "eventId" in about ? about : null;
   await db.query(
     `INSERT INTO tribeo.statements (kind, login_id, email, ground, event_id, event_title, starts_at, provider_id,
                                     facts, rule_broken, how_to_contest, decided_at, decided_by)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-    [about.kind, login?.loginId, login?.email, login?.ground, event?.eventId, event?.title, event?.startsAt, event?.providerId,
+    [about.kind, person?.loginId, person?.email, about.kind === "login" ? about.ground : null, event?.eventId, event?.title, event?.startsAt, event?.providerId,
       statement.facts, statement.ruleBroken, statement.howToContest, now, adminName],
   );
 }
 
 /**
- * The only sanction against a person. Nothing is restored, and nothing stops them from registering again.
+ * The only sanction against a person as a whole. Nothing is restored, and nothing stops them from registering again.
  * `hasAddress` false: no email address was known, so the person was not sent the statement. `getLogin` says so before.
  */
 export const deleteLogin = command({
@@ -498,11 +501,9 @@ export const deleteLogin = command({
 });
 const GROUND_TEXTS: Record<Ground, string> = {
   criminal_conduct: "criminal conduct", under_18: "being under 18", false_identity: "a false identity",
+  explicit_photo: "a sexually explicit photo",
 };
-const deletionEmail = (ground: Ground, statement: Statement) => `We have deleted your Tribeo Login with everything that belonged to it.
-
-Ground: ${GROUND_TEXTS[ground]}
-
+const reasons = (statement: Statement) => `
 What happened:
 ${statement.facts}
 
@@ -512,9 +513,48 @@ ${statement.ruleBroken}
 A person at Tribeo decided this, not a machine.
 
 How to contest it:
-${statement.howToContest}
+${statement.howToContest}`;
+const deletionEmail = (ground: Ground, statement: Statement) => `We have deleted your Tribeo Login with everything that belonged to it.
+
+Ground: ${GROUND_TEXTS[ground]}
+${reasons(statement)}
 
 We keep this statement and your email address for ${KEPT}.`;
+
+/**
+ * For a photo that is not allowed but no ground for deleting the Login. The account stays. Nobody can open the
+ * picture from now on, not even an Admin, and Pairing pauses until there is a new one; an open Pair goes on.
+ * `photoId` is the one from getLogin: the photo the Admin has seen, not one the person has put up since.
+ */
+export const removePhoto = command({
+  access: "admin",
+  input: z.strictObject({ loginId: z.uuid(), photoId: z.string().max(100), statement: Statement }),
+  async run(context, { loginId, photoId, statement }): Promise<{ hasAddress: boolean }> {
+    const { transaction, sendEmail } = context;
+    const email = (await emailsOf(context, loginId)).get(loginId) ?? null;
+    await transaction(async (db) => {
+      await oneAtATime(db);
+      if (!(await readLoginLines(db, [loginId])).length) throw loginGone();
+      const { rows: [user] } = await db.query<{ photoPath: string | null }>(
+        `SELECT photo_path AS "photoPath" FROM tribeo.users WHERE login_id = $1 FOR NO KEY UPDATE`, [loginId]);
+      if (!user?.photoPath) throw new CoreError("conflict", "photo_missing", "There is no photo any more.");
+      if (photoVersion(user.photoPath) !== photoId) {
+        throw new CoreError("conflict", "photo_changed", "The person has another photo by now. Please look at it first.");
+      }
+      await saveStatement(db, context, statement, { kind: "photo", loginId, email });
+      await db.query("UPDATE tribeo.users SET photo_path = NULL WHERE login_id = $1", [loginId]);
+      await db.query("INSERT INTO tribeo.leftovers VALUES ('photo', $1) ON CONFLICT DO NOTHING", [user.photoPath]);
+    });
+    if (email) sendEmail({ to: email, subject: "Your photo on Tribeo has been removed", text: photoEmail(statement) });
+    return { hasAddress: email !== null };
+  },
+});
+const photoEmail = (statement: Statement) => `We have removed your photo from Tribeo. Your account stays as it is.
+${reasons(statement)}
+
+You can add another photo at any time. Until then, Tribeo does not look for new Pairs for you.
+
+We keep this statement for ${KEPT}.`;
 
 /** Everyone who accepted is told as for a cancellation; the Provider reads the statement in the Provider Dashboard. */
 export const deleteEvent = command({

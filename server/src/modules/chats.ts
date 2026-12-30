@@ -54,6 +54,8 @@ export type PairState =
   | { state: "off" }
   /** endedWith: the Pair before this search is over; why is never said. firstName null: that account is deleted. */
   | { state: "looking"; endedWith: { firstName: string | null } | null }
+  /** Pairing is on, but waits until there is a photo again: an Admin has removed it. */
+  | { state: "photo_missing" }
   /** Nobody so far. Tribeo looks again at least once a day. */
   | { state: "nobody_fits" }
   | { state: "paired"; person: Person; intent: Intent; chatId: string; endsAt: string | null };
@@ -145,6 +147,8 @@ async function readPairState(
     return { state: "paired", person: pairedWith!, intent: intent!, chatId, endsAt };
   }
   if (!looking.length || !isAhead) return { state: "off" };
+  const { rowCount: hasPhoto } = await db.query("SELECT 1 FROM tribeo.users WHERE id = $1 AND photo_path IS NOT NULL", [context.userId]);
+  if (!hasPhoto) return { state: "photo_missing" };
 
   const { rows: [last] } = await db.query(
     `SELECT u.first_name AS "firstName", p.ended_at IS NULL AS "isOverdue", p.ended_at AS "endedAt"

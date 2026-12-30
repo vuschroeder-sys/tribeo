@@ -72,14 +72,18 @@ export const runPairingCycles = command({
   },
 });
 
-/** SQL: those looking for a Pair, before the Event starts at time $1. i is their Intent, a their acceptance. */
+/**
+ * SQL: those looking for a Pair, before the Event starts at time $1. i is their Intent, a their acceptance. Whoever
+ * has no photo, because an Admin removed it, is passed over, and goes on where they were once there is a new one.
+ */
 const LOOKING = `
   FROM tribeo.intents i
   JOIN tribeo.accepted_events a ON a.id = i.accepted_event_id
   JOIN tribeo.occurrences o ON o.id = a.occurrence_id
   WHERE i.pairing_since IS NOT NULL AND o.starts_at > $1 AND o.cancelled_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM tribeo.pair_members pm
-                    WHERE pm.user_id = a.user_id AND pm.occurrence_id = a.occurrence_id AND pm.is_open)`;
+                    WHERE pm.user_id = a.user_id AND pm.occurrence_id = a.occurrence_id AND pm.is_open)
+    AND EXISTS (SELECT 1 FROM tribeo.users photo WHERE photo.id = a.user_id AND photo.photo_path IS NOT NULL)`;
 
 interface Seeker { acceptedEventId: string; userId: string; intent: Intent }
 

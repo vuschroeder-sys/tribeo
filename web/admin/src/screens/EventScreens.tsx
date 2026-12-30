@@ -4,7 +4,7 @@ import { dayOf, shortDay, whenText } from "../dates.ts";
 import { agesText, categoryName, languageName, openToName, placeOf } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
-import { Alert, Button, moment, PageTitle, Picture, ReportTable, Table, Waiting } from "../ui.tsx";
+import { Alert, Button, moment, PageTitle, Picture, PictureRules, ReportTable, Table, Waiting } from "../ui.tsx";
 
 export function EventTable({ caption, events }: { caption: string; events: EventLine[] }) {
   return (
@@ -67,6 +67,7 @@ export function EventScreen({ eventId, fromReport }: { eventId: string; fromRepo
         </dl>
         {event.image && <Picture {...event.image} />}
       </div>
+      <PictureRules of="event" />
       <h2>Dates</h2>
       <Table caption="Dates of this Event" heads={["When", "Where", "Accepted", "Action"]} rows={event.occurrences.map((occurrence) => ({
         key: occurrence.occurrenceId,

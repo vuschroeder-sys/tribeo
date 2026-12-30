@@ -68,10 +68,11 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - A Report from an Event Chat is also possible after leaving it. When `getLogin` gives no email address, the person cannot be sent the Statement; `deleteLogin` answers that with `hasAddress`.
 - A Report about an Event keeps its texts, dates and places as they were when it was filed (`eventAsReported`), and tells the Admin whether anything changed since. That copy goes with the Report. So does the picture: when the Event stops using it, the clock first moves it to where only the core can read it, and only Admins can open it from then on.
 - Chats are private to their members: no Admin can read one, and a Report never contains or copies a message. The user decided this on 2026-12-30. A Report about a person says only from which kind of chat it came, with the Event and its date; the database keeps no link to the chat.
-- Deleting a Login needs one of three grounds: criminal conduct, being under 18 or a false identity. There are no Warnings, and Tribeo does not judge harassment between Users; for that there are Blocks.
+- Deleting a Login needs one of four grounds: criminal conduct, being under 18, a false identity or a sexually explicit photo. There are no Warnings, and Tribeo does not judge harassment between Users; for that there are Blocks.
 - Deleting a Login, an Event or a date needs a Statement of Reasons, saved in the same step. For a Login it goes out by email; for the rest the Provider reads it with `getStatementsOfReasons`.
 - `src/modules/deletion.ts` holds what a deletion takes along. What outside services must delete, sign-in accounts and pictures, is noted in `leftovers` first, and only the clock passes it on, so a deleted sign-in account is gone within about a minute.
-- Resolved Reports and Statements about Logins are deleted after six months (`KEPT` in `src/modules/values.ts`). The lawyer has to confirm both.
+- `removePhoto` takes away only a User's photo, when it is not allowed but no ground for deleting the Login. The reason goes out by email, the picture is deleted for good, and Pairing waits for a new photo (`photo_missing`). When somebody deletes their own account, which is not built yet, the Statement about the photo is meant to go with it; that is a question for the lawyer.
+- Resolved Reports and Statements about people are deleted after six months (`KEPT` in `src/modules/values.ts`). The lawyer has to confirm both.
 - An Admin Login has no other account. `npm run create-admin -- ada@example.com "Ada Admin"` makes one and prints its password; there is no other way. The made-up data has `admin@made-up.example`.
 
 ## Blocks

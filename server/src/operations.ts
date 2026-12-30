@@ -82,6 +82,7 @@ export const operations = {
   getLogin: moderation.getLogin,
   find: moderation.find,
   deleteLogin: moderation.deleteLogin,
+  removePhoto: moderation.removePhoto,
   deleteEvent: moderation.deleteEvent,
   deleteOccurrence: moderation.deleteOccurrence,
   getSanctions: moderation.getSanctions,

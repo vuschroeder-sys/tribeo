@@ -11,7 +11,7 @@ export const at = (inDays: number, time: string) => berlinMoment(addDays(today()
 
 export interface StoredLogin {
   loginId: string; email: string; registeredAt: string; declaredAdultAt: string | null;
-  user: { firstName: string | null; photo: { url: string } | null; hasMembership: boolean } | null;
+  user: { firstName: string | null; photo: { photoId: string; url: string } | null; hasMembership: boolean } | null;
   provider: { name: string; category: string; address: string; contactEmail: string; contactPhone: string | null; website: string | null; likeCount: number } | null;
 }
 export interface StoredOccurrence { occurrenceId: string; startsAt: string; endsAt: string; venueName: string; address: string | null; acceptedCount: number; isCancelled: boolean; isDeleted: boolean }
@@ -30,7 +30,7 @@ export type StoredSanction = Sanction & { targetId: string };
 
 const user = (name: string, inDays: number, more: Partial<StoredLogin> = {}, hasMembership = false): StoredLogin => ({
   loginId: `login-${name}`, email: `${name}@made-up.example`, registeredAt: at(inDays, "18:12"), declaredAdultAt: at(inDays, "18:14"),
-  user: { firstName: name[0]!.toUpperCase() + name.slice(1), photo: { url: `/portraits/${name}.jpg` }, hasMembership }, provider: null, ...more,
+  user: { firstName: name[0]!.toUpperCase() + name.slice(1), photo: { photoId: `photo-${name}`, url: `/portraits/${name}.jpg` }, hasMembership }, provider: null, ...more,
 });
 const business = (id: string, inDays: number, provider: Omit<NonNullable<StoredLogin["provider"]>, "contactEmail" | "contactPhone" | "website"> & Partial<NonNullable<StoredLogin["provider"]>>): StoredLogin => ({
   loginId: `login-${id}`, email: `${id}@made-up.example`, registeredAt: at(inDays, "10:31"), declaredAdultAt: null, user: null,

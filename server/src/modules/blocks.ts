@@ -78,6 +78,7 @@ export const blockUser = command({
 /** What the two wrote during the Block stays withheld from both. */
 export const unblockUser = command({
   access: "user",
+  alone: true, // the clock deletes the same rows with old chats
   input: z.strictObject({ blockId: z.uuid() }),
   run: ({ transaction, userId }, { blockId }): Promise<{}> => transaction(async (db) => {
     const { rowCount } = await db.query("SELECT 1 FROM tribeo.blocks WHERE id = $1 AND blocker_id = $2 FOR UPDATE", [blockId, userId]);

@@ -3,7 +3,7 @@ import { type Api, type Ground, GROUNDS, MAX_TEXT, type Statement } from "../dat
 import { CONTEST, count, groundName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
-import { Button, Confirm, focusFirstProblem, moment, PageTitle, StatementText, TextField, Tick, Waiting } from "../ui.tsx";
+import { Button, Confirm, focusFirstProblem, moment, PageTitle, Picture, PictureRules, StatementText, TextField, Tick, Waiting } from "../ui.tsx";
 
 interface Plan {
   title: string;
@@ -14,8 +14,14 @@ interface Plan {
   reader: string;
   action: string;
   isLogin: boolean;
+  /** The photo alone is removed. */
+  isPhoto?: boolean;
   /** Of a Login: has to be typed before it is deleted. */
   email: string | null;
+  /** Nobody would hear about it. */
+  cannotTell?: boolean;
+  /** The photo of the User, to look at while writing about it. */
+  photo?: { url: string; alt: string };
   back: { href: string; label: string };
   done: string;
   /** `ground` is only null when no Login is deleted. */
@@ -29,7 +35,8 @@ async function planFor(api: Api, kind: string, id: string, occurrenceId: string 
     const { email, firstName, providerName, user, provider, upcoming } = await api.getLogin({ loginId: id });
     const name = email ?? firstName ?? providerName ?? "without an email";
     return {
-      title: "Delete a Login", action: "Delete the Login", isLogin: true, email, done: `The Login ${name} is deleted.`, back: { href: to("login", id), label: name },
+      ...(user?.photo && { photo: { url: user.photo.url, alt: `Photo of ${firstName ?? "this person"}` } }),
+      cannotTell: !email, title: "Delete a Login", action: "Delete the Login", isLogin: true, email, done: `The Login ${name} is deleted.`, back: { href: to("login", id), label: name },
       what: `Your Login with ${[user && "your User account", provider && "your Provider account"].filter(Boolean).join(" and ") || "everything in it"}.`,
       reader: email ? `Sent by email to ${email}, because the person can no longer sign in.` : "No email address is known, so nothing can be sent.",
       effects: [
@@ -40,6 +47,24 @@ async function planFor(api: Api, kind: string, id: string, occurrenceId: string 
         "The person can register again. Nothing prevents that.",
       ],
       run: (open, statement, ground) => open.deleteLogin({ loginId: id, ground: ground!, statement }),
+    };
+  }
+  if (kind === "photo") {
+    const { email, firstName, user } = await api.getLogin({ loginId: id });
+    if (!user?.photo) return null;
+    const { photoId, url } = user.photo;
+    const name = email ?? firstName ?? "without an email";
+    return {
+      title: "Remove a photo", action: "Remove the photo", isLogin: false, isPhoto: true, email: null, cannotTell: !email, photo: { url, alt: `Photo of ${firstName ?? "this person"}` },
+      done: `The photo of ${name} is removed. The account stays.`, back: { href: to("login", id), label: name }, what: "Your photo. Your account stays as it is.",
+      reader: email ? `Sent by email to ${email}.` : "No email address is known, so nothing can be sent.",
+      effects: [
+        "Only the photo will be gone. The account stays, with everything else in it.",
+        "Nobody can open the photo afterwards, Admins included.",
+        "The person can add another photo at any time. Until then, Tribeo looks for no new Pairs for them.",
+        "This Statement and the email address are kept for six months.",
+      ],
+      run: (open, statement) => open.removePhoto({ loginId: id, photoId, statement }),
     };
   }
   const event = await api.getEvent({ eventId: id });
@@ -68,9 +93,11 @@ export function DeleteScreen({ kind, id, occurrenceId, reportId }: { kind: strin
   const [first, setFirst] = useState<Plan | null>(null);
   if (answer?.plan && !first) setFirst(answer.plan);
   const plan = first ?? answer?.plan;
-  if (!plan) return <Waiting refusal={answer ? "This date is over, or already deleted." : refusal} />;
+  if (!plan) return <Waiting refusal={answer ? kind === "photo" ? "There is no photo any more." : "This date is over, or already deleted." : refusal} />;
   return <DeleteForm plan={plan} reportId={reportId} />;
 }
+
+const GONE = "Nobody can open the photo afterwards, Admins included.";
 
 type Problems = Partial<Record<keyof Statement | "ground" | "decided", string>>;
 
@@ -84,6 +111,8 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
   const [typedEmail, setTypedEmail] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const [today] = useState(() => new Date().toISOString());
+
+  const isAboutPhoto = plan.isPhoto || ground === "explicit_photo";
 
   const change = (part: keyof Statement) => (text: string) => { setStatement({ ...statement, [part]: text }); setProblems({ ...problems, [part]: undefined }); };
   const check = () => {
@@ -119,13 +148,15 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
         <h2>What will happen</h2>
         <ul>{plan.effects.map((effect) => <li key={effect}>{effect}</li>)}</ul>
       </section>
-      {plan.isLogin && !plan.email && <p className="note"><strong>The person cannot be told.</strong> No email address is known for this Login, so the Statement of Reasons cannot be sent.</p>}
+      {plan.photo && isAboutPhoto && <div className="shown-photo"><Picture {...plan.photo} /><PictureRules of="user" /></div>}
+      {plan.cannotTell && <p className="note"><strong>The person cannot be told.</strong> No email address is known for this Login, so the Statement of Reasons cannot be sent.</p>}
       <div className="two">
         <form ref={form} noValidate onSubmit={(event) => { event.preventDefault(); check(); }}>
           {plan.isLogin && <GroundField ground={ground} problem={problems.ground} onGround={(value) => { setGround(value); setProblems({ ...problems, ground: undefined }); }} />}
           <h2>Statement of Reasons</h2>
-          <p className="hint">Nothing can be deleted without it. Write so that the person understands it without knowing Tribeo from the inside. Never name who reported it.</p>
-          <TextField label="What did you find?" rows={5} maxLetters={MAX_TEXT} hint="The facts: what happened, where and when" problem={problems.facts} value={statement.facts} onText={change("facts")} />
+          <p className="hint">Nothing can be {plan.isPhoto ? "removed" : "deleted"} without it. Write so that the person understands it without knowing Tribeo from the inside. Never name who reported it.</p>
+          {isAboutPhoto && <p className="note"><strong>Describe clearly what the photo shows.</strong> {GONE} Your words are all that remains of it.</p>}
+          <TextField label="What did you find?" rows={5} maxLetters={MAX_TEXT} hint={isAboutPhoto ? "The facts: what can be seen in the photo" : "The facts: what happened, where and when"} problem={problems.facts} value={statement.facts} onText={change("facts")} />
           <TextField label="Which rule was broken?" rows={3} maxLetters={MAX_TEXT} problem={problems.ruleBroken} value={statement.ruleBroken} onText={change("ruleBroken")} />
           <TextField label="How can the person contest it?" rows={4} maxLetters={MAX_TEXT} hint="Usually the text below, unchanged" problem={problems.howToContest} value={statement.howToContest} onText={change("howToContest")} />
           <Tick label="I have checked this myself, and I decide it." problem={problems.decided} value={hasDecided} onTick={(value) => { setHasDecided(value); setProblems({ ...problems, decided: undefined }); }} />
@@ -139,7 +170,8 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
       </div>
       {asking && (
         <Confirm title={`${plan.action} for good?`} action={plan.action} danger onConfirm={remove} onClose={() => setAsking(false)}>
-          <p>{plan.what.replace("Your Login with your", "The Login with the").replace(" and your ", " and the ")}</p>
+          <p>{plan.isPhoto ? `Only the photo of ${plan.back.label}. The account stays.` : plan.what.replace("Your Login with your", "The Login with the").replace(" and your ", " and the ")}</p>
+          {isAboutPhoto && <p>{GONE} Does your text say clearly what it shows?</p>}
           <p>Nothing can be restored, even if the person contests it successfully.</p>
           {plan.email && <><p>To confirm, type <strong>{plan.email}</strong></p><TextField label="Email address of the Login" autoComplete="off" value={typedEmail} onText={setTypedEmail} /></>}
         </Confirm>
@@ -153,11 +185,11 @@ function GroundField({ ground, problem, onGround }: { ground: Ground | null; pro
     <>
       <h2 id="ground">Ground</h2>
       <fieldset className="field" aria-labelledby="ground" aria-describedby={problem ? "ground-hint ground-problem" : "ground-hint"}>
-        <p className="hint" id="ground-hint">These three are the only ones. Harassment or a dispute is no ground by itself; Tribeo does not judge it.</p>
+        <p className="hint" id="ground-hint">Only these grounds are allowed. Criminal content in a photo or an Event is criminal conduct. Harassment or a dispute is no ground by itself; Tribeo does not judge it.</p>
         {GROUNDS.map((value) => (
           <label key={value} className="tick">
             <input type="radio" name="ground" checked={ground === value} aria-invalid={problem ? true : undefined} onChange={() => onGround(value)} />
-            <span>{groundName[value]}</span>
+            <span>{groundName[value]}{value === "explicit_photo" && ", one that shows genitals or a sexual act"}</span>
           </label>
         ))}
         {problem && <p className="problem" id="ground-problem">{problem}</p>}

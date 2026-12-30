@@ -7,8 +7,8 @@
 
 export const USER_REASONS = ["harassment", "fake", "underage", "spam", "other"] as const;
 export const EVENT_REASONS = ["not_an_event", "misleading", "unsafe", "illegal", "other"] as const;
-/** The only three grounds for deleting a Login. Tribeo does not judge harassment or disputes between Users (SPEC.md, Moderation). */
-export const GROUNDS = ["criminal_conduct", "under_18", "false_identity"] as const;
+/** The only four grounds for deleting a Login. Tribeo does not judge harassment or disputes between Users (SPEC.md, Moderation). */
+export const GROUNDS = ["criminal_conduct", "under_18", "false_identity", "explicit_photo"] as const;
 export type Ground = (typeof GROUNDS)[number];
 export type ReportReason = (typeof USER_REASONS)[number] | (typeof EVENT_REASONS)[number];
 
@@ -101,7 +101,7 @@ export interface Report extends ReportLine {
 export interface LoginDetails extends LoginLine {
   registeredAt: string;
   declaredAdultAt: string | null;
-  user: { firstName: string | null; /** The address works for 15 to 30 minutes. */ photo: { url: string } | null; hasMembership: boolean } | null;
+  user: { firstName: string | null; /** The address works for 15 to 30 minutes. */ photo: { photoId: string; url: string } | null; hasMembership: boolean } | null;
   provider: {
     name: string; category: string; address: string; contactEmail: string; contactPhone: string | null; website: string | null;
     likeCount: number; events: EventLine[];
@@ -124,15 +124,16 @@ export interface Statement { facts: string; ruleBroken: string; howToContest: st
 
 export interface Sanction extends Statement {
   statementId: string;
-  kind: "login" | "event" | "occurrence";
+  /** photo: only the photo of a User was removed. */
+  kind: "login" | "event" | "occurrence" | "photo";
   /** Only for a Login. */
   ground: Ground | null;
-  /** The email of a Login, or the title of an Event. */
+  /** The email of a Login, also for a photo, or the title of an Event. */
   target: string | null;
   occurrenceStartsAt: string | null;
   decidedAt: string;
   decidedBy: string;
-  /** Only for a Login: six months after the decision. */
+  /** Only for a Login or a photo: six months after the decision. */
   keptUntil: string | null;
 }
 
@@ -162,6 +163,12 @@ export interface Api {
 
   /** `hasAddress` false: the Statement could not be sent. */
   deleteLogin(input: { loginId: string; ground: Ground; statement: Statement }): Promise<{ hasAddress: boolean }>;
+  /**
+   * For a photo that is not allowed but no ground for deleting the Login. The account stays, and nobody can open
+   * the photo afterwards. `photoId` is the one the Admin has seen: refused with photo_changed when there is
+   * another by now, and with photo_missing when there is none.
+   */
+  removePhoto(input: { loginId: string; photoId: string; statement: Statement }): Promise<{ hasAddress: boolean }>;
   deleteEvent(input: { eventId: string; statement: Statement }): Promise<{}>;
   deleteOccurrence(input: { occurrenceId: string; statement: Statement }): Promise<{}>;
   /** Newest first. */

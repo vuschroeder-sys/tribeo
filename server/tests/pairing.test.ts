@@ -801,6 +801,40 @@ test("a cancelled Event makes no Pairs", async () => {
 
 // What is needed first -------------------------------------------------------
 
+test("without a photo Pairing pauses, and a new photo sets it going again at once; an open Pair goes on", async () => {
+  const { core } = tribeo;
+  const admin = await tribeo.admin();
+  const removePhoto = async (token: string) => {
+    const loginId = (await tribeo.services.signIn.verify(token))!;
+    const { photoId } = (await core.run("getLogin", { loginId }, admin)).user!.photo!;
+    await core.run("removePhoto", { loginId, photoId, statement: { facts: "x", ruleBroken: "x", howToContest: "x" } }, admin);
+  };
+  const { occurrenceId } = await tribeo.event();
+  const [kim, bo] = [await seeker(occurrenceId, "Kim"), await seeker(occurrenceId, "Bo")];
+  await removePhoto(kim.token);
+  expect(await cycle()).toBe(0);
+  expect(asked).toEqual([]);
+  expect([await kim.with(), await bo.with()]).toEqual(["photo_missing", "nobody_fits"]);
+  expect((await kim.meeting()).pairingOn).toBe(true); // it is a pause, not switched off
+  later(30); // the clock does not go on asking for someone who is waiting
+  expect(await cycle()).toBe(0);
+  expect(await kim.with()).toBe("photo_missing");
+
+  await core.run("saveCard", { firstName: "Kim", photo }, kim.token);
+  expect(await kim.pair()).toEqual({ state: "looking", endedWith: null });
+  expect(await cycle()).toBe(1);
+  expect([await kim.with(), await bo.with()]).toEqual(["Bo", "Kim"]);
+
+  await removePhoto(kim.token);
+  expect(await kim.with()).toBe("Bo");
+  expect(await bo.pair()).toMatchObject({ state: "paired", person: { firstName: "Kim", photo: null } });
+  await kim.write();
+  await bo.write();
+  // Another photo in place of one that is there changes nothing about the search.
+  await core.run("saveCard", { firstName: "Bo", photo }, bo.token);
+  expect(await bo.with()).toBe("Kim");
+});
+
 test("Pairing asks for a photo, a Pairing Profile and, for Dating, consent and a Dating Section", async () => {
   const { core } = tribeo;
   const { occurrenceId } = await tribeo.event();

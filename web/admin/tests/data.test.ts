@@ -100,10 +100,10 @@ test("the Report about a deleted Login stays open and still says where it came f
   assert.deepEqual([target.isDeleted, resolvedAt, sanctions.length], [true, null, 1]);
 });
 
-test("a Login is deleted only for one of three grounds, and harassment is none", async () => {
-  assert.deepEqual([...GROUNDS], ["criminal_conduct", "under_18", "false_identity"]);
+test("a Login is deleted only for one of four grounds, and harassment is none", async () => {
+  assert.deepEqual([...GROUNDS], ["criminal_conduct", "under_18", "false_identity", "explicit_photo"]);
   const api = await signedIn();
-  for (const [loginId, ground] of [["login-tobias", "criminal_conduct"], ["login-jonas", "under_18"], ["login-samir", "false_identity"]] as const) {
+  for (const [loginId, ground] of [["login-tobias", "criminal_conduct"], ["login-jonas", "under_18"], ["login-samir", "false_identity"], ["login-ida", "explicit_photo"]] as const) {
     await api.deleteLogin({ loginId, ground, statement });
     assert.equal((await api.getSanctions({})).sanctions[0]!.ground, ground);
   }
@@ -115,6 +115,23 @@ test("after a deletion no name is left, and the email only when an Admin deleted
   const targetOf = async (reportId: string) => (await api.getReport({ reportId })).target;
   assert.deepEqual(await targetOf("r-102"), { kind: "login", loginId: "login-tobias", name: null, email: "tobias@made-up.example", isDeleted: true });
   assert.deepEqual(await targetOf("r-88"), { kind: "login", loginId: "login-left", name: null, email: null, isDeleted: true });
+});
+
+test("only the photo can be removed, once and only the one that was seen", async () => {
+  const api = await signedIn();
+  const loginId = "login-tobias";
+  const { user } = await api.getLogin({ loginId });
+  const { photoId } = user!.photo!;
+  await assert.rejects(api.removePhoto({ loginId, photoId: "older", statement }), { reason: "photo_changed" });
+  await assert.rejects(api.removePhoto({ loginId, photoId, statement: { ...statement, facts: " " } }), { reason: "statement_incomplete" });
+  assert.deepEqual(await api.removePhoto({ loginId, photoId, statement }), { hasAddress: true });
+  await assert.rejects(api.removePhoto({ loginId, photoId, statement }), { reason: "photo_missing" });
+  const after = await api.getLogin({ loginId });
+  assert.deepEqual(after.user, { ...user, photo: null });
+  const [latest] = after.sanctions;
+  assert.deepEqual([latest!.kind, latest!.ground, latest!.target, latest!.keptUntil], ["photo", null, "tobias@made-up.example", sixMonthsAfter(latest!.decidedAt)]);
+  const report = await api.getReport({ reportId: "r-102" });
+  assert.deepEqual([report.resolvedAt, report.target.isDeleted, report.sanctions.map(({ kind }) => kind)], [null, false, ["photo"]]);
 });
 
 test("a Report about an Event shows what was reported, and whether it is still so", async () => {

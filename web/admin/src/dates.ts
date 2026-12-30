@@ -42,3 +42,11 @@ export function whenText(startsAt: string, endsAt: string): string {
   const isNight = last === first || (last === addDays(first, 1) && timeOf(endsAt) <= timeOf(startsAt));
   return `${shortDay(first)}, ${timeOf(startsAt)} – ${isNight ? "" : `${shortDay(last)}, `}${timeOf(endsAt)}`;
 }
+
+export const sixMonthsAfter = (iso: string) => {
+  const date = new Date(iso);
+  const day = date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth() + 6);
+  if (date.getUTCDate() !== day) date.setUTCDate(0); // 31 August becomes 28 February, not 3 March
+  return date.toISOString();
+};

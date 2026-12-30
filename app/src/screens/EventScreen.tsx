@@ -5,11 +5,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLook, DRAWING_RATIO } from "../categories";
 import { type CalendarEntry, CHILD_AGE_BANDS, type ChildAgeBand, type EventCard, type Guest, GUEST_KINDS, type GuestKind } from "../data/api";
 import { useQuery, useStore } from "../data/hooks";
+import { api } from "../data/index";
 import { dayOf, shortDay, timeOf } from "../dates";
 import { ageBandText, guestName, sameGuests, withGuests } from "../guests";
 import { color, font, gradient, gutter, radius } from "../theme";
-import { Button, Chip, Confirm, Icon, LikeEventButton, Page, priceOf, sidePadding, T, titleSize, TopLine } from "../ui";
+import { Button, Chip, Confirm, Icon, LikeEventButton, Notice, Page, priceOf, sidePadding, T, titleSize, TopLine } from "../ui";
 import { MeetSection } from "./MeetSection";
+import { ReportEvent } from "./ReportSheet";
 
 const LANGUAGES: Record<string, string> = { de: "In German", en: "In English" };
 const MOST_GUESTS = 20;
@@ -21,7 +23,7 @@ const isComplete = (draft: Draft): draft is Guest => draft.kind !== "child" || d
 export function EventScreen({ event: opened, backTo, onBack, onOpenChat }: {
   event: EventCard; backTo: string; onBack: () => void; onOpenChat: (chatId: string) => void;
 }) {
-  const { data } = useQuery((api) => api.getCalendar({}), []);
+  const { data, error } = useQuery((api) => api.getCalendar({}), []);
   // The server has no query for a single Event, so the open page keeps the card it came with
   // and follows its own changes.
   const [event, setEvent] = useState(opened);
@@ -35,6 +37,7 @@ export function EventScreen({ event: opened, backTo, onBack, onOpenChat }: {
         <TopLine back={backTo} onBack={onBack} 
           right={<LikeEventButton event={event} size={28} onLiked={(likedByMe) => setEvent({ ...event, likedByMe })} />} />
       </View>
+      {!data && !!error && <View style={sidePadding}><Notice>{error}</Notice></View>}
       {data && <Content key={entry ? "going" : "open"} event={event} entry={entry} onChange={setEvent} onOverlay={setOverlay} onOpenChat={onOpenChat} />}
       {overlay}
     </Page>
@@ -79,6 +82,7 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat }: {
     if (!lines.length) return withdraw();
     onOverlay(<Confirm title="Not going after all?" lines={lines} action="Withdraw" stay="I’m still going" onConfirm={withdraw} onClose={() => onOverlay(null)} />);
   };
+  const report = () => onOverlay(<ReportEvent eventId={event.eventId} title={event.title} onClose={() => onOverlay(null)} />);
   const likeProvider = async () => {
     const likedByMe = !provider.likedByMe;
     const problem = await run((api) =>
@@ -105,13 +109,13 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat }: {
           <View style={{ flex: 1 }}>
             <T as="strong" style={onOrange}>{shortDay(dayOf(event.startsAt))}, {timeOf(event.startsAt)} – {timeOf(event.endsAt)}</T>
             <T style={[onOrange, styles.fact]}>{event.venueName}</T>
-            <T style={[onOrange, styles.fact]}>{[event.address, event.townName].filter(Boolean).join(", ")}</T>
+            <T style={[onOrange, styles.fact]}>{placeOf(event)}</T>
           </View>
           <T as="title" style={[onOrange, { fontSize: 30 }]}>{priceOf(event)}</T>
         </LinearGradient>
         <View style={styles.behindSheet}>
         <LinearGradient colors={gradient.sheet} style={styles.sheet}>
-          {isGoing && !event.isCancelled && (
+          {api.canMeet && isGoing && !event.isCancelled && (
             <>
               <Heading>Meet people there</Heading>
               <MeetSection occurrenceId={occurrenceId} onOverlay={onOverlay} onOpenChat={onOpenChat} />
@@ -127,10 +131,15 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat }: {
           <View style={styles.provider}>
             <View style={{ flex: 1 }}>
               <T as="strong" style={onOrange}>{provider.name}</T>
-              <T style={onOrange}>Liked by {provider.likeCount} Users</T>
+              <Rating rating={provider.rating} />
+              <T style={onOrange}>Liked by {provider.likeCount} {provider.likeCount === 1 ? "User" : "Users"}</T>
             </View>
             <Chip label={provider.likedByMe ? "Liked" : "Like Provider"} icon="heart" on={provider.likedByMe} onPress={likeProvider} />
           </View>
+
+          <Pressable accessibilityRole="button" onPress={report} style={styles.report}>
+            <T style={[onOrange, { textDecorationLine: "underline" }]}>Report this Event</T>
+          </Pressable>
 
           {canGo && (
             <>
@@ -192,6 +201,20 @@ function Content({ event, entry, onChange, onOverlay, onOpenChat }: {
   );
 }
 
+/** Most addresses name the town already. */
+const placeOf = ({ address, townName }: EventCard) => (!address ? townName : address.includes(townName) ? address : `${address}, ${townName}`);
+
+function Rating({ rating }: Pick<EventCard["provider"], "rating">) {
+  if (!rating) return <T style={onOrange}>Not enough ratings yet</T>;
+  const { average, count } = rating;
+  return (
+    <View accessible accessibilityLabel={`Rated ${average.toFixed(1)} of 5 stars, from ${count} ratings`} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <Icon name="star" size={17} tint={color.eventInk} weight={2} filled />
+      <T style={onOrange}><T as="strong" style={onOrange}>{average.toFixed(1)}</T> from {count} ratings</T>
+    </View>
+  );
+}
+
 function Heading({ children }: { children: string }) {
   return <View style={styles.heading}><T as="heading" style={onOrange}>{children}</T></View>;
 }
@@ -206,7 +229,8 @@ const styles = StyleSheet.create({
   behindSheet: { flexGrow: 1, backgroundColor: gradient.eventFacts[1] },
   sheet: { flexGrow: 1, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 20 },
   heading: { borderBottomWidth: 1.5, borderBottomColor: color.eventLine, paddingBottom: 6, marginBottom: 10 },
-  provider: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 16, marginBottom: 20 },
+  provider: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 16 },
+  report: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", marginBottom: 12 },
   chips: { flexDirection: "row", gap: 7 },
   guest: { marginTop: 6 },
   guestLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

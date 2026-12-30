@@ -26,6 +26,7 @@ const occurrences: Occurrence[] = demoEvents.flatMap((event) =>
   }));
 
 const likedEvents = new Set(["lange-tafel", "chorprobe"]);
+const reportedEvents = new Set<string>();
 const likedProviders = new Set(["zwoelfbohnen"]);
 const accepted = new Map<string, Guest[]>([
   ["geigenabend-1", [{ kind: "partner" }]],
@@ -56,7 +57,7 @@ function toCard(occurrence: Occurrence): EventCard {
     latitude: 50, longitude: 10, howToFindUs: event.howToFindUs ?? null, distanceKm: event.distanceKm,
     isFull: isFull(occurrence), isCancelled: occurrence.cancelled,
     likedByMe: likedEvents.has(event.id), acceptedByMe: accepted.has(occurrence.id),
-    provider: { id: event.provider, name: provider.name, likeCount: provider.likes + (likedByMe ? 1 : 0), likedByMe },
+    provider: { id: event.provider, name: provider.name, likeCount: provider.likes + (likedByMe ? 1 : 0), likedByMe, rating: provider.rating },
     image: event.image ?? null,
   };
 }
@@ -99,6 +100,7 @@ const MOST_CANDIDATES = 50;
 
 export const demoApi: Api = {
   ...meeting.api,
+  canMeet: true,
   standInNote: "Demo: simple word matching, not the real AI yet",
   examplesThatFit({ texts, from, to, categories }) {
     const cards = inSearch(from, to, categories).slice(0, MOST_CANDIDATES);
@@ -123,7 +125,8 @@ export const demoApi: Api = {
     return {
       feeds: categories.map((category) =>
         ({ category, events: fitting.filter((card) => card.category === category), nextCursor: null })),
-      onlySoonest: cards.length > MOST_CANDIDATES ? MOST_CANDIDATES : null,
+      judgedBy: "stand_in",
+      moreCandidates: cards.length > MOST_CANDIDATES,
       provenance: { model: "demo-word-matching", judgedAt: new Date().toISOString(), inputTokens: 0 },
     };
   },
@@ -162,6 +165,18 @@ export const demoApi: Api = {
       throw new ApiError("event_full", "There are not enough places left.");
     }
     accepted.set(occurrenceId, guests);
+    return {};
+  },
+  async reportEvent({ eventId }) {
+    if (reportedEvents.has(eventId)) throw new ApiError("already_reported", "You have reported this already. We are looking into it.");
+    reportedEvents.add(eventId);
+    return {};
+  },
+  // Nobody decides Reports in the demo, and no Event is cancelled while it runs.
+  async getNotices() {
+    return { notices: [] };
+  },
+  async dismissNotice() {
     return {};
   },
   async withdrawAcceptance({ occurrenceId }) {

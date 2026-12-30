@@ -23,6 +23,7 @@ const inPage = () => {
   window.checks = {
     buttons: (label) => visible("[role=button],[role=tab],[role=checkbox],button")
       .filter((element) => labelOf(element).toLowerCase() === label.toLowerCase()),
+    isShown: () => visible("[role=button],button").length > 0,
     /** Without a label: the only field on the screen. */
     field: (label) => visible("input,textarea").filter((element) => !label || element.getAttribute("aria-label") === label).at(-1),
     labels: (start) => visible(`[aria-label^="${start}"]`).map((element) => element.getAttribute("aria-label").slice(start.length)),
@@ -110,15 +111,15 @@ async function createPage({ socket, url, report, pictures }) {
   };
 
   /** Asks again until the answer is a yes. Gives the last answer. */
-  const until = async (question) => {
-    for (const end = Date.now() + PATIENCE; ;) {
+  const until = async (question, patience = PATIENCE) => {
+    for (const end = Date.now() + patience; ;) {
       const answer = await question();
       if (answer || Date.now() > end) return answer;
       await sleep(40);
     }
   };
   /** One line of the report. A function is asked until it says yes; use a plain value for what must hold right now. */
-  const check = async (name, condition) => report(!!(typeof condition === "function" ? await until(condition) : condition), name);
+  const check = async (name, condition, patience) => report(!!(typeof condition === "function" ? await until(condition, patience) : condition), name);
 
   const text = () => evaluate(() => document.body.innerText);
   const has = async (pattern) => pattern.test(await text());
@@ -182,11 +183,11 @@ async function createPage({ socket, url, report, pictures }) {
     await tap(label);
   };
 
-  const isOpen = () => evaluate(() => document.readyState === "complete" && !!window.checks?.buttons("Search").length).catch(() => false);
+  const isOpen = () => evaluate(() => document.readyState === "complete" && !!window.checks?.isShown()).catch(() => false);
   /** Starts the app anew, as a reload does. */
   const open = async () => {
     await send("Page.navigate", { url });
-    // The page before this one also has a Search tab.
+    // The page before this one was shown too.
     await sleep(100);
     if (!await until(isOpen)) throw new Error("the app does not open");
   };
@@ -217,6 +218,21 @@ async function createPage({ socket, url, report, pictures }) {
       for (const category of categories) await tap(category);
       await tap("Show Events");
     },
+    /** Whether this button can be seen without scrolling. */
+    isInView: (label) => evaluate((label) => {
+      const box = window.checks.buttons(label).at(-1)?.getBoundingClientRect();
+      return !!box && box.top >= 0 && box.bottom <= window.innerHeight;
+    }, label),
+    /** Answers the computer's file window with this picture, given as Base64. */
+    pickFile: (data, type) => evaluate((data, type) => {
+      HTMLInputElement.prototype.click = function () {
+        const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
+        const files = new DataTransfer();
+        files.items.add(new File([bytes], "me", { type }));
+        this.files = files.files;
+        this.dispatchEvent(new Event("change"));
+      };
+    }, data, type),
     fitsWidth: () => evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     /** Everything a browser would still have after a reload. */
     stored: () => evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie, location.href])),

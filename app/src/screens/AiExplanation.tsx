@@ -2,6 +2,9 @@ import { api } from "../data/index";
 import { color } from "../theme";
 import { Button, Sheet, T } from "../ui";
 
+/** Shown when a server answers without the real AI. */
+export const TEST_SERVER_NOTE = "Test server: simple word matching, not the real AI yet";
+
 const TEXTS = {
   request: {
     does: "An AI compares your words with the Events of this Search. You then see only the Events that fit, the best fit first.",

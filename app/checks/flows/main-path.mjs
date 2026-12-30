@@ -1,7 +1,7 @@
 import { CATEGORIES, GOING_OUT, LEARNING, SPORT } from "../categories.mjs";
 
 /** Search, Event page, going, calendar and Liked Feed. */
-export default async ({ check, evaluate, events, goBack, has, hasButton, pickDay, picture, size, tap, titles }) => {
+export default async ({ check, evaluate, events, goBack, has, hasButton, pickDay, picture, size, tap, titles, write }) => {
   const eventWith = async (title, pattern) => (await events()).some((event) => event.title.includes(title) && pattern.test(event.text));
   const lists = async (title) => (await titles()).some((other) => other.includes(title));
 
@@ -34,7 +34,16 @@ export default async ({ check, evaluate, events, goBack, has, hasButton, pickDay
   await check("like from the Feed", () => hasButton("Unlike Tanztee mit Liveband"));
 
   await tap("Open Offener Spieleabend");
+  await check("Provider Rating on the Event page", () => evaluate(() => !!document.querySelector('[aria-label="Rated 4.7 of 5 stars, from 64 ratings"]')));
   await picture("event-with-photo");
+  await tap("Report this Event");
+  await tap("Wrong or misleading");
+  await write("What happened?", "Die Adresse gibt es nicht.");
+  await check("a report needs good faith", (await tap("Send report")).isOff);
+  await tap("I report this in good faith");
+  await tap("Send report");
+  await check("Event reported", () => has(/Thank you/i));
+  await tap("Close", { onTop: true });
   await tap("Add Child");
   await check("a child needs an age band", (await tap("I’m going")).isOff);
   await tap("10-13 years");

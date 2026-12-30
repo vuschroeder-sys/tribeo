@@ -1,28 +1,53 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { View } from "react-native";
+import { type Api, EVENT_REASONS, type EventReason } from "../data/api";
 import { useStore } from "../data/hooks";
-import { type Person, REPORT_REASONS, type ReportReason } from "../data/meeting";
-import { color } from "../theme";
-import { Button, Chip, Field, Icon, Sheet, StillMissing, T } from "../ui";
+import { type Person, USER_REASONS, type UserReason } from "../data/meeting";
+import { CheckBox, optionList } from "../steps";
+import { Button, Chip, Field, Sheet, StillMissing, T } from "../ui";
 
-const reasonName: Record<ReportReason, string> = {
+const userReasonName: Record<UserReason, string> = {
   harassment: "Harassing or threatening", fake: "Not a real person", underage: "Seems under 18", spam: "Selling something", other: "Something else",
 };
+const eventReasonName: Record<EventReason, string> = {
+  not_an_event: "Not an organised Event", misleading: "Wrong or misleading", unsafe: "Dangerous", illegal: "Against the law", other: "Something else",
+};
 
-export function ReportSheet({ chatId, person, onClose }: { chatId: string; person: Person; onClose: () => void }) {
+export function ReportUser({ chatId, person, onClose }: { chatId: string; person: Person; onClose: () => void }) {
+  return (
+    <ReportSheet about={person.firstName} names={userReasonName} reasons={USER_REASONS} onClose={onClose}
+      send={(api, report) => api.reportUser({ chatId, personId: person.id, ...report })}
+      afterwards={[`Until then nothing changes for ${person.firstName}, and nobody tells them about it.`, "Tribeo will not pair the two of you again. You can leave this chat at any time."]} />
+  );
+}
+
+export function ReportEvent({ eventId, title, onClose }: { eventId: string; title: string; onClose: () => void }) {
+  return (
+    <ReportSheet about={title} names={eventReasonName} reasons={EVENT_REASONS} onClose={onClose}
+      send={(api, report) => api.reportEvent({ eventId, ...report })} afterwards={["Until then the Event stays as it is."]} />
+  );
+}
+
+function ReportSheet<Reason extends string>({ about, names, reasons, send, afterwards, onClose }: {
+  about: string; names: Record<Reason, string>; reasons: readonly Reason[]; afterwards: string[]; onClose: () => void;
+  send: (api: Api, report: { reason: Reason; description: string; inGoodFaith: true }) => Promise<unknown>;
+}) {
   const { run } = useStore();
-  const [reason, setReason] = useState<ReportReason | null>(null);
+  const [reason, setReason] = useState<Reason | null>(null);
   const [description, setDescription] = useState("");
   const [inGoodFaith, setInGoodFaith] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const [isSent, setIsSent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const missing = [
     ...(reason ? [] : ["what is wrong"]), ...(description.trim() ? [] : ["what happened"]), ...(inGoodFaith ? [] : ["the tick for good faith"]),
   ];
-  const send = async () => {
-    if (!reason || !inGoodFaith) return;
-    const refusal = await run((api) => api.reportUser({ chatId, personId: person.id, reason, description: description.trim(), inGoodFaith }));
+  const submit = async () => {
+    if (!reason || !inGoodFaith || isSending) return;
+    setIsSending(true);
+    const refusal = await run((api) => send(api, { reason, description: description.trim(), inGoodFaith }));
+    setIsSending(false);
     setProblem(refusal);
     setIsSent(!refusal);
   };
@@ -30,36 +55,25 @@ export function ReportSheet({ chatId, person, onClose }: { chatId: string; perso
   if (isSent) {
     return (
       <Sheet title="Thank you" onClose={onClose}>
-        <T>A person at Tribeo will look at your report and tell you what came of it. Until then nothing changes for {person.firstName}.</T>
-        <T>You can leave this chat at any time.</T>
+        <T>A person at Tribeo will look at your report and tell you here what came of it.</T>
+        {afterwards.map((line) => <T key={line}>{line}</T>)}
         <Button title="Close" onPress={onClose} />
       </Sheet>
     );
   }
   return (
-    <Sheet title={`Report ${person.firstName}`} onClose={onClose}>
+    <Sheet title={`Report ${about}`} onClose={onClose}>
       <T as="label">What is wrong?</T>
-      <View style={styles.reasons}>
-        {REPORT_REASONS.map((id) => <Chip key={id} label={reasonName[id]} on={reason === id} onPress={() => setReason(id)} />)}
+      <View style={optionList}>
+        {reasons.map((id) => <Chip key={id} label={names[id]} on={reason === id} onPress={() => setReason(id)} />)}
       </View>
       <Field label="What happened?" lines={3} value={description} onChange={setDescription} placeholder="Tell us in your own words" />
-      <Pressable role="checkbox" aria-checked={inGoodFaith} accessibilityLabel="I report this in good faith" onPress={() => setInGoodFaith(!inGoodFaith)} style={styles.promise}>
-        <View style={[styles.box, inGoodFaith && { backgroundColor: color.accent, borderColor: color.accent }]}>
-          {inGoodFaith && <Icon name="tick" size={16} tint={color.onAccent} weight={3} />}
-        </View>
-        <T style={{ flex: 1 }}>I report this in good faith. To the best of my knowledge it is true.</T>
-      </Pressable>
+      <CheckBox label="I report this in good faith" text="I report this in good faith. To the best of my knowledge it is true." isOn={inGoodFaith} onChange={setInGoodFaith} />
       {!!problem && <T as="strong" accessibilityRole="alert">{problem}</T>}
       <View>
         <StillMissing what={missing} />
-        <Button title="Send report" disabled={missing.length > 0} onPress={send} />
+        <Button title={isSending ? "One moment …" : "Send report"} disabled={missing.length > 0 || isSending} onPress={submit} />
       </View>
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  reasons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  promise: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
-  box: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: color.soft, alignItems: "center", justifyContent: "center" },
-});

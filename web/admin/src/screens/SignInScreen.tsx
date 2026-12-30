@@ -5,7 +5,7 @@ import { useStore } from "../store.tsx";
 import { Alert, Button, PageTitle, TextField } from "../ui.tsx";
 
 export function SignInScreen() {
-  const { run, signedIn } = useStore();
+  const { run, signedIn, hasEnded } = useStore();
   const [email, setEmail] = useState(IS_DEMO ? DEMO_ADMIN.email : "");
   const [password, setPassword] = useState(IS_DEMO ? DEMO_ADMIN.password : "");
   const [challenge, setChallenge] = useState<string | null>(null);
@@ -20,7 +20,11 @@ export function SignInScreen() {
     let adminName: string | null = null;
     const problem = await run(async (api) => {
       if (challenge) ({ adminName } = await api.confirmSecondFactor({ challenge, code: code.replace(/\s/g, "") }));
-      else setChallenge((await api.signInAdmin({ email, password })).challenge);
+      else {
+        const answer = await api.signInAdmin({ email, password });
+        if ("challenge" in answer) setChallenge(answer.challenge);
+        else ({ adminName } = answer);
+      }
     });
     setBusy(false);
     setRefusal(problem);
@@ -29,6 +33,7 @@ export function SignInScreen() {
   return (
     <div className="sign-in">
       <PageTitle>{challenge ? "Enter your code" : "Sign in"}</PageTitle>
+      {hasEnded && !challenge && <p className="note">Your sign-in has ended. Sign in again to go back to the page you were on.</p>}
       <form ref={form} key={challenge} noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         {challenge ? (
           <TextField label="Code from your authenticator app" hint="Six digits. A new code appears every 30 seconds." inputMode="numeric" autoComplete="one-time-code" maxLength={7} className="code" value={code} onText={setCode} />
@@ -40,7 +45,7 @@ export function SignInScreen() {
         )}
         <Alert>{refusal}</Alert>
         <div className="actions start">
-          <Button type="submit" busy={busy}>{challenge ? "Sign in" : "Next"}</Button>
+          <Button type="submit" busy={busy}>{challenge || !IS_DEMO ? "Sign in" : "Next"}</Button>
           {challenge && <Button look="plain" onClick={() => { setChallenge(null); setCode(""); setRefusal(null); }}>Start again</Button>}
         </div>
       </form>

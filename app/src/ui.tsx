@@ -31,6 +31,8 @@ const icons = {
   heart: "M12 20.5 4.200 12.700a5 5 0 0 1 7.100-7.100l.700.700.700-.700a5 5 0 0 1 7.100 7.100z",
   search: "M4.500 11a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0-13 0M16 16l4.500 4.500",
   calendar: "M6 5.500h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM4 10.500h16M8.500 3v4M15.500 3v4",
+  star: "M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1.050 5.900L12 16.900l-5.250 2.800 1.050-5.900-4.300-4.100 5.900-.800z",
+  person: "M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4.500 20.500c.500-4 3.500-6 7.500-6s7 2 7.500 6",
   chat: "M5 5.500h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.500 3.500v-3.500H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
   minus: "M5 12h14",
   send: "M12 19V5M5.500 11.500 12 5l6.500 6.500",
@@ -120,10 +122,14 @@ export function Sheet({ title, onClose, children }: PropsWithChildren<{ title: s
   useBackButton(onClose);
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 10 }]} role="dialog" aria-modal aria-label={title}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: color.shade }]} />
+      {/* Tapping beside the sheet closes it too; screen readers use the cross. */}
+      <Pressable aria-hidden focusable={false} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: color.shade }]} />
       <View style={styles.sheet}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 20, paddingBottom: 16, gap: 10 }}>
-          <T as="heading">{title}</T>
+          <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+            <T as="heading" style={{ flex: 1 }}>{title}</T>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.sheetCross}><Icon name="cross" size={20} /></Pressable>
+          </View>
           {children}
         </ScrollView>
       </View>
@@ -271,6 +277,7 @@ const styles = StyleSheet.create({
   chip: { minHeight: 44, borderRadius: 22, borderWidth: 1.5, borderColor: color.eventInk, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   chipOn: { backgroundColor: color.accent, borderColor: color.accent },
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "92%", backgroundColor: color.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
+  sheetCross: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginTop: -9, marginRight: -12, marginBottom: -9 },
   textButton: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   noPhoto: { backgroundColor: color.range, alignItems: "center", justifyContent: "center" },
   field: { minHeight: 50, borderRadius: 22, borderWidth: 2, borderColor: color.line, backgroundColor: color.onAccent, paddingHorizontal: 16, paddingVertical: 11, fontFamily: font.medium, fontSize: 16, lineHeight: 22, color: color.body, ...noBrowserFrame },

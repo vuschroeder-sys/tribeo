@@ -11,7 +11,7 @@ export function SanctionsScreen() {
       <p className="lead">Every deletion by an Admin with its Statement of Reasons, newest first. Nothing here can be changed or undone.</p>
       {answer.sanctions.map((sanction) => (
         <article key={sanction.statementId} className="sanction">
-          <h2>{sanction.kind === "login" ? "Login" : sanction.kind === "event" ? "Event" : "One date"}: {sanction.target}</h2>
+          <h2>{sanction.kind === "login" ? "Login" : sanction.kind === "event" ? "Event" : "One date"}: {sanction.target ?? "email not known"}</h2>
           <p>{moment(sanction.decidedAt)}, decided by {sanction.decidedBy}{sanction.keptUntil && `. Kept until ${shortDay(dayOf(sanction.keptUntil))}, then deleted with the email address.`}</p>
           <details>
             <summary>Statement of Reasons</summary>

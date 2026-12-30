@@ -16,7 +16,6 @@ export default async (page) => {
   await tap("Drawing 2");
   await tap("Next");
   await fillProfile();
-  await tap("Age: From to");
   await check("wishes fit", fitsWidth);
   await picture("small-wishes");
   await tap("Done");

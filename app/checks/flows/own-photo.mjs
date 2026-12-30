@@ -2,7 +2,7 @@
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
 
 /** An own photo is shown, stays in the browser and can be taken away. */
-export default async ({ check, evaluate, goBack, hasButton, requests, tap, url, write }) => {
+export default async ({ check, evaluate, goBack, has, hasButton, pickFile, requests, tap, url, write }) => {
   const showsOwnPhoto = () => evaluate(() => [...document.querySelectorAll("img, div")].some((element) =>
     element.offsetParent && (element.src?.startsWith("blob:") || element.style.backgroundImage.includes("blob:"))));
 
@@ -10,16 +10,10 @@ export default async ({ check, evaluate, goBack, hasButton, requests, tap, url, 
   await tap("Open Repair-Café");
   await tap("Get in touch");
   await write("Your first name", "Vera");
-  // Answers in place of the computer's file window.
-  await evaluate((png) => {
-    HTMLInputElement.prototype.click = function () {
-      const bytes = Uint8Array.from(atob(png), (letter) => letter.charCodeAt(0));
-      const files = new DataTransfer();
-      files.items.add(new File([bytes], "me.png", { type: "image/png" }));
-      this.files = files.files;
-      this.dispatchEvent(new Event("change"));
-    };
-  }, PNG);
+  await pickFile("bm8gcGljdHVyZQ==", "image/png");
+  await tap("Add your photo");
+  await check("a broken file is refused with a reason", () => has(/This photo cannot be read/));
+  await pickFile(PNG, "image/png");
   const before = requests.length;
   await tap("Add your photo");
   await check("own photo is shown from memory", async () => await hasButton("Another photo") && await showsOwnPhoto());

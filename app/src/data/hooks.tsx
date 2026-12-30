@@ -1,4 +1,5 @@
 import { createContext, type PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { AppState } from "react-native";
 import type { Api } from "./api";
 import { api } from "./index";
 
@@ -24,7 +25,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
       setVersion((current) => current + 1);
     }
   }, []);
-  useEffect(() => api.onNews(() => setVersion((current) => current + 1)), []);
+  useEffect(() => api.onNews?.(() => setVersion((current) => current + 1)), []);
   return <StoreContext.Provider value={useMemo(() => ({ version, run }), [version, run])}>{children}</StoreContext.Provider>;
 }
 
@@ -34,18 +35,32 @@ export function useStore(): Store {
   return store;
 }
 
-/** Reads from the server, and again after every change. Old data stays until the new data is there. */
-export function useQuery<T>(query: (api: Api) => Promise<T>, dependencies: unknown[]): { data: T | null; error: string | null } {
+/**
+ * Reads from the server, and again after every change. Old data stays until the new data is there.
+ * `everySeconds`: for what others change too. Asks again and again while the app is in front, unless the server tells news itself.
+ */
+export function useQuery<T>(query: (api: Api) => Promise<T>, dependencies: unknown[], { everySeconds }: { everySeconds?: number } = {}): { data: T | null; error: string | null } {
   const { version } = useStore();
   const [state, setState] = useState<{ data: T | null; error: string | null }>({ data: null, error: null });
   useEffect(() => {
     let current = true;
-    query(api).then(
+    const ask = () => query(api).then(
       (data) => current && setState({ data, error: null }),
       (error) => current && setState((old) => ({ data: old.data, error: messageOf(error) })),
     );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The next question waits for the last answer, so answers cannot overtake each other.
+    const askAgainLater = () => {
+      if (!everySeconds || api.onNews || !current) return;
+      timer = setTimeout(async () => {
+        if (AppState.currentState === "active") await ask();
+        askAgainLater();
+      }, everySeconds * 1000);
+    };
+    ask().then(askAgainLater);
     return () => {
       current = false;
+      clearTimeout(timer);
     };
   }, [version, ...dependencies]);
   return state;

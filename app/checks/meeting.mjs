@@ -22,7 +22,10 @@ export const meetingSteps = ({ check, evaluate, picture, sleep, tap, text, until
     await write("What do you like doing?", "Kochen, Klettern");
     await picture("profile-days");
     await tap("Next");
+    await check("family: both missing answers are named", async () =>
+      (await tap("Next")).isOff && await has(/Still missing: your relationship and whether you have children/));
     await tap("Relationship: Single");
+    await tap("Children: None");
     await picture("profile-life");
     await tap("Next");
   },

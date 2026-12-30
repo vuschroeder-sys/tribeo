@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { IS_DEMO } from "../data/index.ts";
 import { useAnswer, useStore } from "../store.tsx";
 import { Button, Confirm, moment, PageTitle, Table, Waiting } from "../ui.tsx";
 
@@ -29,8 +30,9 @@ export function LaunchScreen() {
         <li>Memberships that are already running are not cut off.</li>
         <li>Searching, liking, accepting and the Event Chat stay free for every User.</li>
       </ul>
+      {!IS_DEMO && <p className="note"><strong>This page is not connected yet.</strong> The server has no switch for the launch phase, so nothing can be changed here.</p>}
       <p className="note"><strong>Not ready for real use yet.</strong> This version of Tribeo cannot collect a Posting Fee, and no prices are set. Do not end the launch phase before both are in place.</p>
-      <Button look="line" onClick={() => setAsking(true)}>{isOn ? "End the launch phase …" : "Switch the launch phase on again …"}</Button>
+      {IS_DEMO && <Button look="line" onClick={() => setAsking(true)}>{isOn ? "End the launch phase …" : "Switch the launch phase on again …"}</Button>}
       {asking && (
         <Confirm title={isOn ? "End the launch phase for everyone?" : "Switch the launch phase on again?"} action={isOn ? "End the launch phase" : "Switch it on"} onConfirm={change} onClose={() => setAsking(false)}>
           <p>{isOn ? "From this moment on, each new Event records a Posting Fee, and a new Membership needs a subscription. Published Events and running Memberships stay as they are." : "From this moment on, new Events and new Memberships are free again. Fees already recorded stay recorded."}</p>

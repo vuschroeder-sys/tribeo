@@ -58,6 +58,8 @@ export interface MeetingProfile {
   pairing: PairingProfile | null;
   datingConsent: boolean;
   dating: DatingSection | null;
+  /** What compares the Pairing Profiles. "stand_in" compares words only and must be shown as such. Missing: the server does not say. */
+  judgedBy?: "stand_in" | "ai";
 }
 
 export type PairState =
@@ -66,7 +68,7 @@ export type PairState =
   | { state: "looking"; endedWith: string | null }
   | { state: "nobody_fits" }
   /** `endsAt`: when the Pair ends by itself. null: both have written, so it stays until the Event. */
-  | { state: "paired"; person: Person; chatId: string; endsAt: string | null };
+  | { state: "paired"; person: Person; /** What both of them picked. Only these two see it. */ intent: Intent; chatId: string; endsAt: string | null };
 
 /** What a User set up at one Accepted Event. */
 export interface Meeting {
@@ -90,6 +92,8 @@ export interface ChatSummary {
   event: { occurrenceId: string; title: string; category: Category; startsAt: string };
   /** The other person of a Pair Chat. null: an Event Chat. */
   pairedWith: Person | null;
+  /** What the two of a Pair Chat both picked. null: an Event Chat. */
+  intent: Intent | null;
   /** Only in a Pair Chat, as in PairState. */
   endsAt: string | null;
   lastMessage: Message | null;
@@ -97,11 +101,14 @@ export interface ChatSummary {
 export interface Chat extends ChatSummary {
   /** Everyone but the User. */
   members: Person[];
+  /** Oldest first. */
   messages: Message[];
+  /** There are older messages than these. */
+  hasOlder: boolean;
 }
 
-export const REPORT_REASONS = ["harassment", "fake", "underage", "spam", "other"] as const;
-export type ReportReason = (typeof REPORT_REASONS)[number];
+export const USER_REASONS = ["harassment", "fake", "underage", "spam", "other"] as const;
+export type UserReason = (typeof USER_REASONS)[number];
 
 /** For the demo only: jumps to what would take hours. Each answers with a line of explanation, or "" when the screen shows what happened. */
 export interface MeetingDemo {
@@ -117,7 +124,8 @@ export interface MeetingApi {
   getMeetingProfile(input: {}): Promise<MeetingProfile>;
   saveCard(input: Card): Promise<{}>;
   savePairingProfile(input: PairingProfile): Promise<{}>;
-  giveDatingConsent(input: {}): Promise<{}>;
+  /** The version names the text that was shown. */
+  giveDatingConsent(input: { textVersion: string }): Promise<{}>;
   /** Turns dating off: deletes the Dating Section and ends every Dating Pair. */
   withdrawDatingConsent(input: {}): Promise<{}>;
   saveDatingSection(input: DatingSection): Promise<{}>;
@@ -128,12 +136,12 @@ export interface MeetingApi {
   joinEventChat(input: { occurrenceId: string }): Promise<{}>;
   getChats(input: {}): Promise<{ chats: ChatSummary[] }>;
   /** null: the chat is gone. */
-  getChat(input: { chatId: string }): Promise<Chat | null>;
+  getChat(input: { chatId: string; newest: number }): Promise<Chat | null>;
   sendMessage(input: { chatId: string; text: string }): Promise<{}>;
   /** Ends the Pair and deletes its chat for both. */
   optOut(input: { chatId: string }): Promise<{}>;
-  reportUser(input: { chatId: string; personId: string; reason: ReportReason; description: string; inGoodFaith: true }): Promise<{}>;
-  /** Calls back when something changed, without saying what. Returns how to stop. */
-  onNews(listener: () => void): () => void;
+  reportUser(input: { chatId: string; personId: string; reason: UserReason; description: string; inGoodFaith: true }): Promise<{}>;
+  /** Calls back when something changed, without saying what. Returns how to stop. Missing: chats must be asked for again and again. */
+  onNews?(listener: () => void): () => void;
   meetingDemo?: MeetingDemo;
 }

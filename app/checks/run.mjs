@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { openApp } from "./browser.mjs";
+import { startServer } from "./local-server.mjs";
 import { serve } from "./server.mjs";
 
 const AT_ONCE = 5;
@@ -29,9 +30,9 @@ async function stop(code) {
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => stop(130));
 
 /** Runs a program of the app's own packages. Resolves to its output, or throws with it. */
-function run(program, ...args) {
+function run(program, args, env) {
   return new Promise((done, fail) => {
-    const child = spawn(process.execPath, [join(app, "node_modules", program), ...args], { cwd: app, env: { ...process.env, CI: "1" } });
+    const child = spawn(process.execPath, [join(app, "node_modules", program), ...args], { cwd: app, env: { ...process.env, ...env, CI: "1" } });
     cleanUps.push(async () => void child.kill());
     let output = "";
     for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => (output += data));
@@ -40,8 +41,8 @@ function run(program, ...args) {
   });
 }
 
-async function runFlow(name, { chrome, build, pictures }) {
-  const flow = await import(`./flows/${name}.mjs`);
+async function runFlow(name, { flows, chrome, build, pictures, backend }) {
+  const flow = await import(`./${flows}/${name}.mjs`);
   const lines = [];
   let failed = 0;
   let passed = 0;
@@ -60,7 +61,7 @@ async function runFlow(name, { chrome, build, pictures }) {
     const tooLong = new Promise((_, fail) => {
       timer = setTimeout(() => fail(new Error(`not done after ${MOST_SECONDS} seconds`)), MOST_SECONDS * 1000);
     });
-    await Promise.race([flow.default(page), tooLong]);
+    await Promise.race([flow.default({ ...page, backend }), tooLong]);
   } catch (error) {
     if (!isStopping) report(false, `stopped: ${error.message}`);
   } finally {
@@ -79,8 +80,11 @@ async function runFlow(name, { chrome, build, pictures }) {
 try {
   const chrome = CHROMES.find((path) => path && existsSync(path));
   if (!chrome) throw new Error("Google Chrome was not found. Set CHROME to the path of the program.");
-  const known = (await readdir(join(import.meta.dirname, "flows"))).map((file) => file.replace(/\.mjs$/, ""));
-  const wanted = process.argv.slice(2);
+  // With --server the app talks to the real server of this project instead of its made-up data.
+  const withServer = process.argv.includes("--server");
+  const flows = withServer ? "server-flows" : "flows";
+  const known = (await readdir(join(import.meta.dirname, flows))).map((file) => file.replace(/\.mjs$/, ""));
+  const wanted = process.argv.slice(2).filter((argument) => argument !== "--server");
   const unknown = wanted.filter((name) => !known.includes(name));
   if (unknown.length) throw new Error(`There is no ${unknown.join(", ")}. There are: ${known.join(", ")}.`);
   const pictures = process.env.PICTURES && resolve(process.env.PICTURES);
@@ -88,18 +92,27 @@ try {
 
   // The development build, because only that one reports what React Native warns about.
   const build = join(folder, "web");
+  const types = run("typescript/bin/tsc", ["--noEmit"]);
+  types.catch(() => {}); // looked at below
+  const backend = withServer ? await startServer(folder, (stopIt) => cleanUps.push(async () => stopIt())) : null;
   await Promise.all([
-    run("typescript/bin/tsc", "--noEmit"),
-    run("expo/bin/cli", "export", "--dev", "--no-minify", "--platform", "web", "--output-dir", build),
+    types,
+    run("expo/bin/cli", ["export", "--dev", "--no-minify", "--platform", "web", "--output-dir", build], { EXPO_PUBLIC_TRIBEO_SERVER: backend?.url ?? "" }),
   ]);
   console.log("ok   types and build");
 
-  const waiting = [...(wanted.length ? wanted : known)];
   const results = [];
-  const worker = async () => {
-    for (let name = waiting.shift(); name && !isStopping; name = waiting.shift()) results.push(await runFlow(name, { chrome, build, pictures }));
+  const runAll = async (names, atOnce) => {
+    const worker = async () => {
+      for (let name = names.shift(); name && !isStopping; name = names.shift()) results.push(await runFlow(name, { flows, chrome, build, pictures, backend }));
+    };
+    await Promise.all(Array.from({ length: atOnce }, worker));
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  // Stops the server the others need.
+  const isLast = (name) => name === "server-away";
+  const chosen = wanted.length ? wanted : known;
+  await runAll(chosen.filter((name) => !isLast(name)), AT_ONCE);
+  await runAll(chosen.filter(isLast), 1);
   const sum = (key) => results.reduce((total, result) => total + result[key], 0);
   console.log(`\n${sum("passed")} passed, ${sum("failed")} failed, ${((Date.now() - started) / 1000).toFixed(0)} s`);
   await stop(sum("failed") ? 1 : 0);

@@ -2,12 +2,13 @@ import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold } from "@ex
 import { Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from "@expo-google-fonts/figtree";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
-import { type PropsWithChildren, useEffect, useState } from "react";
+import { type PropsWithChildren, useEffect, useState, useSyncExternalStore } from "react";
 import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLook } from "./src/categories";
-import type { Category, EventCard } from "./src/data/api";
+import type { Account, Category, EventCard } from "./src/data/api";
 import { StoreProvider } from "./src/data/hooks";
+import { account, api } from "./src/data/index";
 import { dayRange } from "./src/dates";
 import { useFeedRequest } from "./src/feedRequest";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
@@ -18,6 +19,9 @@ import { type Dates, DatesScreen } from "./src/screens/DatesScreen";
 import { EventScreen } from "./src/screens/EventScreen";
 import { FeedsScreen } from "./src/screens/FeedsScreen";
 import { LikedFeedScreen } from "./src/screens/LikedFeedScreen";
+import { Notices } from "./src/screens/Notices";
+import { ProfileScreen } from "./src/screens/ProfileScreen";
+import { NewUserScreen, SignInScreens } from "./src/screens/SignInScreens";
 import { color, font, page } from "./src/theme";
 import { Icon, T } from "./src/ui";
 
@@ -25,7 +29,8 @@ const TABS = [
   { id: "search", name: "Search", icon: "search" },
   { id: "liked", name: "Liked", icon: "heart" },
   { id: "calendar", name: "Calendar", icon: "calendar" },
-  { id: "chats", name: "Chats", icon: "chat" },
+  { id: "chats", name: "Chats", icon: "chat", isHidden: !api.canMeet },
+  { id: "you", name: "You", icon: "person", isHidden: !account },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -38,11 +43,19 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
-        <PhoneFrame><Main /></PhoneFrame>
+        <PhoneFrame>{account ? <SignedInOnly account={account} /> : <Main />}</PhoneFrame>
       </StoreProvider>
       <StatusBar style="dark" />
     </SafeAreaProvider>
   );
+}
+
+/** With the server: first sign in, then the app. Signing out forgets everything on screen. */
+function SignedInOnly({ account }: { account: Account }) {
+  const state = useSyncExternalStore(account.onChange, account.getState);
+  if (state === "signed_out") return <SignInScreens account={account} />;
+  if (state === "no_user_account") return <NewUserScreen account={account} />;
+  return <Main />;
 }
 
 function Main() {
@@ -76,6 +89,7 @@ function Main() {
   const list = () => {
     if (tab === "liked") return <LikedFeedScreen onOpen={setEvent} />;
     if (tab === "calendar") return <CalendarScreen onOpen={setEvent} />;
+    if (tab === "you" && account) return <ProfileScreen account={account} />;
     if (tab === "chats") return <ChatsScreen onOpen={setChatId} />;
     if (!from || !to || step === "dates") return <DatesScreen dates={dates} onChange={setDates} onNext={() => setStep("categories")} />;
     if (!shown || step === "categories") {
@@ -96,6 +110,7 @@ function Main() {
       <View style={[{ flex: 1 }, (event || chatId) && { display: "none" }]}>
         <View style={{ flex: 1 }}>{list()}</View>
         <TabBar current={tab} onChange={setTab} />
+        <Notices />
       </View>
       {event && (
         <View style={[{ flex: 1 }, chatId && { display: "none" }]}>
@@ -112,7 +127,7 @@ function TabBar({ current, onChange }: { current: Tab; onChange: (tab: Tab) => v
   const { bottom } = useSafeAreaInsets();
   return (
     <View role="tablist" style={[styles.tabBar, { paddingBottom: Math.max(bottom, 8) }]}>
-      {TABS.map(({ id, name, icon }) => {
+      {TABS.filter((tab) => !("isHidden" in tab && tab.isHidden)).map(({ id, name, icon }) => {
         const isCurrent = id === current;
         const tint = isCurrent ? color.ink : color.soft;
         return (

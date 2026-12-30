@@ -9,6 +9,10 @@ interface Store {
   adminName: string | null;
   signedIn: (adminName: string) => void;
   signOut: () => void;
+  /** The server ended the sign-in. */
+  hasEnded: boolean;
+  /** The text of a refusal. */
+  textOf: (error: unknown) => string;
   /** Goes up with every command, so that open pages ask again. */
   version: number;
   /** Runs a command. Returns the refusal as a text, or null. */
@@ -21,33 +25,38 @@ interface Store {
 
 const StoreContext = createContext<Store | null>(null);
 
-const textOf = (error: unknown) => {
-  if (error instanceof ApiError) return error.message;
-  console.error(error);
-  return "Something went wrong. Please try again.";
-};
-
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [api, setApi] = useState(createApi);
-  const [adminName, signedIn] = useState<string | null>(null);
+  const [adminName, setAdminName] = useState<string | null>(null);
+  const [hasEnded, setHasEnded] = useState(false);
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState<Store["notice"]>(null);
 
+  const signedIn = useCallback((name: string) => { setAdminName(name); setHasEnded(false); }, []);
+  const textOf = useCallback((error: unknown) => {
+    if (error instanceof ApiError) {
+      // Keeps the address, so that signing in again leads back to the same page.
+      if (adminName && error.reason === "not_signed_in") { setAdminName(null); setHasEnded(true); setApi(createApi()); }
+      return error.message;
+    }
+    console.error(error);
+    return "Something went wrong. Please try again.";
+  }, [adminName]);
   const run = useCallback(async (action: (api: Api) => Promise<unknown>) => {
     try {
       await action(api);
       setVersion((old) => old + 1);
       return null;
     } catch (error) { return textOf(error); }
-  }, [api]);
-  const signOut = useCallback(() => { signedIn(null); setNotice(null); setApi(createApi()); go(""); }, []);
+  }, [api, textOf]);
+  const signOut = useCallback(() => { setAdminName(null); setHasEnded(false); setNotice(null); setApi(createApi()); go(""); }, []);
   const clearNotice = useCallback(() => setNotice(null), []);
   const goAndTell = useCallback((text: string, ...route: string[]) => {
     go(...route); // First, so that the notice is never seen with the page it leaves.
     setNotice({ text, route: route.join("/") });
   }, []);
 
-  const store = useMemo(() => ({ api, adminName, signedIn, signOut, version, run, notice, goAndTell, clearNotice }), [api, adminName, signOut, version, run, notice, goAndTell, clearNotice]);
+  const store = useMemo(() => ({ api, adminName, signedIn, signOut, hasEnded, textOf, version, run, notice, goAndTell, clearNotice }), [api, adminName, signedIn, signOut, hasEnded, textOf, version, run, notice, goAndTell, clearNotice]);
   return <StoreContext value={store}>{children}</StoreContext>;
 }
 
@@ -59,7 +68,7 @@ export function useStore(): Store {
 
 /** The answer to a question, asked again after every command. `key` names the question. */
 export function useAnswer<T>(key: string, ask: (api: Api) => Promise<T>): { answer: T | null; refusal: string | null } {
-  const { api, version } = useStore();
+  const { api, version, textOf } = useStore();
   const [state, setState] = useState<{ key: string; answer: T | null; refusal: string | null }>({ key, answer: null, refusal: null });
   useEffect(() => {
     let isCurrent = true;

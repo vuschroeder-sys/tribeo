@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import type { Report } from "../data/api.ts";
-import { sixMonthsAfter } from "../data/demo-data.ts";
-import { dayOf, shortDay } from "../dates.ts";
+import { MAX_OUTCOME, type Report } from "../data/api.ts";
+import { IS_DEMO } from "../data/index.ts";
+import { dayOf, shortDay, sixMonthsAfter } from "../dates.ts";
 import { count, reasonName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
-import { Alert, Button, focusFirstProblem, moment, PageTitle, ReportTable, targetName, TextField, Waiting } from "../ui.tsx";
+import { Alert, Button, focusFirstProblem, moment, PageTitle, ReportTable, targetName, TextField, Waiting, WarningList } from "../ui.tsx";
 
 export function ReportsScreen() {
   const { answer, refusal } = useAnswer("reports", (api) => api.getReports({}));
@@ -26,7 +26,7 @@ export function ReportsScreen() {
 export function ReportScreen({ reportId }: { reportId: string }) {
   const { answer: report, refusal } = useAnswer(`report ${reportId}`, (api) => api.getReport({ reportId }));
   if (!report) return <Waiting refusal={refusal} />;
-  const { target, reporter, chat } = report;
+  const { target, reporter, chat, from } = report;
   const isEvent = target.kind === "event";
   return (
     <>
@@ -34,28 +34,28 @@ export function ReportScreen({ reportId }: { reportId: string }) {
       <dl className="facts">
         <dt>About</dt>
         <dd>
-          {isEvent ? "The Event " : "The User "}
-          {target.isDeleted ? <strong>{targetName(report)}</strong> : <a href={isEvent ? to("event", target.eventId, reportId) : to("login", target.loginId, reportId)}>{targetName(report)}</a>}
-          {!isEvent && `, ${target.email}`}{target.isDeleted && ". Deleted since."}
+          {isEvent ? "The Event " : target.name ? "The User " : ""}
+          {target.isDeleted ? <strong>{target.kind === "login" && !target.email ? "A Login that no longer exists" : targetName(report)}</strong> : <a href={isEvent ? to("event", target.eventId, reportId) : to("login", target.loginId, reportId)}>{targetName(report)}</a>}
+          {target.kind === "login" && target.name && `, ${target.email}`}{target.isDeleted && (target.kind === "event" || target.email) && ". Deleted since."}
         </dd>
         <dt>Reason</dt><dd>{reasonName[report.reason]}</dd>
         <dt>Description</dt><dd className="as-typed">{report.description}</dd>
         <dt>Filed</dt>
         <dd>
-          {moment(report.filedAt)}, by {report.adminName ? `${report.adminName}, Admin` : reporter ? <a href={to("login", reporter.loginId, reportId)}>{reporter.firstName ?? reporter.email}</a> : "someone who has deleted the account since"}, in good faith
+          {moment(report.filedAt)}, by {report.adminName ? `${report.adminName}, Admin` : reporter ? <a href={to("login", reporter.loginId, reportId)}>{reporter.firstName ?? reporter.email ?? "a Login"}</a> : "someone who has deleted the account since"}, in good faith
         </dd>
       </dl>
 
       {chat && (
         <section>
           <h2>The {chat.kind === "pair" ? "Pair Chat" : "Event Chat"} this Report names</h2>
-          <p className="hint">“{chat.eventTitle}”, {moment(chat.startsAt)}. Copy kept with this Report, as the chat was on {moment(report.filedAt)}.</p>
+          <p className="hint">“{chat.eventTitle}”, {moment(chat.startsAt)}. {IS_DEMO ? `Copy kept with this Report, as the chat was on ${moment(report.filedAt)}.` : "Only what the reporter and the reported person wrote, as long as the chat exists."}</p>
           {/* Focusable, because it scrolls. */}
           <div className="chat" role="region" aria-label="Chat" tabIndex={0}>
             <ol>
               {chat.messages.map((message, index) => (
                 <li key={index} className={message.isReported ? "reported" : ""}>
-                  <p className="from"><strong>{message.from}</strong>{message.isReported && " (reported)"} · {moment(message.sentAt)}</p>
+                  <p className="from"><strong>{message.from ?? "Deleted User"}</strong>{message.isReported && " (reported)"} · {moment(message.sentAt)}</p>
                   <p className="as-typed">{message.text}</p>
                 </li>
               ))}
@@ -64,6 +64,9 @@ export function ReportScreen({ reportId }: { reportId: string }) {
         </section>
       )}
 
+      {!chat && from && <section><h2>The {from.kind === "pair" ? "Pair Chat" : "Event Chat"} this Report names</h2><p>“{from.eventTitle}”, {moment(from.startsAt)}. The chat no longer exists.</p></section>}
+
+      {report.warnings.length > 0 && <><h2>Earlier Warnings to this User</h2><WarningList warnings={report.warnings} /></>}
       {report.others.length > 0 && <><h2>Other Reports about the same {isEvent ? "Event" : "User"}</h2><ReportTable caption="Other Reports" reports={report.others} /></>}
       {report.sanctions.length > 0 && (
         <><h2>Past sanctions</h2><ul className="plain">{report.sanctions.map((sanction) => <li key={sanction.statementId}>{moment(sanction.decidedAt)}: {sanction.kind === "login" ? "Login deleted" : sanction.kind === "event" ? "Event deleted" : `date ${shortDay(dayOf(sanction.occurrenceStartsAt!))} deleted`}. <a href={to("sanctions")}>Statement of Reasons</a></li>)}</ul></>
@@ -82,11 +85,10 @@ export function ReportScreen({ reportId }: { reportId: string }) {
   );
 }
 
-const MAX_OUTCOME = 200;
-
 function Decision({ report }: { report: Report }) {
   const { run, goAndTell } = useStore();
-  const { target, reportId, sanctions, filedAt } = report;
+  const { target, reportId, sanctions, warnings, filedAt } = report;
+  const warned = warnings.find((warning) => warning.reportId === reportId);
   const isHandled = target.isDeleted || sanctions.some(({ decidedAt }) => decidedAt > filedAt);
   const [outcome, setOutcome] = useState("");
   const [problem, setProblem] = useState<string | undefined>();
@@ -106,7 +108,7 @@ function Decision({ report }: { report: Report }) {
   return (
     <div className="decision">
       <section>
-        <h3>1. If a rule was broken: delete</h3>
+        <h3>1. If a rule was broken: {target.kind === "event" ? "delete" : "warn or delete"}</h3>
         {target.isDeleted ? <p>This is already deleted.</p> : target.kind === "event" ? (
           <>
             {isHandled && <p>One date of it was deleted since.</p>}
@@ -118,8 +120,10 @@ function Decision({ report }: { report: Report }) {
           </>
         ) : (
           <>
-            <p>Only for criminal conduct. It is the one sanction there is against a person: no warning, no suspension.</p>
-            <div className="actions start"><a className="button danger" href={to("delete", "login", target.loginId, "", reportId)}>Delete the Login …</a></div>
+            {warned && <p>A Warning was sent for this Report on {moment(warned.warnedAt)}.</p>}
+            {report.reason === "harassment" && !warned && <p>A Warning goes out by email and restricts nothing. If the harassment continues and is reported again, you may delete the Login.</p>}
+            <p>A Login may only be deleted for criminal conduct, being under 18, a false identity, or harassment that continues after a Warning.</p>
+            <div className="actions start">{report.reason === "harassment" && !warned && <a className="button line" href={to("warn", reportId)}>Write a Warning …</a>}<a className="button danger" href={to("delete", "login", target.loginId, "", reportId)}>Delete the Login …</a></div>
           </>
         )}
       </section>

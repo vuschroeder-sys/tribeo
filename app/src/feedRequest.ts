@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Category } from "./data/api";
+import type { Category, JudgedFeeds } from "./data/api";
 import { api } from "./data/index";
 
 type Fitting = Partial<Record<Category, string[]>>;
@@ -9,7 +9,7 @@ export interface FeedRequest {
   draft: string;
   setDraft: (draft: string) => void;
   /** The text the Feeds follow right now, and the fitting Occurrences per category, best first. */
-  answer: { text: string; fitting: Fitting; onlySoonest: number | null } | null;
+  answer: { text: string; fitting: Fitting; judgedBy: JudgedFeeds["judgedBy"]; moreCandidates: boolean } | null;
   isWaiting: boolean;
   hasFailed: boolean;
   send: (text: string) => void;
@@ -20,7 +20,7 @@ export interface FeedRequest {
 
 /** A text on its way to the AI or back from it, for one Search. */
 type Judged = { text: string; search: string } & (
-  { state: "waiting" } | { state: "failed" } | { state: "done"; fitting: Fitting; onlySoonest: number | null });
+  { state: "waiting" } | { state: "failed" } | { state: "done"; fitting: Fitting; judgedBy: JudgedFeeds["judgedBy"]; moreCandidates: boolean });
 
 /**
  * The Feed Request. It lives in memory only, and stays while the User changes dates or categories: once sent,
@@ -45,9 +45,9 @@ export function useFeedRequest({ from, to, categories, isOpen }: {
     // An answer counts only while it is still the one being waited for.
     const finish = (result: Judged) => setJudged((now) => (now === waiting ? result : now));
     try {
-      const { feeds, onlySoonest } = await api.judgeFeedRequest({ text, from, to, categories });
+      const { feeds, judgedBy, moreCandidates } = await api.judgeFeedRequest({ text, from, to, categories });
       const fitting = Object.fromEntries(feeds.map(({ category, events }) => [category, events.map((event) => event.occurrenceId)]));
-      finish({ state: "done", text, search, fitting, onlySoonest });
+      finish({ state: "done", text, search, fitting, judgedBy, moreCandidates });
     } catch {
       finish({ state: "failed", text, search });
     }

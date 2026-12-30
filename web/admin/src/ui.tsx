@@ -1,7 +1,7 @@
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import type { ReportLine, Statement } from "./data/api.ts";
+import type { Ground, ReportLine, Statement, Warning } from "./data/api.ts";
 import { dayOf, shortDay, timeOf } from "./dates.ts";
-import { reasonName } from "./lists.ts";
+import { groundName, reasonName } from "./lists.ts";
 import { to } from "./router.ts";
 
 export const moment = (iso: string) => `${shortDay(dayOf(iso))}, ${timeOf(iso)}`;
@@ -125,7 +125,7 @@ export function Table({ caption, heads, rows }: { caption: string; heads: string
   );
 }
 
-export const targetName = ({ target }: ReportLine) => (target.kind === "event" ? target.title : target.name);
+export const targetName = ({ target }: ReportLine) => (target.kind === "event" ? target.title : target.name ?? target.email ?? "a deleted Login");
 
 export function ReportTable({ caption, reports }: { caption: string; reports: ReportLine[] }) {
   return (
@@ -140,11 +140,20 @@ export function ReportTable({ caption, reports }: { caption: string; reports: Re
   );
 }
 
+export const WarningList = ({ warnings }: { warnings: Warning[] }) => (
+  <ul className="warnings">
+    {warnings.map(({ warningId, conduct, warnedAt, warnedBy, keptUntil }) => (
+      <li key={warningId}><p className="from"><strong>{moment(warnedAt)}</strong>, by {warnedBy}. Kept until {shortDay(dayOf(keptUntil))}.</p><p className="as-typed">{conduct}</p></li>
+    ))}
+  </ul>
+);
+
 /** A Statement of Reasons as the person reads it. */
-export function StatementText({ facts, ruleBroken, howToContest, what, decidedAt }: Statement & { what: string; decidedAt: string }) {
+export function StatementText({ facts, ruleBroken, howToContest, what, ground, decidedAt }: Statement & { what: string; ground: Ground | null; decidedAt: string }) {
   return (
     <dl className="facts">
       <dt>What was deleted</dt><dd>{what}</dd>
+      {ground && <><dt>Ground</dt><dd>{groundName[ground]}</dd></>}
       <dt>What we found</dt><dd className="as-typed">{facts || "…"}</dd>
       <dt>Which rule it broke</dt><dd className="as-typed">{ruleBroken || "…"}</dd>
       <dt>Who decided</dt><dd>A person at Tribeo, on {shortDay(dayOf(decidedAt))}. No program decided this.</dd>

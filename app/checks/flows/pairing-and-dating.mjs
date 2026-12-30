@@ -2,7 +2,7 @@ import { meetingSteps } from "../meeting.mjs";
 
 /** Consent, Pairing Profile, Dating Section, Pairs and Pair Chats. */
 export default async (page) => {
-  const { check, evaluate, goBack, has, hasButton, picture, tap, text, write } = page;
+  const { check, evaluate, goBack, has, hasButton, picture, tap, text, write, written } = page;
   const { fillProfile, findPair, switchPairing } = meetingSteps(page);
 
   await tap("Calendar");
@@ -21,11 +21,17 @@ export default async (page) => {
   await tap("Dating");
   await check("name is not asked twice", () => has(/Dating is personal/i));
   await tap("Yes, I agree");
+  await check("an AI reads the Pairing Profile, and that always shows", async () => await has(/An AI reads it to find who suits you/) && !await has(/Test server/));
   await fillProfile();
   await tap("Gender: Men");
-  await tap("Age: From to");
-  await tap("Age from: less");
-  await check("age range", () => has(/29/));
+  await check("wished age starts empty", await written("Age from") === "" && await written("Age to") === "");
+  await write("Age from", "45");
+  await write("Age to", "29");
+  await check("wrong order is named", async () => (await tap("Next")).isOff && await has(/Still missing: the lower age first/));
+  await write("Age from", "12");
+  await check("impossible age is named", () => has(/Still missing: an age between 18 and 120/));
+  await write("Age from", "29");
+  await write("Age to", "45");
   await picture("profile-wishes");
   await tap("Next");
   await check("dating: the missing answer is named", async () => (await tap("Next")).isOff && await has(/Still missing: what you are looking for/));
@@ -38,6 +44,7 @@ export default async (page) => {
   await check("impossible height is named", () => has(/your height, from 100/));
   await write("Your height in cm", "170");
   await tap("Your body type: Medium");
+  await check("wished height starts empty", await written("Wished height from (cm)") === "" && await written("Wished height to (cm)") === "");
   await picture("dating-body");
   await tap("Done");
   await check("Dating: looking, and no Event Chat", async () => await has(/Looking for someone/) && !await hasButton("Open Event Chat"));
@@ -48,9 +55,11 @@ export default async (page) => {
   const first = await findPair();
   await check(`Pair within the wishes: ${first}`, ["Jonas", "Samir", "Kofi", "Tobias"].includes(first));
   await check("24-hour rule is told", () => has(/within 24 hours/));
-  await check("no reasons, no score, not said how", !/dating pair|match|%|partnership/i.test((await text()).split(/About/i)[0]));
+  await check("both see what they picked", () => has(/You both picked Dating/));
+  await check("no reasons, no score", !/match|%|partnership/i.test((await text()).split(/About/i)[0]));
   await picture("pair-found");
   await tap(`Chat with ${first}`);
+  await check("also in the Pair Chat", () => has(/You both picked Dating/));
   await picture("pair-chat-new");
   await tap("Demo: 24 hours later");
   await check("silent for 24 hours: chat gone", () => has(/This chat is gone/));
@@ -71,6 +80,7 @@ export default async (page) => {
   await goBack();
   await goBack();
   await tap("Chats");
+  await check("and in the list of chats", () => has(/Your Pair, Dating/));
   await tap("Your details");
   await picture("your-details");
   await tap("Change your Pairing Profile");
@@ -91,6 +101,7 @@ export default async (page) => {
   await switchPairing();
   await check("Pairing for Get in touch, profile reused", () => has(/Looking for someone/));
   const third = await findPair();
+  await check("a Pair for Get in touch says so", () => has(/You both picked Get in touch/));
   await switchPairing();
   await check("warns before Pairing is switched off", () => has(/Are you sure/i));
   await tap("Keep it");

@@ -33,6 +33,8 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
   const states = new Map<string, State>();
   const messages = new Map<string, Message[]>();
   const listeners = new Set<() => void>();
+  /** Never paired with the User again. */
+  const reported = new Set<string>();
   let lastId = 0;
   const nextId = () => `${++lastId}`;
   const tellNews = () => listeners.forEach((listener) => listener());
@@ -103,7 +105,7 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
     if (!card || card.isCancelled || Date.parse(card.endsAt) + DAY < Date.now()) return null;
     return {
       chatId, event: { occurrenceId, title: card.title, category: card.category, startsAt: card.startsAt },
-      pairedWith: pair && publicPart(pair.person), endsAt: pair && endsAt(pair), lastMessage: messages.get(chatId)?.at(-1) ?? null,
+      pairedWith: pair && publicPart(pair.person), intent: pair && pair.intent, endsAt: pair && endsAt(pair), lastMessage: messages.get(chatId)?.at(-1) ?? null,
     };
   }
 
@@ -167,7 +169,7 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
       return {
         intents, pairingOn,
         eventChat: intents.includes("get_in_touch") ? { chatId: eventChatId(occurrenceId), isMember: isInEventChat } : null,
-        pair: pair ? { state: "paired", person: publicPart(pair.person), chatId: pair.chatId, endsAt: endsAt(pair) }
+        pair: pair ? { state: "paired", person: publicPart(pair.person), intent: pair.intent, chatId: pair.chatId, endsAt: endsAt(pair) }
           : !isPairing(state) ? { state: "off" }
           : nobodyFits ? { state: "nobody_fits" } : { state: "looking", endedWith },
       };
@@ -214,12 +216,13 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
       ]).filter((chat) => chat !== null);
       return { chats: chats.sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt)) };
     },
-    async getChat({ chatId }): Promise<Chat | null> {
+    async getChat({ chatId, newest }): Promise<Chat | null> {
       const chat = findChat(chatId);
       const about = chat && summary(chat.occurrenceId, chatId, chat.pair);
       if (!about) return null;
+      const written = messages.get(chatId) ?? [];
       const members = chat.pair ? [chat.pair.person] : membersOf(chat.occurrenceId);
-      return { ...about, members: members.map(publicPart), messages: messages.get(chatId) ?? [] };
+      return { ...about, members: members.map(publicPart), messages: written.slice(-newest), hasOlder: written.length > newest };
     },
     async sendMessage({ chatId, text }) {
       const { pair } = requireChat(chatId);
@@ -236,6 +239,8 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
       const { occurrenceId, pair } = requireChat(chatId);
       const people = pair ? [pair.person] : membersOf(occurrenceId);
       if (!people.some(({ id }) => id === personId)) throw new ApiError("not_found", "This person is not in the chat.");
+      if (reported.has(personId)) throw new ApiError("already_reported", "You have reported this already. We are looking into it.");
+      reported.add(personId);
       return {};
     },
     onNews(listener) {
@@ -250,7 +255,7 @@ export function createDemoMeeting(cardOf: (occurrenceId: string) => EventCard | 
         if (state.pair) return `You already have a Pair here: ${state.pair.person.firstName}.`;
         const startsAt = cardOf(occurrenceId)!.startsAt;
         const active: Intent[] = state.intents.filter((intent) => intent === "dating" || state.pairingOn);
-        const free = demoPeople.filter(({ id }) => !state.met.has(id));
+        const free = demoPeople.filter(({ id }) => !state.met.has(id) && !reported.has(id));
         for (const intent of active) {
           const person = free.find((candidate) => fits(candidate, intent, startsAt));
           if (!person) continue;

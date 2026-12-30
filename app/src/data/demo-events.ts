@@ -31,15 +31,15 @@ export interface DemoEvent {
 }
 
 export const demoProviders = {
-  zwoelfbohnen: { name: "Café Zwölfbohnen", address: "Mühlgasse 4", likes: 213 },
-  krug: { name: "Zum Schiefen Krug", address: "Am Alten Tor 11", likes: 148 },
-  kochloeffelei: { name: "Kochlöffelei Brückstadt", address: "Gerbergasse 7", likes: 96 },
-  morgenrot: { name: "Tanzhaus Morgenrot", address: "Uferstraße 22", likes: 171 },
-  drehscheibe: { name: "Werkstatt Drehscheibe", address: "Hinterm Speicher 3", likes: 87 },
-  wanderlust: { name: "Wanderfreunde Brückstadt", address: "Bahnhofsplatz 1", likes: 64 },
-  speicherbuehne: { name: "Kleine Speicherbühne", address: "Hinterm Speicher 9", likes: 254 },
-  nachbarhaus: { name: "Nachbarhaus Linde", address: "Lindenring 15", likes: 119 },
-  gruenderhof: { name: "Gründerhof Neun", address: "Kanalweg 9", likes: 41 },
+  zwoelfbohnen: { name: "Café Zwölfbohnen", address: "Mühlgasse 4", likes: 213, rating: { average: 4.7, count: 64 } },
+  krug: { name: "Zum Schiefen Krug", address: "Am Alten Tor 11", likes: 148, rating: { average: 4.2, count: 38 } },
+  kochloeffelei: { name: "Kochlöffelei Brückstadt", address: "Gerbergasse 7", likes: 96, rating: { average: 4.8, count: 29 } },
+  morgenrot: { name: "Tanzhaus Morgenrot", address: "Uferstraße 22", likes: 171, rating: { average: 4.5, count: 51 } },
+  drehscheibe: { name: "Werkstatt Drehscheibe", address: "Hinterm Speicher 3", likes: 87, rating: { average: 4.9, count: 17 } },
+  wanderlust: { name: "Wanderfreunde Brückstadt", address: "Bahnhofsplatz 1", likes: 64, rating: { average: 4.6, count: 23 } },
+  speicherbuehne: { name: "Kleine Speicherbühne", address: "Hinterm Speicher 9", likes: 254, rating: { average: 4.4, count: 92 } },
+  nachbarhaus: { name: "Nachbarhaus Linde", address: "Lindenring 15", likes: 119, rating: { average: 4.8, count: 35 } },
+  gruenderhof: { name: "Gründerhof Neun", address: "Kanalweg 9", likes: 41, rating: null },
 } as const;
 
 export const demoEvents: DemoEvent[] = [

@@ -3,40 +3,46 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
+import type { Api } from "../data/api";
 import type { Chat, Message, Person } from "../data/meeting";
 import { dayOf, shortDay, timeOf } from "../dates";
 import { color, font, noBrowserFrame } from "../theme";
 import { Button, Confirm, Icon, Notice, Page, Portrait, Sheet, sidePadding, T, TextButton, TopLine } from "../ui";
 import { DemoStrip } from "./DemoStrip";
-import { pairRule } from "./MeetSection";
-import { ReportSheet } from "./ReportSheet";
+import { intentName, pairRule } from "./MeetSection";
+import { ReportUser } from "./ReportSheet";
+
+/** So many messages are shown at first, and so many more each time. */
+const PAGE = 50;
 
 /** An Event Chat or a Pair Chat. Text only. */
 export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo: string; onBack: () => void }) {
-  const { data } = useQuery(async (api) => ({ chat: await api.getChat({ chatId }) }), [chatId]);
+  const [newest, setNewest] = useState(PAGE);
+  const { data, error } = useQuery(async (api) => ({ chat: await api.getChat({ chatId, newest }) }), [chatId, newest], { everySeconds: 4 });
+  const [problem, setProblem] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<ReactNode>(null);
   const { run } = useStore();
   const close = () => setOverlay(null);
   const chat = data?.chat;
   const { pairedWith } = chat ?? {};
 
-  const report = (person: Person) => setOverlay(<ReportSheet chatId={chatId} person={person} onClose={close} />);
+  const report = (person: Person) => setOverlay(<ReportUser chatId={chatId} person={person} onClose={close} />);
+  const endWith = async (command: (api: Api) => Promise<unknown>) => {
+    close();
+    const refusal = await run(command);
+    setProblem(refusal);
+    if (!refusal) onBack();
+  };
   const leave = () => {
     if (!chat) return;
     const { occurrenceId } = chat.event;
     setOverlay(pairedWith ? (
       <Confirm title={`End your Pair with ${pairedWith.firstName}?`} action="End the Pair" stay="Stay a Pair" onClose={close}
         lines={[`The chat is deleted at once, for you and for ${pairedWith.firstName}.`, "You will not be paired with each other at this Event again. Tribeo keeps looking for someone else for you."]}
-        onConfirm={async () => {
-          await run((api) => api.optOut({ chatId }));
-          onBack();
-        }} />
+        onConfirm={() => endWith((api) => api.optOut({ chatId }))} />
     ) : (
       <Confirm title="Leave this chat?" action="Leave" lines={["You can come back from the Event’s page while the Event is open."]} onClose={close}
-        onConfirm={async () => {
-          await run((api) => api.leaveEventChat({ occurrenceId }));
-          onBack();
-        }} />
+        onConfirm={() => endWith((api) => api.leaveEventChat({ occurrenceId }))} />
     ));
   };
   const more = () => pairedWith && setOverlay(
@@ -57,29 +63,46 @@ export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo:
       <View style={sidePadding}>
         <TopLine back={backTo} onBack={onBack} right={chat && <TextButton label={pairedWith ? "More" : "Leave chat"} onPress={pairedWith ? more : leave} />} />
       </View>
+      {!!problem && <T as="strong" accessibilityRole="alert" style={[sidePadding, { paddingBottom: 8 }]}>{problem}</T>}
+      {!data && !!error && <View style={sidePadding}><Notice>{error}</Notice></View>}
       {data && !chat && (
         <View style={sidePadding}>
           <Notice>This chat is gone. When a Pair ends, its chat is deleted for both.</Notice>
           <Button title="Back" onPress={onBack} />
         </View>
       )}
-      {chat && <Conversation chat={chat} onPerson={showPerson} />}
+      {chat && <Conversation chat={chat} onPerson={showPerson} onOlder={() => setNewest(newest + PAGE)} />}
       {overlay}
     </Page>
   );
 }
 
-function Conversation({ chat, onPerson }: { chat: Chat; onPerson: (person: Person) => void }) {
+function Conversation({ chat, onPerson, onOlder }: { chat: Chat; onPerson: (person: Person) => void; onOlder: () => void }) {
   const { run } = useStore();
   const { bottom } = useSafeAreaInsets();
-  const { chatId, event, pairedWith, endsAt, members, messages } = chat;
+  const { chatId, event, pairedWith, intent, endsAt, members, messages, hasOlder } = chat;
   const [text, setText] = useState("");
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
-  const canSend = !!text.trim();
-  const send = () => {
+  const [problem, setProblem] = useState<string | null>(null);
+  const [isSending, setIsSending] = useState(false);
+  const canSend = !!text.trim() && !isSending;
+  const send = async () => {
     if (!canSend) return;
+    setIsSending(true);
     setText("");
-    run((api) => api.sendMessage({ chatId, text: text.trim() }));
+    const refusal = await run((api) => api.sendMessage({ chatId, text: text.trim() }));
+    setIsSending(false);
+    setProblem(refusal);
+    // Not lost, unless something new is being typed already.
+    if (refusal) setText((typed) => typed || text);
+  };
+  /** Only a new message moves the list to the end; older ones and news of others' photos do not. */
+  const lastShown = useRef<string | undefined>(undefined);
+  const showNewest = () => {
+    const last = messages.at(-1)?.id;
+    if (last === lastShown.current) return;
+    lastShown.current = last;
+    list.current?.scrollToEnd({ animated: false });
   };
 
   return (
@@ -90,6 +113,7 @@ function Conversation({ chat, onPerson }: { chat: Chat; onPerson: (person: Perso
             <Portrait person={pairedWith} size={72} />
             <View style={{ flex: 1 }}>
               <T as="title" style={{ fontSize: 28, lineHeight: 30 }}>{pairedWith.firstName}</T>
+              <T>You both picked {intentName[intent!]}</T>
               <T>{event.title}, {shortDay(dayOf(event.startsAt))}</T>
             </View>
           </View>
@@ -112,7 +136,8 @@ function Conversation({ chat, onPerson }: { chat: Chat; onPerson: (person: Perso
       </View>
 
       <ScrollView ref={list} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={[sidePadding, { paddingVertical: 14, gap: 10 }]}
-        onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
+        onContentSizeChange={showNewest}>
+        {hasOlder && <TextButton label="Show earlier messages" onPress={onOlder} />}
         {pairedWith && <T style={styles.rule}>{pairRule(endsAt)}</T>}
         {pairedWith && !messages.length && <T as="strong" style={{ textAlign: "center", paddingVertical: 16 }}>Say hello to {pairedWith.firstName}!</T>}
         {messages.map((message) => <Bubble key={message.id} message={message} showName={!pairedWith} />)}
@@ -120,6 +145,7 @@ function Conversation({ chat, onPerson }: { chat: Chat; onPerson: (person: Perso
 
       <View style={[sidePadding, { gap: 8, paddingTop: 4, paddingBottom: Math.max(bottom, 12) }]}>
         {api.meetingDemo && <DemoStrip demo={api.meetingDemo} occurrenceId={event.occurrenceId} jumps={pairedWith ? ["dayLater"] : []} />}
+        {!!problem && <T as="strong" accessibilityRole="alert">{problem}</T>}
         <View style={styles.write}>
           <TextInput value={text} onChangeText={setText} accessibilityLabel="Write a message" placeholder="Write a message" placeholderTextColor={color.soft}
             maxLength={1000} submitBehavior="submit" returnKeyType="send" onSubmitEditing={send} style={styles.input} />

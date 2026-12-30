@@ -42,8 +42,12 @@ export interface EventCard {
   isCancelled: boolean;
   likedByMe: boolean;
   acceptedByMe: boolean;
-  provider: { id: string; name: string; likeCount: number; likedByMe: boolean };
-  /** Not in the server's Event Card yet. null: the Provider added no photo. */
+  provider: {
+    id: string; name: string; likeCount: number; likedByMe: boolean;
+    /** The Provider Rating, up to 5 stars. null: too few ratings so far. */
+    rating: { average: number; count: number } | null;
+  };
+  /** null: the Provider added no photo. */
   image: { source: ImageSourcePropType; alt: string } | null;
 }
 
@@ -52,6 +56,16 @@ export interface CategoryFeed {
   events: EventCard[];
   nextCursor: string | null;
 }
+
+export const EVENT_REASONS = ["not_an_event", "misleading", "unsafe", "illegal", "other"] as const;
+export type EventReason = (typeof EVENT_REASONS)[number];
+
+/** What the User should know. It stays until they dismiss it, 30 days at most. */
+export type Notice = { noticeId: string; createdAt: string } & (
+  | { kind: "event_cancelled"; eventTitle: string; startsAt: string }
+  /** eventTitle null: the Report was about a person. */
+  | { kind: "report_resolved"; eventTitle: string | null; outcome: string }
+);
 
 /** Which model judged a Feed Request, and when. Never holds the text. */
 export interface Provenance {
@@ -62,9 +76,12 @@ export interface Provenance {
 
 export interface JudgedFeeds {
   feeds: CategoryFeed[];
-  /** How many Events the AI looked at, when the Search had more than it may judge at once. null: all of them. */
-  onlySoonest: number | null;
-  provenance: Provenance;
+  /** "stand_in" compares words only and must be shown as such. */
+  judgedBy: "stand_in" | "ai";
+  /** The Search had more Events than can be judged at once; only the first ones were. */
+  moreCandidates: boolean;
+  /** null: there was no Event to judge. */
+  provenance: Provenance | null;
 }
 
 export interface CalendarEntry extends EventCard {
@@ -81,7 +98,9 @@ export interface MyProfile {
 }
 
 export interface Api extends MeetingApi {
-  /** Shown at the Feed Request while something else answers in place of the real AI. The server's client leaves it out. */
+  /** Whether Event Chat and Pairing are there. */
+  canMeet: boolean;
+  /** Shown at the Feed Request when it is known from the start that no real AI answers. The server says so only with its answer. */
   standInNote?: string;
   /** Of these example requests, the ones that find something in this Search. Only a stand-in can tell without asking the AI. */
   examplesThatFit?(input: { texts: string[]; from: string; to: string; categories: Category[] }): string[];
@@ -100,6 +119,33 @@ export interface Api extends MeetingApi {
   unlikeProvider(input: { providerId: string }): Promise<{}>;
   acceptEvent(input: { occurrenceId: string; guests: Guest[] }): Promise<{}>;
   withdrawAcceptance(input: { occurrenceId: string }): Promise<{}>;
+  reportEvent(input: { eventId: string; reason: EventReason; description: string; inGoodFaith: true }): Promise<{}>;
+  /** Newest first. */
+  getNotices(input: {}): Promise<{ notices: Notice[] }>;
+  dismissNotice(input: { noticeId: string }): Promise<{}>;
+}
+
+export const RADII_KM = [2, 5, 10, 25, 50] as const;
+
+/** `no_user_account`: signed in, but this Login is not a User yet. */
+export type AccountState = "signed_out" | "no_user_account" | "ready";
+
+/** Who is using the app. Only with the server. */
+export interface Account {
+  getState(): AccountState;
+  onChange(listener: () => void): () => void;
+  /** Sends a link to confirm the address and choose a password. Never says whether the address is known. */
+  registerLogin(input: { email: string }): Promise<{}>;
+  signIn(input: { email: string; password: string }): Promise<void>;
+  signOut(): void;
+  /** Towns that begin like this, larger ones first. Needs two letters. */
+  findTowns(input: { startsWith: string }): Promise<{ towns: MyProfile["town"][] }>;
+  registerUser(input: {
+    declaresAdult: true; gender: MyProfile["gender"]; yearOfBirth: number; languages: string[]; townId: number;
+    radiusKm: (typeof RADII_KM)[number]; datingConsentTextVersion: string | null;
+  }): Promise<void>;
+  /** Where to find the email while nothing is really sent. */
+  emailNote?: string;
 }
 
 /** A refusal with a text for the User, like the server's CoreError. */

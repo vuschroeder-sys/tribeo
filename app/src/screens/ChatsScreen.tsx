@@ -7,10 +7,11 @@ import { dayOf, shortDay, timeOf } from "../dates";
 import { color } from "../theme";
 import { Chip, Notice, Page, Portrait, sidePadding, T } from "../ui";
 import { DetailsScreen } from "./DetailsScreen";
+import { intentName } from "./MeetSection";
 
 /** All open chats, those of the soonest Event first. */
 export function ChatsScreen({ onOpen }: { onOpen: (chatId: string) => void }) {
-  const { data } = useQuery((api) => api.getChats({}), []);
+  const { data, error } = useQuery((api) => api.getChats({}), [], { everySeconds: 10 });
   const [showsDetails, setShowsDetails] = useState(false);
   if (showsDetails) return <DetailsScreen onBack={() => setShowsDetails(false)} />;
   return (
@@ -26,12 +27,12 @@ export function ChatsScreen({ onOpen }: { onOpen: (chatId: string) => void }) {
           </View>
         }
         renderItem={({ item }) => <ChatRow chat={item} onOpen={() => onOpen(item.chatId)} />}
-        ListEmptyComponent={data ? <Notice>No chats yet. Open an Event you are going to and pick “Get in touch” or “Dating”.</Notice> : undefined} />
+        ListEmptyComponent={error ? <Notice>{error}</Notice> : data ? <Notice>No chats yet. Open an Event you are going to and pick “Get in touch” or “Dating”.</Notice> : undefined} />
     </Page>
   );
 }
 
-function ChatRow({ chat: { event, pairedWith, endsAt, lastMessage }, onOpen }: { chat: ChatSummary; onOpen: () => void }) {
+function ChatRow({ chat: { event, pairedWith, intent, endsAt, lastMessage }, onOpen }: { chat: ChatSummary; onOpen: () => void }) {
   const name = pairedWith?.firstName ?? event.title;
   const last = lastMessage && `${lastMessage.from ? (pairedWith ? "" : `${lastMessage.from.firstName}: `) : "You: "}${lastMessage.text}`;
   return (
@@ -43,7 +44,7 @@ function ChatRow({ chat: { event, pairedWith, endsAt, lastMessage }, onOpen }: {
       )}
       <View style={{ flex: 1 }}>
         <T as="row">{name}</T>
-        <T style={styles.small}>{pairedWith ? `Your Pair · ${event.title}` : "Event Chat"}, {shortDay(dayOf(event.startsAt))}</T>
+        <T style={styles.small}>{pairedWith ? `Your Pair, ${intentName[intent!]} · ${event.title}` : "Event Chat"}, {shortDay(dayOf(event.startsAt))}</T>
         <T numberOfLines={1} style={{ color: color.soft }}>{last ?? "Say hello!"}</T>
         {!!endsAt && <T as="label" style={styles.small}>Both write by {shortDay(dayOf(endsAt))}, {timeOf(endsAt)}</T>}
       </View>

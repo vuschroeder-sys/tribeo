@@ -1,7 +1,6 @@
-import { type Api, ApiError, type EventLine, type LoginLine, type ReportLine, type Sanction, type Statement, type Target } from "./api.ts";
-import { DEMO_ADMIN, demoEvents, demoLogins, demoReports, demoSanctions, sixMonthsAfter, type StoredEvent, type StoredLogin, type StoredReport, type StoredSanction } from "./demo-data.ts";
-
-const REMOVED = "Deleted User";
+import { type Api, ApiError, type EventLine, type Ground, harassmentContinued, MAX_OUTCOME, MAX_TEXT, type LoginLine, type ReportLine, type Sanction, type Statement, type Target, type Warning } from "./api.ts";
+import { DEMO_ADMIN, demoEvents, demoLogins, demoReports, demoSanctions, demoWarnings, type StoredEvent, type StoredLogin, type StoredReport, type StoredSanction, type StoredWarning } from "./demo-data.ts";
+import { sixMonthsAfter } from "../dates.ts";
 
 /** Stands in for the server. Everything stays in the memory of this page and is gone after a reload. */
 export function createDemoApi(pause = 120): Api {
@@ -11,6 +10,7 @@ export function createDemoApi(pause = 120): Api {
   let events = demoEvents();
   let reports = demoReports();
   let sanctions = demoSanctions();
+  let warnings = demoWarnings();
   let launch = { isOn: true, changedAt: null as string | null, changedBy: null as string | null };
   let lastId = 200;
 
@@ -21,6 +21,9 @@ export function createDemoApi(pause = 120): Api {
   const must = <T>(found: T | null, what: string): T => { if (!found) throw gone(what); return found; };
   const upcomingOf = (event: StoredEvent) => event.occurrences.filter((occurrence) => !occurrence.isCancelled && occurrence.startsAt > now());
 
+  /** Can still be deleted: also a date that has begun. */
+  const notOver = (event: StoredEvent) => event.occurrences.filter((occurrence) => !occurrence.isCancelled && occurrence.endsAt > now());
+
   const loginLine = ({ loginId, email, user, provider }: StoredLogin): LoginLine => ({ loginId, email, firstName: user?.firstName ?? null, providerName: provider?.name ?? null });
   const eventLine = (event: StoredEvent): EventLine => ({
     eventId: event.eventId, title: event.title, category: event.category, publishedAt: event.publishedAt, providerName: loginWith(event.loginId)?.provider?.name ?? "",
@@ -28,21 +31,25 @@ export function createDemoApi(pause = 120): Api {
   });
   const targetOf = (report: StoredReport): Target => (report.targetEvent !== null
     ? { kind: "event", eventId: report.targetEvent, title: report.targetName, isDeleted: !eventWith(report.targetEvent) }
-    : { kind: "login", loginId: report.targetLogin!, name: report.targetName, email: report.targetEmail, isDeleted: !loginWith(report.targetLogin!) });
+    : loginWith(report.targetLogin!) ? { kind: "login", loginId: report.targetLogin!, name: report.targetName, email: report.targetEmail, isDeleted: false }
+      : { kind: "login", loginId: report.targetLogin!, name: null, email: sanctions.find(({ targetId }) => targetId === report.targetLogin)?.target ?? null, isDeleted: true });
   const reportLine = (report: StoredReport): ReportLine => ({
     reportId: report.reportId, target: targetOf(report), reason: report.reason, filedAt: report.filedAt, filedByAdmin: report.adminName !== null, resolvedAt: report.resolvedAt,
   });
   const sanction = ({ targetId: _, ...rest }: StoredSanction): Sanction => rest;
+  const warningsOf = (loginId: string | null): Warning[] =>
+    newestFirst(warnings.filter((warning) => warning.loginId === loginId && warning.keptUntil > now()), ({ warnedAt }) => warnedAt).map(({ loginId: _, ...rest }: StoredWarning) => rest);
   const newestFirst = <T>(list: T[], when: (item: T) => string) => [...list].sort((a, b) => when(b).localeCompare(when(a)));
 
   const checked = (statement: Statement): Statement => {
     const clean = { facts: statement.facts.trim(), ruleBroken: statement.ruleBroken.trim(), howToContest: statement.howToContest.trim() };
     if (Object.values(clean).some((text) => !text)) throw new ApiError("statement_incomplete", "Nothing can be deleted without a complete Statement of Reasons.");
+    if (Object.values(clean).some((text) => text.length > MAX_TEXT)) throw new ApiError("too_long", `Each part may have at most ${MAX_TEXT} characters.`);
     return clean;
   };
-  const record = (kind: Sanction["kind"], targetId: string, target: string, statement: Statement, occurrenceStartsAt: string | null = null) => {
+  const record = (kind: Sanction["kind"], targetId: string, target: string, statement: Statement, { ground = null, occurrenceStartsAt = null }: { ground?: Ground | null; occurrenceStartsAt?: string | null } = {}) => {
     const decidedAt = now();
-    sanctions = [{ ...statement, statementId: `s-${++lastId}`, targetId, kind, target, occurrenceStartsAt, decidedAt, decidedBy: admin!, keptUntil: kind === "login" ? sixMonthsAfter(decidedAt) : null }, ...sanctions];
+    sanctions = [{ ...statement, statementId: `s-${++lastId}`, targetId, kind, ground, target, occurrenceStartsAt, decidedAt, decidedBy: admin!, keptUntil: kind === "login" ? sixMonthsAfter(decidedAt) : null }, ...sanctions];
   };
 
   const operations: Api = {
@@ -62,7 +69,7 @@ export function createDemoApi(pause = 120): Api {
     async getReports() {
       return {
         open: reports.filter((report) => !report.resolvedAt).sort((a, b) => a.filedAt.localeCompare(b.filedAt)).map(reportLine),
-        resolved: newestFirst(reports.filter((report) => report.resolvedAt), (report) => report.resolvedAt!).map(reportLine),
+        resolved: newestFirst(reports.filter((report) => report.resolvedAt), (report) => report.resolvedAt!).slice(0, 200).map(reportLine),
       };
     },
     async getReport({ reportId }) {
@@ -73,11 +80,13 @@ export function createDemoApi(pause = 120): Api {
         ...reportLine(report), description: report.description, reporter: reporter ? loginLine(reporter) : null, adminName: report.adminName,
         chat: report.chat && {
           ...report.chat,
-          messages: report.chat.messages.map(({ loginId, from, ...message }) => ({ ...message, from: loginWith(loginId) ? from : REMOVED, isReported: loginId === report.targetLogin })),
+          messages: report.chat.messages.map(({ loginId, from, ...message }) => ({ ...message, from: loginWith(loginId) ? from : null, isReported: loginId === report.targetLogin })),
         },
+        from: report.chat && { kind: report.chat.kind, eventTitle: report.chat.eventTitle, startsAt: report.chat.startsAt },
         outcome: report.outcome, resolvedBy: report.resolvedBy,
         others: reports.filter((other) => other !== report && (other.targetEvent ?? other.targetLogin) === targetId).map(reportLine),
         sanctions: sanctions.filter((other) => other.targetId === targetId).map(sanction),
+        warnings: warningsOf(report.targetLogin),
       };
     },
     async fileReport({ target, reason, description }) {
@@ -92,11 +101,30 @@ export function createDemoApi(pause = 120): Api {
       const report = must(reports.find((other) => other.reportId === reportId) ?? null, "Report");
       if (report.resolvedAt) throw new ApiError("already_resolved", "This Report is already resolved.");
       if (!outcome.trim()) throw new ApiError("outcome_missing", "The outcome is missing.");
+      if (outcome.trim().length > MAX_OUTCOME) throw new ApiError("too_long", `The outcome may have at most ${MAX_OUTCOME} characters.`);
       reports = reports.map((other) => (other === report ? { ...report, outcome: outcome.trim(), resolvedAt: now(), resolvedBy: admin } : other));
       return {};
     },
 
-    async getEvents() { return { events: newestFirst(events, (event) => event.publishedAt).map(eventLine) }; },
+    async warnLogin({ reportId, conduct }) {
+      const report = must(reports.find((other) => other.reportId === reportId) ?? null, "Report");
+      if (report.resolvedAt) throw new ApiError("already_resolved", "This Report is already resolved.");
+      if (report.reason !== "harassment" || !report.targetLogin) throw new ApiError("not_harassment", "A Warning needs a Report of harassment about a Login.");
+      must(loginWith(report.targetLogin), "Login");
+      if (warnings.some((warning) => warning.reportId === reportId)) throw new ApiError("already_warned", "A Warning was already sent for this Report.");
+      if (!conduct.trim()) throw new ApiError("conduct_missing", "Say what the person did.");
+      if (conduct.trim().length > MAX_TEXT) throw new ApiError("too_long", `A Warning may have at most ${MAX_TEXT} characters.`);
+      const warnedAt = now();
+      warnings = [{ warningId: `w-${++lastId}`, reportId, loginId: report.targetLogin, conduct: conduct.trim(), warnedAt, warnedBy: admin!, keptUntil: sixMonthsAfter(warnedAt) }, ...warnings];
+      return {};
+    },
+
+    async getEvents({ pageSize = 50, after }) {
+      const all = newestFirst(events, (event) => event.publishedAt);
+      const start = after ? all.findIndex(({ eventId }) => eventId === after) + 1 : 0;
+      const page = all.slice(start, start + pageSize);
+      return { events: page.map(eventLine), nextCursor: start + pageSize < all.length ? page.at(-1)!.eventId : null };
+    },
     async getEvent({ eventId }) {
       const event = must(eventWith(eventId), "Event");
       const { loginId, ...texts } = event;
@@ -105,7 +133,7 @@ export function createDemoApi(pause = 120): Api {
     async getLogin({ loginId }) {
       const login = must(loginWith(loginId), "Login");
       const own = events.filter((event) => event.loginId === loginId);
-      const dates = own.flatMap(upcomingOf);
+      const dates = own.flatMap(notOver);
       return {
         ...loginLine(login), registeredAt: login.registeredAt, declaredAdultAt: login.declaredAdultAt, user: login.user,
         provider: login.provider && { ...login.provider, events: newestFirst(own, (event) => event.publishedAt).map(eventLine) },
@@ -113,20 +141,25 @@ export function createDemoApi(pause = 120): Api {
         reportsAgainst: reports.filter((report) => report.targetLogin === loginId || own.some(({ eventId }) => eventId === report.targetEvent)).map(reportLine),
         reportsBy: reports.filter((report) => report.reporterLogin === loginId).map(reportLine),
         sanctions: sanctions.filter(({ targetId }) => targetId === loginId || own.some(({ eventId }) => eventId === targetId)).map(sanction),
+        warnings: warningsOf(loginId),
       };
     },
     async find({ text }) {
       const part = text.trim().toLowerCase();
       if (part.length < 2) throw new ApiError("too_short", "Enter at least two letters.");
       return {
-        logins: logins.filter(({ email, user }) => email.includes(part) || user?.firstName?.toLowerCase().includes(part)).map(loginLine),
-        events: newestFirst(events.filter(({ title }) => title.toLowerCase().includes(part)), (event) => event.publishedAt).map(eventLine),
+        logins: logins.filter(({ email, user }) => email.includes(part) || user?.firstName?.toLowerCase().includes(part)).slice(0, 50).map(loginLine),
+        events: newestFirst(events.filter(({ title }) => title.toLowerCase().includes(part)), (event) => event.publishedAt).slice(0, 50).map(eventLine),
       };
     },
 
-    async deleteLogin({ loginId, statement }) {
+    async deleteLogin({ loginId, ground, statement }) {
       const login = must(loginWith(loginId), "Login");
-      record("login", loginId, login.email, checked(statement));
+      if (ground === "continued_harassment" && !warningsOf(loginId).length) throw new ApiError("warning_missing", "Harassment needs an earlier Warning. If it is itself a crime, choose criminal conduct.");
+      if (ground === "continued_harassment" && !harassmentContinued({ warnings: warningsOf(loginId), reportsAgainst: reports.filter((report) => report.targetLogin === loginId).map(reportLine) }))
+        throw new ApiError("report_missing", "No harassment was reported after the Warning. If it is itself a crime, choose criminal conduct.");
+      record("login", loginId, login.email, checked(statement), { ground });
+      warnings = warnings.filter((warning) => warning.loginId !== loginId);
       logins = logins.filter((other) => other !== login);
       events = events.filter((event) => event.loginId !== loginId);
       // Reports against this Login stay open: each reporter is still owed an outcome.
@@ -141,8 +174,8 @@ export function createDemoApi(pause = 120): Api {
     },
     async deleteOccurrence({ occurrenceId, statement }) {
       const event = must(events.find(({ occurrences }) => occurrences.some((occurrence) => occurrence.occurrenceId === occurrenceId)) ?? null, "date");
-      const occurrence = must(upcomingOf(event).find((other) => other.occurrenceId === occurrenceId) ?? null, "date");
-      record("occurrence", event.eventId, event.title, checked(statement), occurrence.startsAt);
+      const occurrence = must(notOver(event).find((other) => other.occurrenceId === occurrenceId) ?? null, "date");
+      record("occurrence", event.eventId, event.title, checked(statement), { occurrenceStartsAt: occurrence.startsAt });
       events = events.map((other) => (other !== event ? other
         : { ...event, occurrences: event.occurrences.map((one) => (one === occurrence ? { ...one, isCancelled: true, isDeleted: true } : one)) }));
       return {};

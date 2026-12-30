@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:B;font-weight:800;src:url(../../node_modules/@expo-google-fonts/bricolage-grotesque/800ExtraBold/BricolageGrotesque_800ExtraBold.ttf)}
+@font-face{font-family:B;font-weight:700;src:url(../../node_modules/@expo-google-fonts/bricolage-grotesque/700Bold/BricolageGrotesque_700Bold.ttf)}
+@font-face{font-family:F;font-weight:500;src:url(../../node_modules/@expo-google-fonts/figtree/500Medium/Figtree_500Medium.ttf)}
+@font-face{font-family:F;font-weight:600;src:url(../../node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf)}
+@font-face{font-family:F;font-weight:700;src:url(../../node_modules/@expo-google-fonts/figtree/700Bold/Figtree_700Bold.ttf)}
+*{margin:0;box-sizing:border-box}body{background:#efe6da;color:#5a2418;font:500 16px/22px F;padding:44px;display:flex;gap:44px;width:max-content}
+.set{width:412px}.set>h1{font:800 30px/34px B;color:#4a1206;margin-bottom:4px}.set>p{height:68px;margin-bottom:14px}
+.phone{width:412px;height:884px;border:6px solid #4a1d14;border-radius:44px;overflow:hidden;background:linear-gradient(#fffaf0,#ffe8ca);position:relative}
+.top{color:#c62a1c;font-weight:600;font-size:16px;padding:16px 20px 0}h2{font:800 38px/40px B;letter-spacing:-.6px;text-transform:uppercase;color:#c62a1c;padding:16px 20px 4px}
+.grid{display:flex;flex-wrap:wrap;padding:0 4px}.item{width:196px;height:147px;position:relative}.item svg.o{width:196px;height:147px;display:block}
+.item span{position:absolute;transform:translate(-50%,-50%);font-family:B;font-weight:700;text-align:center;white-space:pre;line-height:1.1}
+.tick{position:absolute;right:4px;top:2px;width:32px;height:32px;border-radius:16px;background:#cf3322;color:#fff;display:grid;place-items:center}
+.btn{position:absolute;left:20px;right:20px;bottom:18px;height:56px;border-radius:28px;background:#cf3322;color:#fff;font:800 18px/56px B;text-align:center;text-transform:uppercase}
+.uses{width:412px;margin-top:22px;border-radius:28px;background:linear-gradient(#fff3e0,#ffe8ca);padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+.fh{display:flex;align-items:center;justify-content:space-between}.fh b{font:800 28px/30px B;text-transform:uppercase;color:#c62a1c}.fh svg.o{width:96px;height:72px;margin-right:-10px}
+.pair{display:flex;gap:10px}.pair>*{width:181px;height:118px;border-radius:24px;object-fit:cover;overflow:hidden}.scene{background:linear-gradient(#fff2c4,#ffd672 62%,#f77a62 62%,#ec5f4e);display:grid;place-items:center}.scene svg.o{width:150px;height:113px}
+.tiles{display:flex;justify-content:space-between}.tiles svg.o{width:44px;height:33px}
+</style><script src=drawings.js></script><script src=palettes.js></script><script src=figures.js></script><body><script>
+const LINES={culture_stage:'Kultur\n& Bühne',going_out_social:'Ausgehen &\nGeselliges',sport_outdoors:'Sport,\nBewegung\n& Draußen',learning_creative:'Lernen &\nKreatives',business_networking:'Business &\nNetworking',community_engagement:'Gemeinschaft\n& Engagement',kids_family:'Kinder &\nFamilie',other:'Sonstiges'};
+const ABOUT={a:'The object itself has a face. Brows and nose are one single line, the same in all eight; each has its own look or wink.',b:'No face. Long legs, arms and yellow socks; each figure has its own pose, such as striding, bowing or watering.',c:'A paper-cut head that is two profiles in one face, one eye open and one closed. It holds its object: two people who meet.'};
+const only=location.hash.slice(1),PICKED=['going_out_social','sport_outdoors','learning_creative'];
+const phone=s=>`<div class="phone"><div class="top">‹&nbsp; Fri 1 – Mon 18 Jan</div><h2>What are<br>you up for?</h2><div class="grid">${KEYS.map(k=>{const on=PICKED.includes(k),{label:[x,y],z}=s[k];return `<div class="item">${figure(s,k,{ring:on})}<span style="left:${(x+10)/216*100}%;top:${(y+10)/162*100}%;font-size:${z*196/216*1.08}px;color:${F5[k].ink}">${LINES[k]}</span>${on?'<i class="tick"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></i>':''}</div>`}).join('')}</div><div class="btn">Show Events</div></div>`;
+const uses=s=>`<div class="uses"><div class="fh"><b>Business &<br>Networking</b>${figure(s,'business_networking')}</div><div class="pair"><img src="../../assets/photos/shared-table.jpg"><div class="scene">${figure(s,'going_out_social')}</div></div><div class="tiles">${KEYS.map(k=>figure(s,k)).join('')}</div></div>`;
+document.body.innerHTML=Object.keys(SETS).filter(k=>!only||k==only).map(k=>`<div class="set"><h1>${SETS[k].name}. ${SETS[k].title}</h1><p>${ABOUT[k]}</p>${phone(SETS[k])}${uses(SETS[k])}</div>`).join('');
+</script>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { StyleSheet, Switch, View } from "react-native";
 import { useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
@@ -9,14 +9,15 @@ import { Button, Chip, Confirm, Portrait, T } from "../ui";
 import { DemoStrip } from "./DemoStrip";
 import { MeetSetup, missingFor } from "./MeetSetup";
 
-const NAMES: Record<Intent, string> = { get_in_touch: "Get in touch", dating: "Dating" };
+export const intentName: Record<Intent, string> = { get_in_touch: "Get in touch", dating: "Dating" };
 
 /** Below an Accepted Event: whom to meet there. `onOverlay` shows something over the whole page. */
 export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
   occurrenceId: string; onOverlay: (overlay: ReactNode) => void; onOpenChat: (chatId: string) => void;
 }) {
   const { run } = useStore();
-  const { data: meeting } = useQuery((api) => api.getMeeting({ occurrenceId }), [occurrenceId]);
+  const [problem, setProblem] = useState<string | null>(null);
+  const { data: meeting } = useQuery((api) => api.getMeeting({ occurrenceId }), [occurrenceId], { everySeconds: 10 });
   const { data: profile } = useQuery((api) => api.getMeetingProfile({}), []);
   if (!meeting || !profile) return null;
   const { intents, pairingOn, eventChat, pair } = meeting;
@@ -24,21 +25,18 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
 
   const apply = async (next: { intents: Intent[]; pairingOn: boolean }) => {
     close();
-    await run((api) => api.setIntents({ occurrenceId, ...next }));
+    setProblem(await run((api) => api.setIntents({ occurrenceId, ...next })));
   };
   /** Asks first for what is missing, or warns first about what would be lost. */
   const choose = (next: { intents: Intent[]; pairingOn: boolean }) => {
     const pairing = next.pairingOn && next.intents.includes("get_in_touch");
     const dating = next.intents.includes("dating");
     const groups = next.intents.length ? missingFor(profile, { pairing, dating }) : [];
-    const givesUp = (pairingOn && !pairing) || (intents.includes("dating") && !dating);
-    if (pair.state === "paired" && givesUp) {
+    if (pair.state === "paired" && !(pair.intent === "dating" ? dating : pairing)) {
       const name = pair.person.firstName;
       onOverlay(
         <Confirm title="Are you sure?" action="Yes, switch it off" stay="Keep it" onConfirm={() => apply(next)} onClose={close}
-          lines={[pairing || dating
-            ? `If this is how you were paired with ${name}, your Pair ends and the chat is deleted for you both.`
-            : `Your Pair with ${name} ends, and the chat is deleted for you both.`]} />,
+          lines={[`Your Pair with ${name} ends, and the chat is deleted for you both.`]} />,
       );
     } else if (groups.length) {
       onOverlay(<MeetSetup groups={groups} profile={profile} needsPhoto={pairing || dating} onDone={() => apply(next)} onClose={close} />);
@@ -46,6 +44,7 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
       apply(next);
     }
   };
+  const join = async () => setProblem(await run((api) => api.joinEventChat({ occurrenceId })));
   const toggle = (intent: Intent) => choose({
     intents: (["get_in_touch", "dating"] as const).filter((other) => (other === intent ? !intents.includes(other) : intents.includes(other))),
     pairingOn: intent === "get_in_touch" ? false : pairingOn,
@@ -56,9 +55,11 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
       <T style={onOrange}>Going alone, or up for new faces? Pick one, both or none.</T>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {(["get_in_touch", "dating"] as const).map((intent) => (
-          <Chip key={intent} label={NAMES[intent]} grow icon={intents.includes(intent) ? "tick" : "plus"} on={intents.includes(intent)} onPress={() => toggle(intent)} />
+          <Chip key={intent} label={intentName[intent]} grow icon={intents.includes(intent) ? "tick" : "plus"} on={intents.includes(intent)} onPress={() => toggle(intent)} />
         ))}
       </View>
+
+      {!!problem && <T as="strong" accessibilityRole="alert" style={onOrange}>{problem}</T>}
 
       {eventChat && (
         <View style={styles.card}>
@@ -66,7 +67,7 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
           <T style={onOrange}>{eventChat.isMember ? "For everyone who wants to get in touch at this Event." : "You left this chat. You can come back while the Event is open."}</T>
           {eventChat.isMember
             ? <Button title="Open Event Chat" onPress={() => onOpenChat(eventChat.chatId)} />
-            : <Button title="Join again" onPress={() => run((api) => api.joinEventChat({ occurrenceId }))} />}
+            : <Button title="Join again" onPress={() => join()} />}
           <View style={styles.switchLine}>
             <T style={[onOrange, { flex: 1 }]}><T as="strong" style={onOrange}>Pairing:</T> also find me one person who suits me</T>
             <Switch accessibilityLabel="Pairing" value={pairingOn} onValueChange={(on) => choose({ intents, pairingOn: on })}
@@ -89,14 +90,14 @@ export function MeetSection({ occurrenceId, onOverlay, onOpenChat }: {
 function PairCard({ pair, onOpenChat }: { pair: Meeting["pair"]; onOpenChat: (chatId: string) => void }) {
   if (pair.state === "off") return null;
   if (pair.state === "paired") {
-    const { person, chatId, endsAt } = pair;
+    const { person, intent, chatId, endsAt } = pair;
     return (
       <View style={styles.card}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
           <Portrait person={person} size={84} />
           <View style={{ flex: 1 }}>
             <T as="heading" style={onOrange}>You and {person.firstName}</T>
-            <T style={onOrange}>You are a Pair for this Event.</T>
+            <T style={onOrange}>You both picked {intentName[intent]}.</T>
           </View>
         </View>
         <T style={onOrange}>{pairRule(endsAt)}</T>

@@ -1,15 +1,17 @@
-import type { EventLine } from "../data/api.ts";
+import { useState } from "react";
+import { type EventLine } from "../data/api.ts";
 import { dayOf, shortDay, whenText } from "../dates.ts";
+import { categoryName, languageName } from "../lists.ts";
 import { to } from "../router.ts";
-import { useAnswer } from "../store.tsx";
-import { moment, PageTitle, ReportTable, Table, Waiting } from "../ui.tsx";
+import { useAnswer, useStore } from "../store.tsx";
+import { Alert, Button, moment, PageTitle, ReportTable, Table, Waiting } from "../ui.tsx";
 
 export function EventTable({ caption, events }: { caption: string; events: EventLine[] }) {
   return (
     <Table caption={caption} heads={["Event", "Provider", "Published", "Next date", "Open Reports"]} rows={events.map((event) => ({
       key: event.eventId,
       cells: [
-        <><a href={to("event", event.eventId)}>{event.title}</a> <span className="kind">{event.category}</span></>, event.providerName, moment(event.publishedAt),
+        <><a href={to("event", event.eventId)}>{event.title}</a> <span className="kind">{categoryName(event.category)}</span></>, event.providerName, moment(event.publishedAt),
         event.nextStartsAt ? moment(event.nextStartsAt) : "None left", event.openReports ? <strong>{event.openReports}</strong> : "0",
       ],
     }))} />
@@ -18,12 +20,27 @@ export function EventTable({ caption, events }: { caption: string; events: Event
 
 export function EventsScreen() {
   const { answer, refusal } = useAnswer("events", (api) => api.getEvents({}));
+  const { run } = useStore();
+  const [more, setMore] = useState<{ events: EventLine[]; nextCursor: string | null } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   if (!answer) return <Waiting refusal={refusal} />;
+  const nextCursor = more ? more.nextCursor : answer.nextCursor;
+  const showMore = async (after: string) => {
+    setBusy(true);
+    setProblem(await run(async (api) => {
+      const next = await api.getEvents({ after });
+      setMore({ events: [...(more?.events ?? []), ...next.events], nextCursor: next.nextCursor });
+    }));
+    setBusy(false);
+  };
   return (
     <>
       <PageTitle>Events</PageTitle>
       <p className="lead">Newest first. An Event needs a real service or programme, a fixed time and a fixed place. Look out for those that have none.</p>
-      <EventTable caption="All Events, newest first" events={answer.events} />
+      <EventTable caption="All Events, newest first" events={[...answer.events, ...(more?.events ?? [])]} />
+      <Alert>{problem}</Alert>
+      {nextCursor && <div className="actions start"><Button look="line" busy={busy} onClick={() => void showMore(nextCursor)}>Show more Events</Button></div>}
     </>
   );
 }
@@ -31,7 +48,7 @@ export function EventsScreen() {
 export function EventScreen({ eventId, fromReport }: { eventId: string; fromReport: string | undefined }) {
   const { answer: event, refusal } = useAnswer(`event ${eventId}`, (api) => api.getEvent({ eventId }));
   if (!event) return <Waiting refusal={refusal} />;
-  const isOpen = (occurrence: (typeof event.occurrences)[number]) => !occurrence.isCancelled && new Date(occurrence.startsAt) > new Date();
+  const isOpen = (occurrence: (typeof event.occurrences)[number]) => !occurrence.isCancelled && new Date(occurrence.endsAt) > new Date();
   const report = fromReport ?? "";
   return (
     <>
@@ -40,10 +57,10 @@ export function EventScreen({ eventId, fromReport }: { eventId: string; fromRepo
         <dl className="facts">
           <dt>Provider</dt><dd><a href={to("login", event.provider.loginId)}>{event.provider.name}</a></dd>
           <dt>Published</dt><dd>{moment(event.publishedAt)}</dd>
-          <dt>Category</dt><dd>{event.category}</dd>
+          <dt>Category</dt><dd>{categoryName(event.category)}</dd>
           <dt>Description</dt><dd className="as-typed">{event.description}</dd>
           <dt>Who it is for</dt><dd>{event.whoIsItFor}</dd>
-          <dt>Language</dt><dd>{event.language}</dd>
+          <dt>Language</dt><dd>{languageName(event.language)}</dd>
           <dt>Price</dt><dd>{event.priceNote ?? "Free"}</dd>
           {event.notes && <><dt>Good to know</dt><dd className="as-typed">{event.notes}</dd></>}
         </dl>
@@ -53,7 +70,7 @@ export function EventScreen({ eventId, fromReport }: { eventId: string; fromRepo
       <Table caption="Dates of this Event" heads={["When", "Where", "Accepted", "Action"]} rows={event.occurrences.map((occurrence) => ({
         key: occurrence.occurrenceId,
         cells: [
-          whenText(occurrence.startsAt, occurrence.endsAt), `${occurrence.venueName}, ${occurrence.address}`, occurrence.acceptedCount,
+          whenText(occurrence.startsAt, occurrence.endsAt), `${occurrence.venueName}, ${occurrence.address ?? "place set with a pin"}`, occurrence.acceptedCount,
           occurrence.isDeleted ? "Deleted by an Admin" : occurrence.isCancelled ? "Cancelled by the Provider" : !isOpen(occurrence) ? "Over"
             : <a href={to("delete", "occurrence", eventId, occurrence.occurrenceId, report)}>Delete only this date …<span className="unseen"> {shortDay(dayOf(occurrence.startsAt))}</span></a>,
         ],

@@ -1,4 +1,4 @@
-// What the Admin Console needs from the server. The server has none of it yet, so every name here is a proposal.
+// What the Admin Console needs from the server. Agreed with the server on 2026-12-30, except where it says "proposal".
 //
 // These types are also the promise of what an Admin sees (SPEC.md, Moderation). They must never carry the
 // Pairing Profile, the Dating Section, gender, year of birth or the Search Area. A chat comes with a Report
@@ -6,12 +6,16 @@
 
 export const USER_REASONS = ["harassment", "fake", "underage", "spam", "other"] as const;
 export const EVENT_REASONS = ["not_an_event", "misleading", "unsafe", "illegal", "other"] as const;
+/** The only four grounds for deleting a Login (SPEC.md, Moderation). */
+export const GROUNDS = ["criminal_conduct", "under_18", "false_identity", "continued_harassment"] as const;
+export type Ground = (typeof GROUNDS)[number];
 export type ReportReason = (typeof USER_REASONS)[number] | (typeof EVENT_REASONS)[number];
 
 /** How an Admin recognises a Login in a list. */
 export interface LoginLine {
   loginId: string;
-  email: string;
+  /** null: the sign-in service does not know the Login. */
+  email: string | null;
   /** null: the Login has no User account, or the User has not given a first name yet. */
   firstName: string | null;
   providerName: string | null;
@@ -21,7 +25,7 @@ export interface EventLine {
   eventId: string;
   title: string;
   providerName: string;
-  /** Name as Users see it. */
+  /** The code, such as "going_out_social". */
   category: string;
   publishedAt: string;
   /** null: no date is left. */
@@ -32,7 +36,11 @@ export interface EventLine {
 export type Target =
   /** The names stay readable after a deletion, when there is nothing left to open. */
   | { kind: "event"; eventId: string; title: string; isDeleted: boolean }
-  | { kind: "login"; loginId: string; name: string; email: string; isDeleted: boolean };
+  /**
+   * Of a deleted Login no name is left. Its email comes from the Statement of Reasons, so it is null when
+   * the person deleted the account, or when that Statement is gone too.
+   */
+  | { kind: "login"; loginId: string; name: string | null; email: string | null; isDeleted: boolean };
 
 export interface ReportLine {
   reportId: string;
@@ -44,10 +52,21 @@ export interface ReportLine {
   resolvedAt: string | null;
 }
 
-export interface ChatMessage { from: string; isReported: boolean; sentAt: string; text: string }
+/** Written by an Admin after a Report of harassment and sent by email. Restricts nothing. */
+export interface Warning {
+  warningId: string;
+  /** The Report it was written from. null: that Report is deleted by now. */
+  reportId: string | null;
+  conduct: string; warnedAt: string; warnedBy: string;
+  /** Decided by the server; no page may name the period. */
+  keptUntil: string;
+}
+
+export interface ChatMessage { /** null: that account is deleted. */ from: string | null; isReported: boolean; sentAt: string; text: string }
 /**
- * A copy made when the Report was filed and deleted with it, because the chat itself disappears when one
- * of a Pair opts out, or 24 hours after the Event. Assumed; not decided yet.
+ * Not decided yet. The demo shows a copy of the whole chat, made when the Report was filed and deleted with
+ * it. The server keeps no copy: while the chat exists it sends the messages of the reporter and the reported
+ * person, afterwards null.
  */
 export interface NamedChat {
   kind: "event" | "pair";
@@ -61,8 +80,9 @@ export interface Report extends ReportLine {
   /** null: filed by an Admin, or the reporter deleted the account since. */
   reporter: LoginLine | null;
   adminName: string | null;
-  /** Only when a User was reported from a chat. */
   chat: NamedChat | null;
+  /** The chat the User was reported from, also when `chat` is null because it no longer exists. */
+  from: { kind: "event" | "pair"; eventTitle: string; startsAt: string } | null;
   /** The line the reporter was told. */
   outcome: string | null;
   resolvedBy: string | null;
@@ -70,12 +90,14 @@ export interface Report extends ReportLine {
   others: ReportLine[];
   /** Deletions of the same target. */
   sanctions: Sanction[];
+  /** All Warnings kept about the reported Login, newest first. Empty for an Event. */
+  warnings: Warning[];
 }
 
 export interface LoginDetails extends LoginLine {
   registeredAt: string;
   declaredAdultAt: string | null;
-  user: { firstName: string | null; photo: string | null; hasMembership: boolean } | null;
+  user: { firstName: string | null; /** The address works for 15 to 30 minutes. */ photo: { url: string } | null; hasMembership: boolean } | null;
   provider: {
     name: string; category: string; address: string; contactEmail: string; contactPhone: string | null; website: string | null;
     likeCount: number; events: EventLine[];
@@ -85,17 +107,20 @@ export interface LoginDetails extends LoginLine {
   reportsAgainst: ReportLine[];
   reportsBy: ReportLine[];
   sanctions: Sanction[];
+  /** Newest first. */
+  warnings: Warning[];
 }
 
 export interface EventDetails extends EventLine {
   description: string;
   whoIsItFor: string;
+  /** Two letters, such as "de". */
   language: string;
   priceNote: string | null;
   notes: string | null;
   image: { url: string; alt: string } | null;
   provider: { loginId: string; name: string };
-  occurrences: { occurrenceId: string; startsAt: string; endsAt: string; venueName: string; address: string; acceptedCount: number; isCancelled: boolean; isDeleted: boolean }[];
+  occurrences: { occurrenceId: string; startsAt: string; endsAt: string; venueName: string; /** null: the Provider set a pin. */ address: string | null; acceptedCount: number; isCancelled: boolean; isDeleted: boolean }[];
   reports: ReportLine[];
 }
 
@@ -105,8 +130,10 @@ export interface Statement { facts: string; ruleBroken: string; howToContest: st
 export interface Sanction extends Statement {
   statementId: string;
   kind: "login" | "event" | "occurrence";
+  /** Only for a Login. */
+  ground: Ground | null;
   /** The email of a Login, or the title of an Event. */
-  target: string;
+  target: string | null;
   occurrenceStartsAt: string | null;
   decidedAt: string;
   decidedBy: string;
@@ -114,34 +141,48 @@ export interface Sanction extends Statement {
   keptUntil: string | null;
 }
 
+export const MAX_OUTCOME = 500;
+/** For the description of a Report, each part of a Statement and the conduct in a Warning. */
+export const MAX_TEXT = 2_000;
+
 export interface Api {
-  /** First step. The answer opens nothing yet; it only allows the second step. */
-  signInAdmin(input: { email: string; password: string }): Promise<{ challenge: string }>;
+  // Proposal: the server has no second factor yet, so there the first step already gives the name.
+  /** First step. A `challenge` opens nothing yet; it only allows the second step. */
+  signInAdmin(input: { email: string; password: string }): Promise<{ challenge: string } | { adminName: string }>;
   confirmSecondFactor(input: { challenge: string; code: string }): Promise<{ adminName: string }>;
 
-  /** Open ones oldest first, resolved ones newest first. */
+  /** All open ones, oldest first, and the 200 resolved last, newest first. */
   getReports(input: {}): Promise<{ open: ReportLine[]; resolved: ReportLine[] }>;
   getReport(input: { reportId: string }): Promise<Report>;
   fileReport(input: { target: { eventId: string } | { loginId: string }; reason: ReportReason; description: string; inGoodFaith: true }): Promise<{ reportId: string }>;
   /** Closes the Report and tells the reporter this one line. Does nothing to the target. */
   resolveReport(input: { reportId: string; outcome: string }): Promise<{}>;
 
-  /** Newest first. */
-  getEvents(input: {}): Promise<{ events: EventLine[] }>;
+  /** Refused unless the Report is open, is about a Login and has the reason "harassment", and once per Report (already_warned). The server sends the email. */
+  warnLogin(input: { reportId: string; conduct: string }): Promise<{}>;
+
+  /** Newest first, in pages. */
+  getEvents(input: { pageSize?: number; after?: string }): Promise<{ events: EventLine[]; nextCursor: string | null }>;
   getEvent(input: { eventId: string }): Promise<EventDetails>;
   getLogin(input: { loginId: string }): Promise<LoginDetails>;
-  /** By part of an email address, a first name or an Event title. */
+  /** By part of an email address, a first name or an Event title. At most 50 of each. */
   find(input: { text: string }): Promise<{ logins: LoginLine[]; events: EventLine[] }>;
 
-  deleteLogin(input: { loginId: string; statement: Statement }): Promise<{}>;
+  /** "continued_harassment" is refused with warning_missing when no Warning is kept, and with report_missing when no harassment was reported after it. */
+  deleteLogin(input: { loginId: string; ground: Ground; statement: Statement }): Promise<{}>;
   deleteEvent(input: { eventId: string; statement: Statement }): Promise<{}>;
   deleteOccurrence(input: { occurrenceId: string; statement: Statement }): Promise<{}>;
   /** Newest first. */
   getSanctions(input: {}): Promise<{ sanctions: Sanction[] }>;
 
+  // Proposal: not on the server yet.
   getLaunchPhase(input: {}): Promise<{ isOn: boolean; changedAt: string | null; changedBy: string | null }>;
   setLaunchPhase(input: { isOn: boolean }): Promise<{}>;
 }
+
+/** "Continues after a Warning": someone, a User or an Admin, reported harassment by this Login after a Warning that is still kept. */
+export const harassmentContinued = ({ warnings, reportsAgainst }: Pick<LoginDetails, "warnings" | "reportsAgainst">) =>
+  reportsAgainst.some(({ target, reason, filedAt }) => target.kind === "login" && reason === "harassment" && warnings.some(({ warnedAt }) => new Date(filedAt) > new Date(warnedAt)));
 
 /** A refusal with a text for the Admin, like the server's CoreError. */
 export class ApiError extends Error {

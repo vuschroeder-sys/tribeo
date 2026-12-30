@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CONTEST, DEMO_ADMIN, sixMonthsAfter } from "../src/data/demo-data.ts";
+import { DEMO_ADMIN } from "../src/data/demo-data.ts";
 import { createDemoApi } from "../src/data/demo.ts";
+import { sixMonthsAfter } from "../src/dates.ts";
+import { CONTEST } from "../src/lists.ts";
 
+/** The first step of the demo always asks for the second. */
+const firstStep = async (api: ReturnType<typeof createDemoApi>) => {
+  const answer = await api.signInAdmin(DEMO_ADMIN);
+  assert.ok("challenge" in answer);
+  return answer;
+};
 const signedIn = async () => {
   const api = createDemoApi(0);
-  const { challenge } = await api.signInAdmin(DEMO_ADMIN);
+  const { challenge } = await firstStep(api);
   await api.confirmSecondFactor({ challenge, code: DEMO_ADMIN.code });
   return api;
 };
@@ -16,7 +24,7 @@ test("the password alone opens nothing, and neither does a wrong code", async ()
   const api = createDemoApi(0);
   await assert.rejects(api.getReports({}), { reason: "not_signed_in" });
   await assert.rejects(api.confirmSecondFactor({ challenge: "", code: DEMO_ADMIN.code }), { reason: "not_signed_in" });
-  const { challenge } = await api.signInAdmin(DEMO_ADMIN);
+  const { challenge } = await firstStep(api);
   await assert.rejects(api.getReports({}), { reason: "not_signed_in" });
   await assert.rejects(api.confirmSecondFactor({ challenge, code: "000000" }), { reason: "wrong_code" });
   await assert.rejects(api.getReports({}), { reason: "not_signed_in" });
@@ -45,7 +53,7 @@ test("nothing is deleted without a complete Statement of Reasons", async () => {
   const api = await signedIn();
   for (const missing of ["facts", "ruleBroken", "howToContest"]) {
     const incomplete = { ...statement, [missing]: "  " };
-    await assert.rejects(api.deleteLogin({ loginId: "login-tobias", statement: incomplete }), { reason: "statement_incomplete" });
+    await assert.rejects(api.deleteLogin({ loginId: "login-tobias", ground: "criminal_conduct", statement: incomplete }), { reason: "statement_incomplete" });
     await assert.rejects(api.deleteEvent({ eventId: "reich", statement: incomplete }), { reason: "statement_incomplete" });
     await assert.rejects(api.deleteOccurrence({ occurrenceId: "reich-1", statement: incomplete }), { reason: "statement_incomplete" });
   }
@@ -56,7 +64,7 @@ test("nothing is deleted without a complete Statement of Reasons", async () => {
 
 test("deleting a Login takes its Events along, keeps the Statement for six months and closes no Report", async () => {
   const api = await signedIn();
-  await api.deleteLogin({ loginId: "login-kofi", statement });
+  await api.deleteLogin({ loginId: "login-kofi", ground: "criminal_conduct", statement });
   await assert.rejects(api.getLogin({ loginId: "login-kofi" }), { reason: "not_found" });
   await assert.rejects(api.getEvent({ eventId: "kickerabend" }), { reason: "not_found" });
   const [latest] = (await api.getSanctions({})).sanctions;
@@ -68,10 +76,63 @@ test("deleting a Login takes its Events along, keeps the Statement for six month
 
 test("messages of a deleted Login stay without the name, and the Report stays open", async () => {
   const api = await signedIn();
-  await api.deleteLogin({ loginId: "login-tobias", statement });
+  await api.deleteLogin({ loginId: "login-tobias", ground: "criminal_conduct", statement });
   const { chat, target, resolvedAt, sanctions } = await api.getReport({ reportId: "r-102" });
-  assert.deepEqual([...new Set(chat!.messages.map(({ from }) => from))], ["Deleted User", "Mara"]);
+  assert.deepEqual([...new Set(chat!.messages.map(({ from }) => from))], [null, "Mara"]);
   assert.deepEqual([target.isDeleted, resolvedAt, sanctions.length], [true, null, 1]);
+});
+
+test("harassment is a ground only after a Warning and a later Report of it; the other grounds need none", async () => {
+  const api = await signedIn();
+  const tobias = { loginId: "login-tobias", ground: "continued_harassment", statement } as const;
+  await assert.rejects(api.deleteLogin(tobias), { reason: "warning_missing" });
+  assert.ok(await api.getLogin({ loginId: "login-tobias" }));
+  await api.warnLogin({ reportId: "r-102", conduct: " Threats " });
+  const report = await api.getReport({ reportId: "r-102" });
+  assert.deepEqual([report.warnings.map(({ conduct }) => conduct), report.resolvedAt, report.sanctions.length], [["Threats"], null, 0]);
+  assert.deepEqual((await api.getLogin({ loginId: "login-tobias" })).warnings, report.warnings);
+  await assert.rejects(api.warnLogin({ reportId: "r-102", conduct: "Again" }), { reason: "already_warned" });
+  await assert.rejects(api.deleteLogin(tobias), { reason: "report_missing" });
+  await new Promise((done) => setTimeout(done, 5)); // so that the next Report is later than the Warning
+  const target = { loginId: "login-tobias" };
+  await api.fileReport({ target, reason: "spam", description: "Sells things", inGoodFaith: true });
+  await assert.rejects(api.deleteLogin(tobias), { reason: "report_missing" });
+  await api.fileReport({ target, reason: "harassment", description: "He did it again", inGoodFaith: true });
+  await api.deleteLogin(tobias);
+  assert.equal((await api.getSanctions({})).sanctions[0]!.ground, "continued_harassment");
+  for (const [loginId, ground] of [["login-jonas", "under_18"], ["login-samir", "false_identity"]] as const) await api.deleteLogin({ loginId, ground, statement });
+});
+
+test("a Warning needs an open Report of harassment about a Login, and a text", async () => {
+  const api = await signedIn();
+  const conduct = "Insults";
+  await assert.rejects(api.warnLogin({ reportId: "r-104", conduct }), { reason: "not_harassment" });
+  await assert.rejects(api.warnLogin({ reportId: "r-101", conduct }), { reason: "not_harassment" });
+  await assert.rejects(api.warnLogin({ reportId: "r-86", conduct }), { reason: "already_resolved" });
+  await assert.rejects(api.warnLogin({ reportId: "r-102", conduct: " " }), { reason: "conduct_missing" });
+  await assert.rejects(api.warnLogin({ reportId: "r-102", conduct: "x".repeat(2_001) }), { reason: "too_long" });
+  assert.deepEqual((await api.getReport({ reportId: "r-102" })).warnings, []);
+});
+
+test("after a deletion no name is left, and the email only when an Admin deleted the Login", async () => {
+  const api = await signedIn();
+  await api.deleteLogin({ loginId: "login-tobias", ground: "criminal_conduct", statement });
+  const targetOf = async (reportId: string) => (await api.getReport({ reportId })).target;
+  assert.deepEqual(await targetOf("r-102"), { kind: "login", loginId: "login-tobias", name: null, email: "tobias@made-up.example", isDeleted: true });
+  assert.deepEqual(await targetOf("r-88"), { kind: "login", loginId: "login-left", name: null, email: null, isDeleted: true });
+});
+
+test("Events come in pages without gaps or repeats", async () => {
+  const api = await signedIn();
+  const all = (await api.getEvents({})).events.map(({ eventId }) => eventId);
+  const paged: string[] = [];
+  let after: string | null = null;
+  do {
+    const page: Awaited<ReturnType<typeof api.getEvents>> = await api.getEvents({ pageSize: 2, ...(after && { after }) });
+    paged.push(...page.events.map(({ eventId }) => eventId));
+    after = page.nextCursor;
+  } while (after);
+  assert.deepEqual(paged, all);
 });
 
 test("deleting one Occurrence leaves the others; it cannot be deleted twice", async () => {

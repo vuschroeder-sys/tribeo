@@ -26,7 +26,7 @@ export default async ({ check, evaluate, goBack, has, labels, open, pickDay, sea
   await write(undefined, "abends");
   await tap("Find what fits");
   await checkAnswered("sent once", 1);
-  await check("line about the limit", () => has(/We looked at the 12 soonest Events/));
+  await check("line about the limit", () => has(/Too many Events to compare them all/));
   await goBack();
   await tap("Show Events");
   await check("back and forth without a change: answer at once", await isAnswered());

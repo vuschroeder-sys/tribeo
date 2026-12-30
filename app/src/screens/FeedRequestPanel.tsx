@@ -6,6 +6,7 @@ import { api } from "../data/index";
 import { examplesFor, type FeedRequest } from "../feedRequest";
 import { color, font, gradient, noBrowserFrame, radius } from "../theme";
 import { Icon, T } from "../ui";
+import { TEST_SERVER_NOTE } from "./AiExplanation";
 
 /** The Feed Request: the one place where a User says in words what they feel like. */
 export function FeedRequestPanel({ request, search, onExplain }: {
@@ -14,6 +15,7 @@ export function FeedRequestPanel({ request, search, onExplain }: {
   const { draft, answer, isWaiting, hasFailed } = request;
   const [hasFocus, setHasFocus] = useState(false);
   const canSend = !!draft.trim();
+  const standInNote = api.standInNote ?? (answer?.judgedBy === "stand_in" && TEST_SERVER_NOTE);
 
   return (
     <LinearGradient colors={gradient.request} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.panel}>
@@ -70,11 +72,11 @@ export function FeedRequestPanel({ request, search, onExplain }: {
           )}
         </>
       )}
-      {!!answer?.onlySoonest && <T style={[styles.small, { marginTop: 4 }]}>We looked at the {answer.onlySoonest} soonest Events.</T>}
+      {answer?.moreCandidates && <T style={[styles.small, { marginTop: 4 }]}>Too many Events to compare them all. We looked at the first ones.</T>}
       <Pressable accessibilityRole="button" accessibilityLabel="An AI reads your words. How it works" onPress={onExplain} hitSlop={8} style={styles.hint}>
         <T style={styles.small}>An AI reads your words. <T as="label" style={[styles.small, styles.link]}>How it works</T></T>
       </Pressable>
-      {!!api.standInNote && <T style={[styles.small, { fontSize: 13, lineHeight: 17 }]}>{api.standInNote}</T>}
+      {!!standInNote && <T style={[styles.small, { fontSize: 13, lineHeight: 17 }]}>{standInNote}</T>}
     </LinearGradient>
   );
 }

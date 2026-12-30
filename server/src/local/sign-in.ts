@@ -102,4 +102,19 @@ export class LocalSignIn implements SignInService {
     );
     return (rows[0]?.login_id as string | undefined) ?? null;
   }
+
+  async emailsOf(loginIds: string[]) {
+    const { rows } = await this.#pool.query("SELECT login_id, email FROM local_stand_in.accounts WHERE login_id = ANY ($1)", [loginIds]);
+    return new Map<string, string>(rows.map((row) => [row.login_id, row.email]));
+  }
+
+  async findByEmail(part: string, limit: number) {
+    const { rows } = await this.#pool.query(
+      "SELECT login_id, email FROM local_stand_in.accounts WHERE position(lower($1) IN email) > 0 ORDER BY email LIMIT $2", [part, limit]);
+    return new Map<string, string>(rows.map((row) => [row.login_id, row.email]));
+  }
+
+  async remove(loginId: string) {
+    await this.#pool.query("DELETE FROM local_stand_in.accounts WHERE login_id = $1", [loginId]);
+  }
 }

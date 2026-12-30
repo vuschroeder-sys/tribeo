@@ -4,7 +4,7 @@ import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command } from "../core/operation.ts";
 import { EDUCATIONS as EDUCATION_TEXTS, type PairingText, RELATIONSHIPS as RELATIONSHIP_TEXTS } from "../matching/judge.ts";
-import { endPairs, ofUser } from "./pairs.ts";
+import { deleteJudgments, endPairs, lockIntents, ofUser } from "./pairs.ts";
 import { DATING_CONSENT_VERSIONS, GENDERS, text } from "./values.ts";
 
 /** What the database and the app call each choice, and what the judge reads. */
@@ -21,7 +21,7 @@ const keys = <T extends object>(list: T) => Object.keys(list) as [keyof T & stri
 const oneOrMore = <T extends string>(list: readonly [T, ...T[]]) => z.array(z.enum(list)).transform((chosen) => [...new Set(chosen)]);
 /**
  * How far apart both ends of a wish must be at least. Very exact wishes tell the User something about
- * whoever is found. 0 sets no limit: the user has not decided yet. One open end counts as wide enough.
+ * whoever is found. The user decided on 2026-12-30 to set no limit: 0. One open end would count as wide enough.
  */
 const NARROWEST_AGE = 0;
 const NARROWEST_HEIGHT_CM = 0;
@@ -136,13 +136,14 @@ export const withdrawDatingConsent = command({
   run: ({ transaction, userId, now }): Promise<{}> => transaction(async (db) => {
     await lockUser(db, userId);
     // The cycle that makes Pairs holds the same locks, so none can be made in between.
-    await db.query("SELECT 1 FROM tribeo.accepted_events WHERE user_id = $1 ORDER BY id FOR UPDATE", [userId]);
+    const { rows: accepted } = await db.query("SELECT id FROM tribeo.accepted_events WHERE user_id = $1 ORDER BY id FOR UPDATE", [userId]);
     await db.query(
       "UPDATE tribeo.consents SET withdrawn_at = $2 WHERE user_id = $1 AND purpose = 'dating' AND withdrawn_at IS NULL", [userId, now]);
     await endPairs(db, now, `p.intent = 'dating' AND ${ofUser("$1")}`, [userId]);
+    await lockIntents(db, accepted.map(({ id }) => id));
     await db.query("DELETE FROM tribeo.dating_sections WHERE user_id = $1", [userId]);
     // After the Dating Section: a cycle saves answers only while it holds a lock on that.
-    await db.query("DELETE FROM tribeo.pair_judgments WHERE intent = 'dating' AND $1 IN (user_id, candidate_id)", [userId]);
+    await deleteJudgments(db, userId, "dating");
     await db.query(
       `DELETE FROM tribeo.intents i USING tribeo.accepted_events a
        WHERE a.id = i.accepted_event_id AND a.user_id = $1 AND i.intent = 'dating'`,

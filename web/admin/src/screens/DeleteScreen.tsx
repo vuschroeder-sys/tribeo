@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { type Api, type Ground, GROUNDS, harassmentContinued, MAX_TEXT, type Statement, type Warning } from "../data/api.ts";
+import { type Api, type Ground, GROUNDS, MAX_TEXT, type Report, reportsAfterWarning, type Statement, type Warning } from "../data/api.ts";
 import { CONTEST, count, groundName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
@@ -18,8 +18,10 @@ interface Plan {
   email: string | null;
   /** Only for a Login: harassment is a ground only after one of them. */
   warnings: Warning[];
-  /** Harassment was reported after a Warning. */
-  hasContinued: boolean;
+  /** Harassment reported after a Warning, newest first. */
+  later: Report[];
+  /** Open Reports whose chat goes with the deletion. */
+  openChatReports: number;
   back: { href: string; label: string };
   done: string;
   /** `ground` is only null when no Login is deleted. */
@@ -31,13 +33,14 @@ const told = (accepted: number) => (accepted ? `${count(accepted, "acceptance")}
 async function planFor(api: Api, kind: string, id: string, occurrenceId: string | undefined): Promise<Plan | null> {
   if (kind === "login") {
     const { email, firstName, providerName, user, provider, upcoming, warnings, reportsAgainst } = await api.getLogin({ loginId: id });
+    const later = await Promise.all(reportsAfterWarning({ warnings, reportsAgainst }).sort((a, b) => b.filedAt.localeCompare(a.filedAt)).slice(0, 5).map(({ reportId }) => api.getReport({ reportId })));
     const name = email ?? firstName ?? providerName ?? "without an email";
     return {
-      title: "Delete a Login", action: "Delete the Login", isLogin: true, email, warnings, hasContinued: harassmentContinued({ warnings, reportsAgainst }), done: `The Login ${name} is deleted.`, back: { href: to("login", id), label: name },
+      title: "Delete a Login", action: "Delete the Login", isLogin: true, email, warnings, later, openChatReports: upcoming.openChatReports, done: `The Login ${name} is deleted.`, back: { href: to("login", id), label: name },
       what: `Your Login with ${[user && "your User account", provider && "your Provider account"].filter(Boolean).join(" and ") || "everything in it"}.`,
       reader: email ? `Sent by email to ${email}, because the person can no longer sign in.` : "No email address is known, so nothing can be sent.",
       effects: [
-        `${[user && "The User account", provider && `${user ? "the" : "The"} Provider account “${provider.name}”`].filter(Boolean).join(" and ") || "The Login"} will be gone, with everything in it.`,
+        `${[user && "The User account", provider && `${user ? "the" : "The"} Provider account “${provider.name}”`].filter(Boolean).join(" and ") || "The Login"} will be gone, with everything in it. Pictures follow within about a minute.`,
         ...(provider ? [`${count(upcoming.dates, "upcoming date")} will disappear. ${told(upcoming.accepted)}`] : []),
         "Messages in chats stay, without the name.",
         "This Statement and the email address are kept for six months.",
@@ -52,7 +55,7 @@ async function planFor(api: Api, kind: string, id: string, occurrenceId: string 
   const reader = `Shown to ${event.provider.name} in the Provider Dashboard. No email is sent.`;
   if (kind === "event") {
     return {
-      title: "Delete an Event", action: "Delete the Event", isLogin: false, email: null, warnings: [], hasContinued: false, done: `The Event “${event.title}” is deleted.`, back, reader, what: `The whole Event “${event.title}”.`,
+      title: "Delete an Event", action: "Delete the Event", isLogin: false, email: null, warnings: [], later: [], openChatReports: upcoming.reduce((sum, one) => sum + one.openChatReports, 0), done: `The Event “${event.title}” is deleted.`, back, reader, what: `The whole Event “${event.title}”.`,
       effects: [`The Event will be gone, with ${count(upcoming.length, "upcoming date")}. ${told(upcoming.reduce((sum, { acceptedCount }) => sum + acceptedCount, 0))}`, "The Provider keeps the account and the other Events."],
       run: (open, statement) => open.deleteEvent({ eventId: id, statement }),
     };
@@ -60,7 +63,7 @@ async function planFor(api: Api, kind: string, id: string, occurrenceId: string 
   const occurrence = upcoming.find((other) => other.occurrenceId === occurrenceId);
   if (kind !== "occurrence" || !occurrence) return null;
   return {
-    title: "Delete one date", action: "Delete this date", isLogin: false, email: null, warnings: [], hasContinued: false, done: `${moment(occurrence.startsAt)} of “${event.title}” is deleted.`, back, reader, what: `Only the date ${moment(occurrence.startsAt)} of “${event.title}”. The other dates stay.`,
+    title: "Delete one date", action: "Delete this date", isLogin: false, email: null, warnings: [], later: [], openChatReports: occurrence.openChatReports, done: `${moment(occurrence.startsAt)} of “${event.title}” is deleted.`, back, reader, what: `Only the date ${moment(occurrence.startsAt)} of “${event.title}”. The other dates stay.`,
     effects: [`Only ${moment(occurrence.startsAt)} will be gone. ${told(occurrence.acceptedCount)}`, `${count(upcoming.length - 1, "other upcoming date")} will stay.`],
     run: (open, statement) => open.deleteOccurrence({ occurrenceId: occurrence.occurrenceId, statement }),
   };
@@ -121,9 +124,15 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
         <h2>What will happen</h2>
         <ul>{plan.effects.map((effect) => <li key={effect}>{effect}</li>)}</ul>
       </section>
+      {plan.openChatReports > 0 && (
+        <p className="note">
+          <strong>{count(plan.openChatReports, "open Report")} {plan.openChatReports === 1 ? "names" : "name"} a chat that will be gone.</strong> Read and decide {plan.openChatReports === 1 ? "it" : "them"} first.
+          {reportId && ` The Report you came from may be ${plan.openChatReports === 1 ? "this one" : "one of them"}.`} You find open Reports under <a href={to("reports")}>Reports</a>.
+        </p>
+      )}
       <div className="two">
         <form ref={form} noValidate onSubmit={(event) => { event.preventDefault(); check(); }}>
-          {plan.isLogin && <GroundField ground={ground} warnings={plan.warnings} hasContinued={plan.hasContinued} problem={problems.ground} onGround={(value) => { setGround(value); setProblems({ ...problems, ground: undefined }); }} />}
+          {plan.isLogin && <GroundField ground={ground} warnings={plan.warnings} later={plan.later} problem={problems.ground} onGround={(value) => { setGround(value); setProblems({ ...problems, ground: undefined }); }} />}
           <h2>Statement of Reasons</h2>
           <p className="hint">Nothing can be deleted without it. Write so that the person understands it without knowing Tribeo from the inside. Never name who reported it.</p>
           <TextField label="What did you find?" rows={5} maxLetters={MAX_TEXT} hint="The facts: what happened, where and when" problem={problems.facts} value={statement.facts} onText={change("facts")} />
@@ -149,7 +158,8 @@ function DeleteForm({ plan, reportId }: { plan: Plan; reportId: string | undefin
   );
 }
 
-function GroundField({ ground, warnings, hasContinued, problem, onGround }: { ground: Ground | null; warnings: Warning[]; hasContinued: boolean; problem: string | undefined; onGround: (ground: Ground) => void }) {
+function GroundField({ ground, warnings, later, problem, onGround }: { ground: Ground | null; warnings: Warning[]; later: Report[]; problem: string | undefined; onGround: (ground: Ground) => void }) {
+  const hasContinued = later.length > 0;
   return (
     <>
       <h2 id="ground">Ground</h2>
@@ -166,6 +176,17 @@ function GroundField({ ground, warnings, hasContinued, problem, onGround }: { gr
           </label>
         ))}
         {warnings.length > 0 && (ground === "continued_harassment" || !hasContinued) && <WarningList warnings={warnings} />}
+        {hasContinued && ground === "continued_harassment" && (
+          <ul className="warnings">
+            {later.map((report) => (
+              <li key={report.reportId}>
+                <p className="from"><strong>Reported again {moment(report.filedAt)}</strong>{report.filedByAdmin && ", by an Admin"}. {report.resolvedAt ? `Closed ${moment(report.resolvedAt)}.` : "Still open."}</p>
+                <p className="as-typed">{report.description}</p>
+                {report.outcome && <p>Outcome: <strong>{report.outcome}</strong></p>}
+              </li>
+            ))}
+          </ul>
+        )}
         {problem && <p className="problem" id="ground-problem">{problem}</p>}
       </fieldset>
     </>

@@ -1,12 +1,12 @@
 import { useState } from "react";
-import type { EventTexts, MyProvider, TimeAndPlace } from "./data/api.ts";
+import type { EventFacts, EventImage, MyProvider, TimeAndPlace } from "./data/api.ts";
 import { TOWN } from "./data/demo-geocoder.ts";
 import { endDay, type EventDraft, type TextsDraft } from "./data/draft.ts";
 import { addDays, berlinMoment, timeOf, today, whenText } from "./dates.ts";
 import { agesText, categoryLook, drawingOf, languageName } from "./lists.ts";
 import { DateTile, Icon, useWide } from "./ui.tsx";
 
-type Shown = Omit<EventTexts, "category" | "capacity" | "openToGender"> & Omit<TimeAndPlace, "location"> & { category: EventTexts["category"] | null; address: string | null };
+type Shown = Omit<EventFacts, "category" | "capacity" | "openToGender"> & Omit<TimeAndPlace, "location"> & { category: EventFacts["category"] | null; image: EventImage | null; address: string | null };
 
 /** Fills what is still missing with a stand-in, so that the preview always looks like an Event. */
 export function shownFrom(draft: TextsDraft & Partial<EventDraft>, known?: Omit<TimeAndPlace, "location"> & { address: string | null }): Shown {

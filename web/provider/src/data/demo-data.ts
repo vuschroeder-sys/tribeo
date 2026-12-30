@@ -21,7 +21,7 @@ export const newProvider = (): MyProvider => ({
   contactEmail: NEW_PROVIDER_LOGIN.email, contactPhone: null, website: null, likeCount: 0, rating: null,
 });
 
-interface Date_ { inDays: number; accepted: number; guests?: number; full?: boolean; cancelled?: boolean; at?: { venueName: string; address: string } }
+interface Date_ { inDays: number; accepted: number; guests?: number; full?: boolean; cancelled?: boolean; deleted?: boolean; at?: { venueName: string; address: string } }
 
 const occurrences = (eventId: string, from: string, to: string, dates: Date_[], howToFindUs: string | null = null): Occurrence[] => dates.map((date, index) => {
   const day = addDays(today(), date.inDays);
@@ -29,7 +29,7 @@ const occurrences = (eventId: string, from: string, to: string, dates: Date_[], 
     occurrenceId: `${eventId}-${index + 1}`,
     startsAt: berlinMoment(day, from).toISOString(), endsAt: berlinMoment(to <= from ? addDays(day, 1) : day, to).toISOString(),
     ...HOME, ...date.at, howToFindUs, townName: TOWN.name, ...positionOf(date.at?.address ?? HOME.address),
-    acceptedCount: date.accepted, placesTaken: date.accepted + (date.guests ?? 0), isFull: date.full ?? false, isCancelled: date.cancelled ?? false, wasMoved: false,
+    acceptedCount: date.accepted, placesTaken: date.accepted + (date.guests ?? 0), isFull: date.full ?? false, isCancelled: date.cancelled ?? date.deleted ?? false, isDeleted: date.deleted ?? false, wasMoved: false,
   };
 });
 
@@ -62,7 +62,7 @@ export const demoEvents = (): MyEvent[] => [
     whoIsItFor: "For everybody with some English", language: "en", minAge: 16,
     image: { url: "/photos/coffee.jpg", alt: "Drei Hände stoßen mit Kaffeetassen an" }, rhythm: "weekly", likeCount: 41,
     occurrences: occurrences("language-table", "18:30", "20:00", [
-      { inDays: -7, accepted: 12 }, { inDays: 7, accepted: 11 }, { inDays: 14, accepted: 5 }, { inDays: 21, accepted: 2 },
+      { inDays: -7, accepted: 12 }, { inDays: 7, accepted: 11 }, { inDays: 14, accepted: 5 }, { inDays: 21, accepted: 2 }, { inDays: 28, accepted: 0, deleted: true },
     ]),
   },
   {

@@ -9,6 +9,7 @@ export const mainOccurrence = (event: MyEvent): Occurrence =>
 
 export const stateOf = (occurrence: Occurrence): string | null => {
   if (occurrence.wasMoved) return "Changed";
+  if (occurrence.isDeleted) return "Deleted by Tribeo";
   if (occurrence.isCancelled) return "Cancelled";
   if (new Date(occurrence.endsAt) < new Date()) return "Over";
   if (!isUpcoming(occurrence)) return "On now";

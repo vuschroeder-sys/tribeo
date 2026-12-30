@@ -44,7 +44,10 @@ test("no answer carries the matching parts of a Profile, and a chat only comes w
   const forbidden = /gender|birth|radius|searcharea|town|pairing|dating|intent|consent|height|physique|relationship|interests|job|industry|education|wished|languages/i;
   assert.deepEqual(keysIn([reports, rest]).filter((key) => forbidden.test(key)), []);
   assert.ok(keysIn(reports).includes("messages"));
-  assert.deepEqual(keysIn(rest).filter((key) => /messages|chat/i.test(key)), []);
+  // Outside of a Report only how many Reports name a chat, never the chat.
+  assert.deepEqual([...new Set(keysIn(rest).filter((key) => /messages|chat/i.test(key)))], ["openChatReports"]);
+  const counts = [...events.map(({ eventId }) => api.getEvent({ eventId }).then(({ occurrences }) => occurrences)), ...logins.map(({ loginId }) => api.getLogin({ loginId }).then(({ upcoming }) => [upcoming]))];
+  assert.ok((await Promise.all(counts)).flat().every(({ openChatReports }) => typeof openChatReports === "number"));
   // A Report about an Event names no chat.
   assert.ok(reports.every(({ target, chat }) => target.kind === "login" || chat === null));
 });
@@ -120,6 +123,17 @@ test("after a deletion no name is left, and the email only when an Admin deleted
   const targetOf = async (reportId: string) => (await api.getReport({ reportId })).target;
   assert.deepEqual(await targetOf("r-102"), { kind: "login", loginId: "login-tobias", name: null, email: "tobias@made-up.example", isDeleted: true });
   assert.deepEqual(await targetOf("r-88"), { kind: "login", loginId: "login-left", name: null, email: null, isDeleted: true });
+});
+
+test("a deletion says how many open Reports lose their chat", async () => {
+  const api = await signedIn();
+  const datesOf = async (eventId: string) => (await api.getEvent({ eventId })).occurrences.map(({ openChatReports }) => openChatReports);
+  const ofLogin = async (loginId: string) => (await api.getLogin({ loginId })).upcoming.openChatReports;
+  assert.deepEqual(await datesOf("spieleabend"), [0, 2, 0, 0]);
+  // The café by its Events, Tobias by the Pair, Jonas not at all: a group chat goes on without him.
+  assert.deepEqual([await ofLogin("login-zwoelfbohnen"), await ofLogin("login-tobias"), await ofLogin("login-jonas")], [3, 1, 0]);
+  await api.resolveReport({ reportId: "r-102", outcome: "Done" });
+  assert.deepEqual([await datesOf("spieleabend"), await ofLogin("login-tobias")], [[0, 1, 0, 0], 0]);
 });
 
 test("Events come in pages without gaps or repeats", async () => {

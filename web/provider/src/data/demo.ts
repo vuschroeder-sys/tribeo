@@ -1,5 +1,5 @@
 import { berlinMoment, dayOf, timeOf, addDays, daysBetween } from "../dates.ts";
-import { type Api, ApiError, type Location, type MyEvent, type MyProvider, type Occurrence, type StatementOfReasons, type TimeAndPlace } from "./api.ts";
+import { type Api, ApiError, type EventChanges, type EventImage, type Location, type MyEvent, type MyProvider, type Occurrence, type OccurrenceChange, type StatementOfReasons } from "./api.ts";
 import { DEMO_LOGIN, demoEvents, demoProvider, demoStatements, NEW_PROVIDER_LOGIN, newProvider } from "./demo-data.ts";
 import { positionOf, TOWN } from "./demo-geocoder.ts";
 import { daysOf } from "./recurrence.ts";
@@ -42,9 +42,18 @@ export function createDemoApi(pause = 120): Api {
     if (/unbekannt/i.test(location.address)) throw new ApiError("address_not_found", "This address was not found. Please check it, or set a pin instead.");
     return { address: location.address, townName: TOWN.name, ...positionOf(location.address) };
   };
-  const checkChange = (change: { occurrenceId: string } & TimeAndPlace) => {
+  /** The demo keeps a picture as an address that contains the file. The first letters of the Base64 tell its type. */
+  const store = (image: EventChanges["image"], old: EventImage | null): EventImage | null => {
+    if (!image) return null;
+    if ("data" in image) return { alt: image.alt, url: `data:image/${image.data.startsWith("iVBOR") ? "png" : image.data.startsWith("UklGR") ? "webp" : "jpeg"};base64,${image.data}` };
+    if (!old) throw new ApiError("image_missing", "There is no stored picture. Please choose one again.");
+    return { url: old.url, alt: image.alt };
+  };
+  const checkChange = (change: OccurrenceChange) => {
     const { occurrence } = upcomingWith(change.occurrenceId);
-    const place = findPlace(change.location);
+    const { address, townName, latitude, longitude } = occurrence;
+    // An address that was not touched keeps its position.
+    const place = "address" in change.location && change.location.address === address ? { address, townName, latitude, longitude } : findPlace(change.location);
     const moves = place.latitude !== occurrence.latitude || place.longitude !== occurrence.longitude
       || Date.parse(change.startsAt) !== Date.parse(occurrence.startsAt) || Date.parse(change.endsAt) !== Date.parse(occurrence.endsAt);
     return { occurrence, change, place, moves };
@@ -73,7 +82,7 @@ export function createDemoApi(pause = 120): Api {
       provider = { ...details, providerId: newId("provider"), likeCount: 0, rating: null };
       return { providerId: provider.providerId };
     },
-    async publishEvent({ recurrence, startsAt, endsAt, venueName, howToFindUs, location, ...texts }) {
+    async publishEvent({ recurrence, startsAt, endsAt, venueName, howToFindUs, location, image, ...texts }) {
       const place = findPlace(location);
       const eventId = newId("event");
       const firstDay = dayOf(startsAt);
@@ -82,9 +91,9 @@ export function createDemoApi(pause = 120): Api {
       const occurrences = days.map((day): Occurrence => ({
         occurrenceId: newId("occurrence"), venueName, howToFindUs, ...place,
         startsAt: berlinMoment(day, timeOf(startsAt)).toISOString(), endsAt: berlinMoment(addDays(day, nights), timeOf(endsAt)).toISOString(),
-        acceptedCount: 0, placesTaken: 0, isFull: false, isCancelled: false, wasMoved: false,
+        acceptedCount: 0, placesTaken: 0, isFull: false, isCancelled: false, isDeleted: false, wasMoved: false,
       }));
-      events = [...events, { ...texts, eventId, rhythm: recurrence?.rhythm ?? null, likeCount: 0, occurrences }];
+      events = [...events, { ...texts, image: store(image, null), eventId, rhythm: recurrence?.rhythm ?? null, likeCount: 0, occurrences }];
       const { townName, latitude, longitude } = place;
       return { eventId, occurrenceId: occurrences[0]!.occurrenceId, townName, latitude, longitude };
     },
@@ -93,14 +102,15 @@ export function createDemoApi(pause = 120): Api {
     async updateProvider(details) { if (provider) provider = { ...provider, ...details }; return {}; },
     async deleteProvider() { [provider, events, statements, signedIn] = [null, [], [], false]; return {}; },
     async getMyEvents() { return { events }; },
-    async updateEvent({ eventId, ...texts }) {
-      const { occurrences } = eventWith(eventId);
+    async updateEvent({ eventId, image, ...texts }) {
+      const { occurrences, image: old } = eventWith(eventId);
+      const picture = store(image, old);
       const { capacity } = texts;
       if (capacity !== null && occurrences.some((occurrence) => isUpcoming(occurrence) && occurrence.placesTaken > capacity)) {
         throw new ApiError("capacity_below_taken", "More places than this are already taken.");
       }
       events = events.map((event) => (event.eventId !== eventId ? event : {
-        ...event, ...texts,
+        ...event, ...texts, image: picture,
         occurrences: occurrences.map((occurrence) => (isUpcoming(occurrence) ? { ...occurrence, isFull: capacity !== null && occurrence.placesTaken >= capacity } : occurrence)),
       }));
       return {};
@@ -108,18 +118,22 @@ export function createDemoApi(pause = 120): Api {
     async checkOccurrenceChanges({ changes }) {
       return { movedIds: changes.map(checkChange).filter(({ moves }) => moves).map(({ occurrence }) => occurrence.occurrenceId) };
     },
-    async updateOccurrences({ changes }) {
+    async updateOccurrences({ changes, movedIds }) {
       const checked = changes.map(checkChange);
+      const moved = new Set(checked.filter(({ moves }) => moves).map(({ occurrence }) => occurrence.occurrenceId));
+      if (moved.size !== new Set(movedIds).size || movedIds.some((id) => !moved.has(id))) {
+        throw new ApiError("moves_changed", "Nothing was changed, because this would cancel other dates than those shown to you. Please go back and continue again.");
+      }
       for (const { occurrence, change: { venueName, howToFindUs, startsAt, endsAt }, moves, place } of checked) {
         const replacement: Occurrence[] = moves
           ? [{ ...occurrence, isCancelled: true, wasMoved: true },
-            { ...place, venueName, howToFindUs, startsAt, endsAt, occurrenceId: newId("occurrence"), acceptedCount: 0, placesTaken: 0, isFull: false, isCancelled: false, wasMoved: false }]
+            { ...place, venueName, howToFindUs, startsAt, endsAt, occurrenceId: newId("occurrence"), acceptedCount: 0, placesTaken: 0, isFull: false, isCancelled: false, isDeleted: false, wasMoved: false }]
           : [{ ...occurrence, ...place, venueName, howToFindUs }];
         events = events.map((event) => ({
           ...event, occurrences: event.occurrences.flatMap((old) => (old.occurrenceId === occurrence.occurrenceId ? replacement : [old])).sort(bySoonest),
         }));
       }
-      return { movedCount: checked.filter(({ moves }) => moves).length };
+      return { movedCount: moved.size };
     },
     async cancelEvent({ eventId }) {
       eventWith(eventId);

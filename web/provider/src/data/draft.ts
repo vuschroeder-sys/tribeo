@@ -1,5 +1,5 @@
 import { addDays, berlinMoment, dayOf, daysBetween, timeOf, today } from "../dates.ts";
-import type { Category, EventImage, EventTexts, MyEvent, NewEvent, Occurrence, OpenTo, Rhythm, TimeAndPlace } from "./api.ts";
+import type { Category, EventChanges, EventFacts, MyEvent, NewEvent, NewImage, Occurrence, OpenTo, Rhythm, TimeAndPlace } from "./api.ts";
 import { daysOf, MOST_DATES } from "./recurrence.ts";
 
 // The form while it is being filled in, its checks, and its way to the server's input.
@@ -13,6 +13,9 @@ export const MAX_IMAGE_PIXELS = 50_000_000;
 
 const MAX_DAYS_AHEAD = 730;
 const MAX_DAYS_LONG = 31;
+
+/** `data` is null for the picture the server already has. */
+export interface PictureDraft { url: string; alt: string; data: string | null }
 
 export interface PlaceDraft {
   venueName: string;
@@ -44,7 +47,7 @@ export interface TextsDraft {
   priceNote: string;
   capacity: string;
   notes: string;
-  image: EventImage | null;
+  image: PictureDraft | null;
 }
 
 export interface EventDraft extends TextsDraft, PlaceDraft, TimeDraft {
@@ -138,12 +141,12 @@ export const checkTexts = (draft: TextsDraft) => ({ ...checkAbout(draft), ...che
 const optional = (text: string) => text.trim() || null;
 
 /** Only for a draft without problems. */
-export const toTexts = (draft: TextsDraft): EventTexts => ({
+export const toTexts = (draft: TextsDraft): EventChanges => ({
   title: draft.title.trim(), description: draft.description.trim(), whoIsItFor: draft.whoIsItFor.trim(), category: draft.category ?? "other",
   minAge: draft.minAge, maxAge: draft.maxAge, openToGender: draft.openToGender, language: draft.language,
   isFree: draft.isFree ?? true, priceNote: draft.isFree === false ? optional(draft.priceNote) : null,
   capacity: draft.capacity.trim() ? Number(draft.capacity) : null, notes: optional(draft.notes),
-  image: draft.image && { ...draft.image, alt: draft.image.alt.trim() },
+  image: draft.image && { ...(draft.image.data !== null && { data: draft.image.data }), alt: draft.image.alt.trim() },
 });
 
 export const toTimeAndPlace = (draft: TimeDraft & PlaceDraft): TimeAndPlace => ({
@@ -155,7 +158,7 @@ export const toTimeAndPlace = (draft: TimeDraft & PlaceDraft): TimeAndPlace => (
 });
 
 /** What people who already accepted did not agree to: a possibly higher price, or an Event they may no longer be meant for. */
-export function lateChanges(old: MyEvent, next: EventTexts): string[] {
+export function lateChanges(old: MyEvent, next: EventFacts): string[] {
   const changes: string[] = [];
   // The price is free text, so any new wording may mean more money.
   if (!next.isFree && (old.isFree || old.priceNote !== next.priceNote)) changes.push(`The price: ${old.isFree ? "free" : old.priceNote} becomes ${next.priceNote}`);
@@ -166,6 +169,8 @@ export function lateChanges(old: MyEvent, next: EventTexts): string[] {
 
 export const toNewEvent = (draft: EventDraft): NewEvent => ({
   ...toTexts(draft), ...toTimeAndPlace(draft),
+  // A new Event has no stored picture, so there is always a file.
+  image: toTexts(draft).image as NewImage | null,
   recurrence: draft.repeats ? { rhythm: draft.rhythm, lastDay: draft.repeatUntil } : null,
 });
 
@@ -173,7 +178,7 @@ export const textsDraftOf = (event: MyEvent): TextsDraft => ({
   title: event.title, category: event.category, description: event.description, whoIsItFor: event.whoIsItFor,
   minAge: event.minAge, maxAge: event.maxAge, openToGender: event.openToGender, language: event.language,
   isFree: event.isFree, priceNote: event.priceNote ?? "", capacity: event.capacity?.toString() ?? "",
-  notes: event.notes ?? "", image: event.image,
+  notes: event.notes ?? "", image: event.image && { ...event.image, data: null },
 });
 
 export function timeAndPlaceDraftOf(occurrence: Occurrence): TimeDraft & PlaceDraft {

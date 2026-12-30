@@ -126,6 +126,7 @@ summary { padding: 9px 0; font-weight: 600; cursor: pointer; }
 .tick input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--bar); }
 .tick:has(:disabled) { color: var(--quiet); }
 fieldset .warnings { margin: 6px 0 0 30px; }
+form > .note { margin-top: 8px; }
 .counter { margin-top: 4px; font-size: 14.5px; color: var(--quiet); }
 .counter.over, .problem { color: #b01d10; font-weight: 700; }
 .problem { margin-top: 5px; }

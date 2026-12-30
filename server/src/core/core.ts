@@ -6,6 +6,7 @@ import { CoreError, describeError } from "./errors.ts";
 import { ACCESS, type Access, type Context, type Operation } from "./operation.ts";
 import { PhotoLinks } from "./photo-links.ts";
 import type { Email, Services } from "./services.ts";
+import { withTimeLimit } from "./time-limit.ts";
 
 type Operations = Record<string, Operation<any, any, any>>;
 export type InputOf<O> = O extends Operation<any, infer I, any> ? z.input<I> : never;
@@ -84,8 +85,9 @@ export function createCore<Ops extends Operations>(options: {
       sendEmail: (email: Email) => emails.push(email),
       transaction: <T>(action: (db: ClientBase) => Promise<T>) =>
         inTransaction(operation.kind === "query" ? "BEGIN READ ONLY" : "BEGIN", async (db) => {
-          // Again, because an outside service may have taken seconds and the account may be gone.
-          await check(db);
+          // Again, because an outside service may have taken seconds and the account may be gone. A command also
+          // holds on to its Login: deleting that waits until the command is done, and the next one is refused.
+          await check(db, operation.kind === "command");
           return action(db);
         }),
     };
@@ -100,7 +102,7 @@ export function createCore<Ops extends Operations>(options: {
     // Whoever asks from outside is told that a scheduled operation does not exist.
     if (!operation || operation.access === "schedule") throw new CoreError("not_found", "unknown_operation", "There is no such command or query.");
     const loginId = operation.access === "anyone" ? null : await verifiedLogin(services, accessToken);
-    const check = async (db: Queryable) => (loginId === null ? {} : callerFor(db, operation.access, loginId));
+    const check = async (db: Queryable, hold = false) => (loginId === null ? {} : callerFor(db, operation.access, loginId, hold));
     return { operation, loginId, check };
   }
 
@@ -144,13 +146,14 @@ async function verifiedLogin(services: Services, accessToken: string | undefined
 }
 
 /** Looks the Login up again on every call, so that a deleted Login is refused at once. */
-async function callerFor(db: Queryable, access: Access, loginId: string) {
+async function callerFor(db: Queryable, access: Access, loginId: string, hold: boolean) {
   const { rows } = await db.query(
-    `SELECT u.id AS "userId", p.id AS "providerId"
+    `SELECT u.id AS "userId", p.id AS "providerId", a.name AS "adminName"
      FROM tribeo.logins l
      LEFT JOIN tribeo.users u ON u.login_id = l.id
      LEFT JOIN tribeo.providers p ON p.login_id = l.id
-     WHERE l.id = $1`,
+     LEFT JOIN tribeo.admins a ON a.login_id = l.id
+     WHERE l.id = $1 ${hold ? "FOR KEY SHARE OF l" : ""}`,
     [loginId],
   );
   const accounts = rows[0];
@@ -165,19 +168,11 @@ async function callerFor(db: Queryable, access: Access, loginId: string) {
     }
     return { loginId, providerId: accounts.providerId };
   }
-  return { loginId };
-}
-
-async function withTimeLimit(action: () => Promise<void>, limitMs: number) {
-  let timer: NodeJS.Timeout | undefined;
-  const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new DOMException("No answer in time", "TimeoutError")), limitMs);
-  });
-  try {
-    await Promise.race([action(), limit]);
-  } finally {
-    clearTimeout(timer);
+  if (access === "admin") {
+    if (accounts.adminName === null) throw new CoreError("not_allowed", "admin_required", "This needs an Admin Login.");
+    return { loginId, adminName: accounts.adminName };
   }
+  return { loginId };
 }
 
 const notSignedIn = () => new CoreError("not_signed_in", "not_signed_in", "Please sign in.");

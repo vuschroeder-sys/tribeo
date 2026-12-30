@@ -25,7 +25,7 @@ const server = createHttpServer(core, local.images).listen(port, "localhost", ()
 // What the clock does. On Cloud Run something outside must do it, because the server sleeps there.
 let atWork: Promise<void> | undefined;
 async function doScheduled() {
-  for (const name of ["deleteOldChats", "endOverduePairs", "runPairingCycles"] as const) {
+  for (const name of ["deleteOldChats", "deleteOldRecords", "removeLeftovers", "endOverduePairs", "runPairingCycles"] as const) {
     await core.runScheduled(name).catch((error: unknown) => console.error(`${name} failed:`, describeError(error)));
   }
 }

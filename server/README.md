@@ -22,7 +22,7 @@ Every fourth User (`user4`, `user8` and so on) looks for a Pair; their portraits
 
 ## How it is built
 
-- `src/operations.ts` lists every command and query. Each says who may use it (`anyone`, `login`, `user`, `provider`, `schedule`); the core does not start if one does not.
+- `src/operations.ts` lists every command and query. Each says who may use it (`anyone`, `login`, `user`, `provider`, `admin`, `schedule`); the core does not start if one does not.
 - `src/core` runs them: access first, then the input check, then the action. An action opens short transactions itself and calls outside services only outside of them, so that a slow service never holds a database connection. In queries the transactions are read-only.
 - `src/modules` holds what they do. Who may go to which Event is one rule, `IS_ELIGIBLE` in `event-card.ts`.
 - `src/core/services.ts` describes what comes from outside companies, and `src/matching` asks the AI. `src/local` holds the stand-ins, which refuse to run unless `TRIBEO_MODE` is `local`, the database is on this computer, `NODE_ENV` is not `production` and the program is not on Cloud Run.
@@ -59,9 +59,29 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Its answers are kept in `pair_judgments` and used again until one of the two changes their text. The judge is asked about the same two at most once a day and Event; after a change they wait until then. The answers are deleted together with the chats, those for Dating as soon as one of the two takes back the consent.
 - With both Intents the best score of either comes first. Nobody has two open Pairs at one Event, and the same two never meet twice there.
 - `endOverduePairs` ends a Pair after 24 hours unless both wrote. Opting out, withdrawing, switching Pairing off and taking back the consent to dating end it at once. The other one learns only that it ended. What stays until the chats are deleted is who was paired with whom, without the Intent.
+- Wishes for age and height may be as exact as people like. The user decided this on 2026-12-30, knowing the consequence: someone who wishes exactly 43 years and 183 cm and gets a Pair knows these two things about the other person. A minimum width could be set with `NARROWEST_AGE` and `NARROWEST_HEIGHT_CM` in `src/modules/pairing-profile.ts`.
 - By default the stand-in judge compares words. The real Jev is used under the same condition as for Feed Requests.
 
+## Reports and Admins
+
+- Users report an Event, or a person from a chat they share. Nothing happens until an Admin decides, and nobody but Admins learns of a Report. The reporter reads the outcome in `getNotices`, where Users also learn that an Admin deleted an Event they had accepted. Two people of whom one reported the other are never paired again.
+- A Report from an Event Chat is also possible after leaving it. Before an Admin deletes something, `getEvent` and `getLogin` say how many open Reports name a chat that would be gone with it (`openChatReports`).
+- An Admin sees the chat a Report names only while it exists, and only what the two people concerned wrote. Whether a Report keeps a copy is not decided; `readNamedChat` in `src/modules/moderation.ts` is the one place where it would be added.
+- A Warning needs an open Report of harassment and goes out by email. Deleting a Login needs one of four grounds; continued harassment needs a Report filed after a Warning.
+- Deleting a Login, an Event or a date needs a Statement of Reasons, saved in the same step. For a Login it goes out by email; for the rest the Provider reads it with `getStatementsOfReasons`.
+- `src/modules/deletion.ts` holds what a deletion takes along. What outside services must delete, sign-in accounts and pictures, is noted in `leftovers` first, and only the clock passes it on, so a deleted sign-in account is gone within about a minute.
+- Resolved Reports, Warnings and Statements about Logins are deleted after six months (`KEPT` in `src/modules/values.ts`). For Warnings that is an assumption, and the lawyer has to confirm all three.
+- An Admin Login has no other account. `npm run create-admin -- ada@example.com "Ada Admin"` makes one and prints its password; there is no other way. The made-up data has `admin@made-up.example`.
+
 ## Before real Users
+
+- Admins sign in with a password alone. `SPEC.md` requires a second factor, a code from an authenticator app. No Admin may exist outside this computer before that works.
+- An Admin cannot change the password they were given: that needs the password reset, which does not exist yet.
+- The only sign of a cancelled Event is in `getNotices`, so people see it when they open the app. The push message in `SPEC.md` does not exist yet.
+- Warnings and Statements of Reasons are emails too, so the queue below matters for them: someone whose Login is deleted has no other way to learn why.
+- Statements about Events have no end date yet, and `SPEC.md` names none.
+- Someone who withdraws from an Event, or ends a Pair, can no longer be reported from that chat, and what they wrote there is gone.
+- Supabase writes the email address into its own audit log when an account is deleted ([source](https://github.com/supabase/auth/blob/master/internal/api/admin.go), `adminUserDelete`). Find out how long that is kept and whether it can be switched off.
 
 - Emails go out after the answer, so neither their duration nor a failure shows who is registered. But they wait only in memory, and each is given up after 10 seconds. Use a queue that survives a restart and does not depend on the finished request: on Cloud Run with request-based billing, access to the processor is ["disabled or severely limited"](https://cloud.google.com/run/docs/tips/general) once a request is answered, so emails could be delayed or lost.
 - Starting a Login takes slightly different work for known and unknown addresses. Do that after the answer as well.
@@ -71,20 +91,18 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Event images can be opened by anyone who knows their long random address. That is fine because every User may see them. Users' photos must stay in a storage only the core can read.
 - An address of a User's photo works for anyone who has it, for up to 30 minutes and only while both people are in the chat. Keep these addresses out of request logs.
 - Every copy of the server must get the same `photoSecret`. Without one, each start makes its own, and addresses made by another copy do not work.
-- On Cloud Run the server sleeps when unused, so nothing would delete old chats or find Pairs. Something outside, such as Cloud Scheduler, must start `deleteOldChats`, `endOverduePairs` and `runPairingCycles` every minute, through an entrance of its own that nobody else can use.
+- On Cloud Run the server sleeps when unused, so nothing would delete old chats or find Pairs. Something outside, such as Cloud Scheduler, must start the jobs listed in `src/main.ts` every minute, through an entrance of its own that nobody else can use.
 - There is no limit on messages per User, on acceptances per User, or on uploads per Login over time.
 - A Provider with a second Login could still accept their own Event and see who is in the chat.
 - Pairing asks the judge about the same two people at most once a day and Event, but there is no limit on what that may cost altogether.
 - Someone who opens small slow uploads again and again can still take the five places for large ones. A limit per Login over time must end that.
-- Very exact wishes for age or height tell something about whoever is found. A minimum width can be set in `src/modules/pairing-profile.ts` (`NARROWEST_AGE`, `NARROWEST_HEIGHT_CM`); none is set.
 - The questions put to the judge for Pairing are a proposal and have not been tried on Jev. The privacy notice must name the Pairing Profile as something it reads.
 - Memberships from the launch phase have no end. Before a price is switched on, they need one.
-- When an Event, a Provider, a User or a Login is deleted, its images and photos must be deleted from the storage too.
+- People cannot delete their own account yet. `eraseLogin` in `src/modules/deletion.ts` does most of it; open Reports against them must be closed as well.
 - Images and photos that nothing uses can be left over, when the server stops in the middle of saving or the database does not answer. Delete them regularly.
 - Limit how many requests one copy of the server handles at once on Cloud Run (its "concurrency" setting). Requests of up to 100 kB are read before the access token is checked, and the limit of five uploads counts per copy.
 - Images are stored as large as they were sent, and only their structure is checked, not the pixels or the inside of a colour profile, where a text could still hide. Making them smaller and writing them anew needs a package such as `sharp`.
 - The text of the dating consent is a draft (`DATING_CONSENT_VERSIONS` in `src/modules/values.ts`).
-- Deleting a Login must also delete it at the sign-in service. Otherwise the person cannot register again, which `SPEC.md` (Login Deletion) allows.
 - Addresses that were never confirmed must be deleted after a set time.
 - Supabase's public sign-up must be switched off, so that nobody can use it past the core.
 - The Supabase steps in `src/core/services.ts` have not been tried against a real project.

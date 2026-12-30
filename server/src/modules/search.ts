@@ -161,10 +161,12 @@ export const likeEvent = command({
   access: "user",
   input: z.strictObject({ eventId: z.uuid() }),
   run: ({ transaction, userId, now }, { eventId }): Promise<{}> => transaction(async (db) => {
+    // Holds the Event, so that it is not deleted before the like is saved.
+    await db.query("SELECT 1 FROM tribeo.events WHERE id = $1 FOR KEY SHARE", [eventId]);
     const { rows } = await db.query(
       `SELECT bool_or(${IS_ELIGIBLE}) AS eligible
        FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.users u ON u.id = $1
-       WHERE e.id = $2 GROUP BY e.id`,
+       WHERE e.id = $2 AND e.deleted_at IS NULL GROUP BY e.id`,
       [userId, eventId],
     );
     if (!rows[0]) throw eventNotFound();
@@ -190,7 +192,7 @@ export const likeProvider = command({
   access: "user",
   input: z.strictObject({ providerId: z.uuid() }),
   run: ({ transaction, userId, now }, { providerId }): Promise<{}> => transaction(async (db) => {
-    const provider = await db.query("SELECT 1 FROM tribeo.providers WHERE id = $1", [providerId]);
+    const provider = await db.query("SELECT 1 FROM tribeo.providers WHERE id = $1 FOR KEY SHARE", [providerId]);
     if (!provider.rowCount) throw new CoreError("not_found", "provider_not_found", "This Provider does not exist.");
     await db.query(
       "INSERT INTO tribeo.liked_providers (user_id, provider_id, liked_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
@@ -269,6 +271,12 @@ export const withdrawAcceptance = command({
     const { rows: mine } = await db.query(
       "SELECT id FROM tribeo.accepted_events WHERE user_id = $1 AND occurrence_id = $2 FOR UPDATE", [userId, occurrenceId]);
     await endPairs(db, now, `p.occurrence_id = $2 AND ${ofUser("$1")}`, [userId, occurrenceId]);
+    // The Event Chat too, before the Intents: the clock may be deleting it.
+    await db.query(
+      `SELECT 1 FROM tribeo.chats c JOIN tribeo.chat_members m ON m.chat_id = c.id
+       WHERE m.accepted_event_id = ANY ($1) ORDER BY c.id FOR KEY SHARE OF c`,
+      [mine.map(({ id }) => id)],
+    );
     await lockIntents(db, mine.map(({ id }) => id));
     // An empty message stays as a mark, so that others who are paging through the chat find their place.
     await db.query(

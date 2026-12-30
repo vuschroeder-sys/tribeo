@@ -13,10 +13,11 @@ export const NOW = new Date("2027-01-01T09:00:00Z");
 
 export async function startTribeo() {
   const name = `test_${crypto.randomUUID().replaceAll("-", "")}`;
-  const admin = new pg.Client({ connectionString: inject("databaseUrl") });
-  await admin.connect();
-  await admin.query(`CREATE DATABASE ${name}`);
-  await admin.end();
+  const maker = new pg.Client({ connectionString: inject("databaseUrl") });
+  await maker.connect();
+  await maker.query(`CREATE DATABASE ${name}`);
+  await maker.query(`ALTER DATABASE ${name} SET timezone = 'UTC'`); // as on most servers, not the time zone of this computer
+  await maker.end();
   const databaseUrl = inject("databaseUrl").replace(/\/tribeo$/, `/${name}`);
   await migrate(databaseUrl);
 
@@ -62,6 +63,13 @@ export async function startTribeo() {
     return { token, providerId };
   }
 
+  /** An Admin Login, as scripts/create-admin.ts makes it. */
+  async function admin(name = "Ada Admin") {
+    const token = await login();
+    await pool.query("INSERT INTO tribeo.admins (login_id, name) VALUES ($1, $2)", [await local.services.signIn.verify(token), name]);
+    return token;
+  }
+
   let publisher: Awaited<ReturnType<typeof provider>> | undefined;
   /** A free quiz in Hamburg on 10 January 2027 at 20:00 for everybody, unless told otherwise. */
   async function event(changes: Partial<Api["publishEvent"]["input"]> = {}, by?: { token: string }) {
@@ -77,7 +85,7 @@ export async function startTribeo() {
 
   return {
     core, pool, databaseUrl, services: local.services, images: local.images, emails, clock, townId, newAddress, tokenFrom,
-    login, user, provider, event, found,
+    login, user, provider, admin, event, found,
     stop: async () => {
       await pool.end();
       await local.stop();
@@ -101,6 +109,7 @@ export const PAIRING_PROFILE: Api["savePairingProfile"]["input"] = {
   whoAreYou: "Kim", lookingFor: "Company", notLookingFor: "", interests: "", job: "", industry: "",
   relationship: "single", hasChildren: false, education: null, wishedGenders: [], wishedAge: { min: null, max: null },
 };
+export const STATEMENT = { facts: "Sold tickets that do not exist.", ruleBroken: "Terms, section 4", howToContest: "Write to contact@tribeo.example." };
 export const DATING_SECTION: Api["saveDatingSection"]["input"] = {
   intent: "open", heightCm: 170, wishedHeightCm: { min: null, max: null }, physique: "moderate", wishedPhysiques: [],
 };

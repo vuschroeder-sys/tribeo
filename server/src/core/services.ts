@@ -33,6 +33,15 @@ export interface SignInService {
   signIn(email: string, password: string): Promise<Session | null>;
   /** The Login an access token belongs to, or null when the token is not valid. */
   verify(accessToken: string): Promise<string | null>;
+  /**
+   * For Admins: the addresses of these Logins; unknown ones are missing. With Supabase one
+   * admin.getUserById each, or one query if the core may read its table.
+   */
+  emailsOf(loginIds: string[]): Promise<Map<string, string>>;
+  /** For Admins: Logins whose address contains this text, upper or lower case. With Supabase the `filter` of admin.listUsers. */
+  findByEmail(part: string, limit: number): Promise<Map<string, string>>;
+  /** Deletes address, password and sessions, so that the person can register again. No error when there is nothing. */
+  remove(loginId: string): Promise<void>;
 }
 export interface Session {
   loginId: string;

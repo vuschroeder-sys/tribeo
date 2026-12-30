@@ -1,12 +1,15 @@
-import { findEvent } from "../server-meeting.mjs";
+import { ASK_OFTEN, findEvent } from "../server-meeting.mjs";
+
+export const edits = ASK_OFTEN;
 
 /** Reporting a person and an Event, and the notices, with the server and on a small phone. */
 export default async ({ backend, check, evaluate, fitsWidth, goBack, has, hasButton, isInView, picture, size, tap, write }) => {
   await size(360, 640);
   const event = await findEvent(backend, { without: "anyone" });
   const { occurrenceId, title } = event;
-  const [olga, ben] = await Promise.all([
+  const [olga, ben, ada] = await Promise.all([
     backend.person("Olga", { gender: "female", yearOfBirth: 1989, portrait: "lotte" }), backend.person("Ben", { gender: "male", yearOfBirth: 1990, portrait: "tobias" }),
+    backend.person("Ada", { gender: "female", yearOfBirth: 1987, portrait: "elif" }),
   ]);
   for (const { command } of [olga, ben]) {
     await command("acceptEvent", { occurrenceId, guests: [] });
@@ -69,6 +72,24 @@ export default async ({ backend, check, evaluate, fitsWidth, goBack, has, hasBut
   await check("the server has both reports", JSON.stringify(reports) === JSON.stringify([
     { reason: "misleading", description: "Die Adresse gibt es nicht." }, { reason: "harassment", description: "Er schreibt mir Drohungen." }]));
   await check("the chat stays as it is", () => hasButton("About Ben"));
+
+  // Ada wrote something and has left.
+  await ada.command("acceptEvent", { occurrenceId, guests: [] });
+  await ada.command("setIntents", { occurrenceId, intents: ["get_in_touch"], pairingOn: false });
+  const { eventChat } = await ada.query("getMeeting", { occurrenceId });
+  await ada.command("sendMessage", { chatId: eventChat.chatId, text: "Kauft meine Uhren!" });
+  await ada.command("leaveEventChat", { occurrenceId });
+  await check("her message is there", () => has(/Kauft meine Uhren/), 16_000);
+  await tap("Leave chat");
+  await check("reporting is offered while leaving, and fits", async () => await isInView("Report someone") && await fitsWidth());
+  await picture("small-leave-and-report");
+  await tap("Report someone");
+  await check("she is among them", async () => await hasButton("Report Ada") && await hasButton("Report Ben"));
+  await picture("small-report-whom");
+  await tap("Report Ada");
+  await report("Selling something", "Sie verkauft Uhren.");
+  await check("someone who left can be reported", () => has(/Thank you/i));
+  await tap("Close", { onTop: true });
   await goBack();
   await goBack();
 

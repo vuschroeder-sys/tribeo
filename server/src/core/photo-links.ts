@@ -2,12 +2,12 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 const QUARTER_HOUR = 900_000;
 
-/** Whose photo: the User's own, or that of a member of a chat, by the id they have there. */
-export const PHOTO_OF = ["user", "member"] as const;
+/** Whose photo: the User's own, that of a member of a chat by the id they have there, or that of a User an Admin looks at. */
+export const PHOTO_OF = ["user", "member", "reviewed"] as const;
 export interface PhotoLink {
   of: (typeof PHOTO_OF)[number];
   id: string;
-  /** Who may open it, by the same kind of id: another member of the chat, or the User. */
+  /** Who may open it: another member of the chat by that id, the User, or the Admin by their Login. */
   viewer: string;
   /** Which photo, so that the address does not go on to show the next one. */
   version: string;

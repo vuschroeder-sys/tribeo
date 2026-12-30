@@ -18,7 +18,7 @@ The made-up café is already filled in at the sign-in. A link below the form sho
 
 ## How it is built
 
-- `src/data/api.ts` says what the site needs from the server, and which of it the server cannot do yet. The screens know only this file.
+- `src/data/api.ts` says what the site needs from the server, and which of it the server cannot do yet. That part is agreed with the server, too. The screens know only this file.
 - `src/data/index.ts` picks who answers. Exchange one line there to use the real server instead of `demo.ts`. The town in `demo-geocoder.ts`, used by the preview and the drawn map, has to go then too.
 - `src/data/draft.ts` holds the form while it is filled in, its checks and the server's limits, and `lateChanges`: what people who already accepted did not agree to. Whether a change counts as a cancellation is decided by the server (`checkOccurrenceChanges`).
 - `src/EventFields.tsx` has the fields, shared by publishing and editing. `src/Preview.tsx` imitates the app's Event page and has to follow it when the app changes.

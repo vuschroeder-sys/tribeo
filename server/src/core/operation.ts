@@ -10,9 +10,10 @@ import type { Email, Services } from "./services.ts";
  * - login: signed in, with or without an account
  * - user: signed in and the Login owns a User account
  * - provider: signed in and the Login owns a Provider account
+ * - admin: signed in with an Admin Login
  * - schedule: nobody; only the clock, through Core.runScheduled
  */
-export const ACCESS = ["anyone", "login", "user", "provider", "schedule"] as const;
+export const ACCESS = ["anyone", "login", "user", "provider", "admin", "schedule"] as const;
 export type Access = (typeof ACCESS)[number];
 
 /** The ids the core has checked. A handler acts for these and never for an id from the input. */
@@ -21,6 +22,7 @@ type Caller = {
   login: { loginId: string };
   user: { loginId: string; userId: string };
   provider: { loginId: string; providerId: string };
+  admin: { loginId: string; adminName: string };
   schedule: {};
 };
 

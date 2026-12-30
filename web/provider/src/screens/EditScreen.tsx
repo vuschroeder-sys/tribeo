@@ -70,8 +70,9 @@ export function EditScreen({ event }: { event: MyEvent }) {
       .map((old) => ({ occurrenceId: old.occurrenceId, ...toTimeAndPlace({ ...timeAndPlaceDraftOf(old), venueName, howToFindUs }) })));
     setBusy(true);
     const problem = await run(async (api) => {
-      if (changes.length) await api.updateOccurrences({ changes });
       await api.updateEvent({ eventId: event.eventId, ...toTexts(draft) });
+      // No date may be cancelled from this page.
+      if (changes.length) await api.updateOccurrences({ changes, movedIds: [] });
     });
     setBusy(false);
     setRefusal(problem);

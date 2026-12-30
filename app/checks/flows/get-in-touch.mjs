@@ -39,6 +39,10 @@ export default async ({ check, goBack, has, hasButton, labels, picture, stored, 
 
   await tap("Leave chat");
   await picture("leave-event-chat");
+  await tap("Report someone");
+  await check("everyone in the chat can be picked", async () => (await labels("Report ")).length >= 4);
+  await tap("Close");
+  await tap("Leave chat");
   await tap("Leave");
   await check("left", () => hasButton("Join again"));
   await tap("Join again");

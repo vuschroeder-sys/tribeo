@@ -242,6 +242,14 @@ test("the judge reads the Profile's text in its own words, and nothing that name
     .toEqual([1, 2].map(() => ({ purpose: "pairing", model: "stand-in-1", failure: null })));
 });
 
+test("the User is told whether the AI or a stand-in reads the Pairing Profile", async () => {
+  const token = await tribeo.user();
+  for (const judgedBy of ["ai", "stand_in"] as const) {
+    tribeo.services.judgedBy = judgedBy;
+    expect(await tribeo.core.run("getMeetingProfile", {}, token)).toMatchObject({ judgedBy });
+  }
+});
+
 test("nobody is judged twice until one of the two texts changes", async () => {
   const { core } = tribeo;
   const { occurrenceId } = await tribeo.event();
@@ -282,6 +290,16 @@ test("a failed call is noted and tried again after ten minutes, without asking t
   expect(await cycle()).toBe(1);
   expect(asked.map(({ user }) => user)).toEqual(["Kim"]);
   expect(await bo.with()).toBe("Kim");
+});
+
+test("an Event deleted while the judge is thinking is no failure", async () => {
+  const { occurrenceId } = await tribeo.event();
+  for (const name of ["Kim", "Bo"]) await seeker(occurrenceId, name);
+  whileJudging(() => tribeo.pool.query("DELETE FROM tribeo.events"));
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await cycle()).toBe(0);
+  expect(log).not.toHaveBeenCalled();
+  log.mockRestore();
 });
 
 test("one Event whose cycle breaks does not hold up the others", async () => {
@@ -404,6 +422,40 @@ test.each<[string, (person: Awaited<ReturnType<typeof ready>>, occurrenceId: str
   } };
   expect(await cycle()).toBe(0);
   expect(await kim.with()).toBe("nobody_fits");
+});
+
+test("withdrawing the consent to dating takes Intents and answers in the same order as everybody else", async () => {
+  const { core, pool } = tribeo;
+  const [low, high] = ["00000000-0000-4000-8000-000000000001", "ffffffff-ffff-4fff-bfff-ffffffffffff"];
+  const [first, second] = [await tribeo.event(), await tribeo.event()];
+  const [kim] = [await ready(first.occurrenceId, "Kim"), await ready(first.occurrenceId, "Bo")];
+  await core.run("acceptEvent", { occurrenceId: second.occurrenceId }, kim.token);
+  // Stored in the opposite order, so that whoever does not sort begins with the wrong one.
+  const kims = "user_id = (SELECT id FROM tribeo.users WHERE first_name = 'Kim')";
+  await pool.query(`UPDATE tribeo.accepted_events SET id = $1 WHERE occurrence_id = $2 AND ${kims}`, [high, first.occurrenceId]);
+  await pool.query(`UPDATE tribeo.accepted_events SET id = $1 WHERE occurrence_id = $2 AND ${kims}`, [low, second.occurrenceId]);
+  for (const { occurrenceId } of [first, second]) await core.run("setIntents", { occurrenceId, intents: ["dating"] }, kim.token);
+
+  for (const [table, column] of [["intents", "accepted_event_id"], ["pair_judgments", "user_id"]]) {
+    const db = await pool.connect();
+    const { rows } = await db.query(`SELECT ${column} AS id FROM tribeo.${table} ORDER BY 1`);
+    expect(rows).toHaveLength(2);
+    const hold = (id: string) => db.query(`SELECT 1 FROM tribeo.${table} WHERE ${column} = $1 FOR UPDATE`, [id]);
+    await db.query("BEGIN");
+    await hold(rows[0].id);
+    const withdrawing = core.run("withdrawDatingConsent", {}, kim.token).then(() => "ok", (error: Error) => error.message);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const second = await hold(rows[1].id).then(() => "ok", (error: Error) => error.message);
+    await db.query(table === "intents" ? "ROLLBACK" : "COMMIT");
+    db.release();
+    expect([table, second, await withdrawing]).toEqual([table, "ok", "ok"]);
+    if (table === "intents") {
+      // For the second round.
+      await pool.query(
+        `INSERT INTO tribeo.pair_judgments SELECT $1, 'dating', x.id, y.id, 1, 1, 1, 1, 'm', $2, 1
+         FROM tribeo.users x JOIN tribeo.users y ON x.id <> y.id WHERE x.first_name IS NOT NULL AND y.first_name IS NOT NULL ORDER BY x.id DESC`, [first.occurrenceId, NOW]);
+    }
+  }
 });
 
 test("changing the Intents while a cycle holds one of them waits instead of getting stuck", async () => {

@@ -36,7 +36,8 @@ export function WarnScreen({ reportId }: { reportId: string }) {
       <div className="two">
         <form ref={form} noValidate onSubmit={(event) => { event.preventDefault(); check(); }}>
           <h2>Warning</h2>
-          <TextField label="What did the person do?" rows={7} maxLetters={MAX_TEXT} hint="Name the conduct, where and when. Never name who reported it." problem={problem} value={conduct} onText={(text) => { setConduct(text); setProblem(undefined); }} />
+          {report.from?.kind === "pair" && <p className="note"><strong>Only one person can have reported this,</strong> because it comes from a Pair Chat. Do not mention a Report or anything that only that person can know.</p>}
+          <TextField label="What did the person do?" rows={7} maxLetters={MAX_TEXT} hint="Name the conduct, where and when. The person reads your words exactly as you write them, so never name who reported it." problem={problem} value={conduct} onText={(text) => { setConduct(text); setProblem(undefined); }} />
           <Button type="submit">Send the Warning …</Button>
         </form>
         <aside aria-label="Preview of the Warning">

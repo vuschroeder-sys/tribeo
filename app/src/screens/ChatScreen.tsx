@@ -33,6 +33,22 @@ export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo:
     setProblem(refusal);
     if (!refusal) onBack();
   };
+  /** Everyone in the chat, and those who wrote something and have left. */
+  const choosePerson = ({ members, messages }: Chat) => {
+    const people = new Map([...messages.flatMap(({ from }) => from ?? []), ...members].map((person) => [person.id, person]));
+    setOverlay(
+      <Sheet title="Whom do you want to report?" onClose={close}>
+        {[...people.values()].map((person) => (
+          <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`Report ${person.firstName}`} onPress={() => report(person)}
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 }}>
+            <Portrait person={person} size={44} />
+            <T as="strong">{person.firstName}</T>
+          </Pressable>
+        ))}
+        {!people.size && <T>Nobody else is in this chat.</T>}
+      </Sheet>,
+    );
+  };
   const leave = () => {
     if (!chat) return;
     const { occurrenceId } = chat.event;
@@ -42,7 +58,10 @@ export function ChatScreen({ chatId, backTo, onBack }: { chatId: string; backTo:
         onConfirm={() => endWith((api) => api.optOut({ chatId }))} />
     ) : (
       <Confirm title="Leave this chat?" action="Leave" lines={["You can come back from the Event’s page while the Event is open."]} onClose={close}
-        onConfirm={() => endWith((api) => api.leaveEventChat({ occurrenceId }))} />
+        onConfirm={() => endWith((api) => api.leaveEventChat({ occurrenceId }))}>
+        {/* Whoever leaves because of someone should not have to come back to report them. */}
+        <TextButton label="Report someone" onPress={() => choosePerson(chat)} />
+      </Confirm>
     ));
   };
   const more = () => pairedWith && setOverlay(

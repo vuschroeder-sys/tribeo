@@ -6,7 +6,7 @@ import { LocalGeocoder } from "../src/local/geocoder.ts";
 import { assertLocal } from "../src/local/guard.ts";
 import { LocalImages, LocalPhotos } from "../src/local/images.ts";
 import { LocalSignIn } from "../src/local/sign-in.ts";
-import { DATING_SECTION, JANUARY, PAIRING_PROFILE, QUIZ, startTribeo } from "./tribeo.ts";
+import { DATING_SECTION, JANUARY, PAIRING_PROFILE, QUIZ, startTribeo, STATEMENT } from "./tribeo.ts";
 
 let tribeo: Awaited<ReturnType<typeof startTribeo>>;
 beforeAll(async () => void (tribeo = await startTribeo()));
@@ -31,9 +31,20 @@ const USER_INPUTS = {
   getChats: {}, getChat: { chatId: id }, getChatMembers: { chatId: id }, sendMessage: { chatId: id, text: "Hallo" },
   savePairingProfile: PAIRING_PROFILE, giveDatingConsent: { textVersion: "draft-1" }, withdrawDatingConsent: {},
   saveDatingSection: DATING_SECTION, optOut: { chatId: id },
+  reportEvent: { eventId: id, reason: "other", description: "x", inGoodFaith: true },
+  reportUser: { chatId: id, personId: id, reason: "other", description: "x", inGoodFaith: true },
+  getNotices: {}, dismissNotice: { noticeId: id },
 };
-const PROVIDER_INPUTS = { publishEvent: QUIZ };
-const PROTECTED = Object.entries({ ...LOGIN_INPUTS, ...USER_INPUTS, ...PROVIDER_INPUTS });
+const PROVIDER_INPUTS = { publishEvent: QUIZ, getStatementsOfReasons: {} };
+const report = { reason: "other", description: "x", inGoodFaith: true };
+const ADMIN_INPUTS = {
+  getAdmin: {}, getReports: {}, getReport: { reportId: id }, getEvents: {}, getEvent: { eventId: id }, getLogin: { loginId: id },
+  find: { text: "Kim" }, getSanctions: {},
+  fileReport: { target: { eventId: id }, ...report }, resolveReport: { reportId: id, outcome: "Done" }, warnLogin: { reportId: id, conduct: "x" },
+  deleteLogin: { loginId: id, ground: "under_18", statement: STATEMENT }, deleteEvent: { eventId: id, statement: STATEMENT },
+  deleteOccurrence: { occurrenceId: id, statement: STATEMENT },
+};
+const PROTECTED = Object.entries({ ...LOGIN_INPUTS, ...USER_INPUTS, ...PROVIDER_INPUTS, ...ADMIN_INPUTS });
 const run = (name: string, input: unknown, token?: string) =>
   tribeo.core.run(name as keyof typeof operations, input as never, token);
 
@@ -44,7 +55,7 @@ test("only these commands are open without signing in", () => {
 
 test("what the clock does is out of reach for everyone else", async () => {
   const scheduled = Object.entries(operations).filter(([, operation]) => operation.access === "schedule").map(([name]) => name);
-  expect(scheduled).toEqual(["deleteOldChats", "endOverduePairs", "runPairingCycles"]);
+  expect(scheduled).toEqual(["deleteOldChats", "endOverduePairs", "runPairingCycles", "removeLeftovers", "deleteOldRecords"]);
   const { token } = await tribeo.provider();
   for (const name of scheduled) {
     for (const caller of [undefined, "made-up-token", token, await tribeo.user()]) {
@@ -74,6 +85,22 @@ test.each(Object.entries(USER_INPUTS))("%s is refused to a Provider without a Us
 
 test.each(Object.entries(PROVIDER_INPUTS))("%s is refused to a User without a Provider account", async (name, input) => {
   await expect(run(name, input, await tribeo.user())).rejects.toMatchObject({ reason: "provider_account_required" });
+});
+
+test.each(Object.entries(ADMIN_INPUTS))("%s is refused to everyone but an Admin", async (name, input) => {
+  for (const token of [await tribeo.user(), (await tribeo.provider()).token, await tribeo.login()]) {
+    await expect(run(name, input, token)).rejects.toMatchObject({ code: "not_allowed", reason: "admin_required" });
+  }
+});
+
+test("an Admin Login has no other account and cannot get one", async () => {
+  const admin = await tribeo.admin();
+  for (const [name, input] of Object.entries(USER_INPUTS)) await expect(run(name, input, admin)).rejects.toMatchObject({ reason: "user_account_required" });
+  for (const [name, input] of Object.entries(PROVIDER_INPUTS)) await expect(run(name, input, admin)).rejects.toMatchObject({ reason: "provider_account_required" });
+  for (const name of ["registerUser", "registerProvider"] as const) {
+    const input = name === "registerUser" ? { ...LOGIN_INPUTS.registerUser, townId: await tribeo.townId("Hamburg") } : LOGIN_INPUTS.registerProvider;
+    await expect(run(name, input, admin)).rejects.toMatchObject({ reason: "admin_login" });
+  }
 });
 
 test.each(PROTECTED)("%s is refused once the Login is deleted", async (name, input) => {

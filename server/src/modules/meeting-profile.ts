@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command, query } from "../core/operation.ts";
 import { PHOTO_OF, photoVersion } from "../core/photo-links.ts";
-import type { Image } from "../core/services.ts";
+import type { Image, Services } from "../core/services.ts";
 import { cleanImage, MAX_IMAGE_BODY_BYTES } from "./image.ts";
 import { hasRunningMembership } from "./memberships.ts";
 import { type DatingSection, type PairingProfile, readDatingSection, readPairingProfile } from "./pairing-profile.ts";
@@ -19,12 +19,14 @@ export interface MeetingProfile {
   dating: DatingSection | null;
   /** May the User switch Pairing on? During the launch phase everyone may: a Membership is then given on asking. */
   hasMembership: boolean;
+  /** Who reads the Pairing Profile: the AI, or on a test server a stand-in that only compares words. */
+  judgedBy: Services["judgedBy"];
 }
 
 export const getMeetingProfile = query({
   access: "user",
   input: z.strictObject({}),
-  run: ({ transaction, userId, photoLinks, now }): Promise<MeetingProfile> => transaction(async (db) => {
+  run: ({ transaction, userId, photoLinks, now, services }): Promise<MeetingProfile> => transaction(async (db) => {
     const { rows: [user] } = await db.query(
       `SELECT first_name AS "firstName", photo_path AS "photoPath",
               EXISTS (SELECT 1 FROM tribeo.consents c
@@ -43,6 +45,7 @@ export const getMeetingProfile = query({
       datingConsent: user.datingConsent,
       dating: await readDatingSection(db, userId),
       hasMembership: user.hasMembership,
+      judgedBy: services.judgedBy,
     };
   }),
 });
@@ -100,6 +103,8 @@ export const openPhoto = query({
     const path = await transaction(async (db) => {
       const { rows } = link.of === "user"
         ? await db.query(`SELECT photo_path AS path FROM tribeo.users WHERE id = $1`, [link.id])
+        : link.of === "reviewed" ? await db.query(
+          "SELECT photo_path AS path FROM tribeo.users WHERE id = $1 AND EXISTS (SELECT 1 FROM tribeo.admins WHERE login_id = $2)", [link.id, link.viewer])
         : await db.query(
           `SELECT u.photo_path AS path FROM tribeo.chat_members m
            JOIN tribeo.chats c ON c.id = m.chat_id LEFT JOIN tribeo.pairs p ON p.id = c.pair_id

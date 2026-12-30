@@ -3,7 +3,7 @@ import { createCore } from "../src/core/core.ts";
 import type { Services } from "../src/core/services.ts";
 import { operations } from "../src/operations.ts";
 import { JPEG } from "./images.ts";
-import { JANUARY, PASSWORD, QUIZ, startTribeo } from "./tribeo.ts";
+import { JANUARY, PASSWORD, QUIZ, startTribeo, STATEMENT } from "./tribeo.ts";
 
 let tribeo: Awaited<ReturnType<typeof startTribeo>>;
 beforeAll(async () => void (tribeo = await startTribeo()));
@@ -23,8 +23,8 @@ function watched(onCall: (name: string) => void): Services {
   });
   const { signIn, email, geocoder, images, photos, judge, judgedBy } = tribeo.services;
   return {
-    signIn: watch(signIn, ["signUp", "confirm", "signIn", "verify"]), email: watch(email, ["send"]),
-    geocoder: watch(geocoder, ["geocode"]), images: watch(images, ["save"]),
+    signIn: watch(signIn, ["signUp", "confirm", "signIn", "verify", "emailsOf", "findByEmail", "remove"]), email: watch(email, ["send"]),
+    geocoder: watch(geocoder, ["geocode"]), images: watch(images, ["save", "remove"]),
     photos: watch(photos, ["save", "remove", "read"]), judge: watch(judge, ["judgeEvents"]), judgedBy,
   };
 }
@@ -42,7 +42,7 @@ test("no database connection is held while an outside service works", async () =
   await core.run("signIn", { email, password: PASSWORD });
   const { token } = await tribeo.provider();
   const image = { data: JPEG.toString("base64"), alt: "Test" };
-  await core.run("publishEvent", { ...QUIZ, image, location: { address: "Weg 1, 20095 Hamburg" } }, token);
+  const { eventId } = await core.run("publishEvent", { ...QUIZ, image, location: { address: "Weg 1, 20095 Hamburg" } }, token);
   const user = await tribeo.user();
   await core.run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, user);
   for (let i = 0; i < 2; i++) await core.run("saveCard", { firstName: "Kim", photo: { data: image.data } }, user);
@@ -50,8 +50,22 @@ test("no database connection is held while an outside service works", async () =
   const { pathname, searchParams } = new URL(card!.photo!.url);
   await core.run("openPhoto", { of: "user", id: pathname.split("/").at(-1), ...Object.fromEntries(searchParams) } as never);
 
+  const admin = await tribeo.admin();
+  const loginId = (await tribeo.services.signIn.verify(user))!;
+  const statement = STATEMENT;
+  await core.run("reportEvent", { eventId, reason: "other", description: "x", inGoodFaith: true }, user);
+  const { reportId } = await core.run("fileReport", { target: { loginId }, reason: "harassment", description: "x", inGoodFaith: true }, admin);
+  await core.run("getReports", {}, admin);
+  await core.run("getReport", { reportId }, admin);
+  await core.run("getLogin", { loginId }, admin);
+  await core.run("find", { text: "Kim" }, admin);
+  await core.run("warnLogin", { reportId, conduct: "x" }, admin);
+  await core.run("deleteEvent", { eventId, statement }, admin);
+  await core.run("deleteLogin", { loginId, ground: "under_18", statement }, admin);
+  await core.emailsSent();
+
   expect(new Set(inUse.map(([name]) => name)))
-    .toEqual(new Set(["signUp", "send", "confirm", "signIn", "verify", "geocode", "save", "judgeEvents", "remove", "read"]));
+    .toEqual(new Set(["signUp", "send", "confirm", "signIn", "verify", "geocode", "save", "judgeEvents", "remove", "read", "emailsOf", "findByEmail"]));
   expect(inUse.filter(([, connections]) => connections > 0)).toEqual([]);
 });
 

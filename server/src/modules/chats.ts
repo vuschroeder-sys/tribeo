@@ -4,6 +4,7 @@ import { CoreError } from "../core/errors.ts";
 import { command, type Context, query } from "../core/operation.ts";
 import { photoVersion } from "../core/photo-links.ts";
 import { INTENTS, type Intent } from "../matching/judge.ts";
+import { oneAtATime } from "./deletion.ts";
 import { requireMembership } from "./memberships.ts";
 import { pageSize } from "./paging.ts";
 import { lockUser, requireDatingConsent } from "./pairing-profile.ts";
@@ -253,9 +254,9 @@ async function leave(db: ClientBase, acceptedEventId: string, now: Date) {
 // Reading and writing -------------------------------------------------------
 
 /** SQL: the chats User $1 is in at time $2. me is their membership, c the chat, p its Pair, o the Occurrence, e its Event. */
-const myChats = (join = "") => `
+export const myChats = (join = "", { evenIfLeft = false } = {}) => `
   FROM tribeo.accepted_events mine
-  JOIN tribeo.chat_members me ON me.accepted_event_id = mine.id AND me.left_at IS NULL
+  JOIN tribeo.chat_members me ON me.accepted_event_id = mine.id ${evenIfLeft ? "" : "AND me.left_at IS NULL"}
   JOIN tribeo.chats c ON c.id = me.chat_id
   JOIN tribeo.occurrences o ON o.id = c.occurrence_id
   JOIN tribeo.events e ON e.id = o.event_id
@@ -395,7 +396,7 @@ export const sendMessage = command({
   }),
 });
 
-const chatGone = () => new CoreError("not_found", "chat_gone", "This chat is gone, or you are not in it.");
+export const chatGone = () => new CoreError("not_found", "chat_gone", "This chat is gone, or you are not in it.");
 
 /** Ends the Pair and deletes its chat for both at once. Both can be paired with others from the next cycle on. */
 export const optOut = command({
@@ -415,6 +416,7 @@ export const deleteOldChats = command({
   access: "schedule",
   input: z.strictObject({}),
   run: ({ transaction, now }): Promise<{ deletedChats: number }> => transaction(async (db) => {
+    await oneAtATime(db);
     // Pairs before their chats, as everywhere; see lockIntents for the order.
     await db.query(
       `SELECT 1 FROM tribeo.pairs p JOIN tribeo.occurrences o ON o.id = p.occurrence_id

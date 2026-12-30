@@ -48,10 +48,18 @@ export async function endPairs(db: ClientBase, now: Date, which: string, values:
 /**
  * Locks the Intents of these acceptances, always in the same order, so that two who need the same ones
  * wait for each other instead of getting stuck. Before anything that changes several of them, and
- * always the last lock: users, acceptances, Pairs, chats, Intents.
+ * in this order: Logins, Occurrences, acceptances, Pairs, chats, Intents, the judge's answers.
  */
 export const lockIntents = (db: ClientBase, acceptedEventIds: string[]) => db.query(
   "SELECT 1 FROM tribeo.intents WHERE accepted_event_id = ANY ($1) ORDER BY accepted_event_id, intent FOR UPDATE", [acceptedEventIds]);
+
+/** Deletes the judge's answers about a User in both directions. In a fixed order, because each answer concerns two people. */
+export async function deleteJudgments(db: ClientBase, userId: string, only: "dating" | null = null) {
+  const theirs = "$1 IN (user_id, candidate_id) AND ($2::text IS NULL OR intent = $2)";
+  await db.query(
+    `SELECT 1 FROM tribeo.pair_judgments WHERE ${theirs} ORDER BY occurrence_id, intent, user_id, candidate_id FOR UPDATE`, [userId, only]);
+  await db.query(`DELETE FROM tribeo.pair_judgments WHERE ${theirs}`, [userId, only]);
+}
 
 /** For `which` in endPairs: the Pairs of the User that this parameter names. */
 export const ofUser = (parameter: string) =>

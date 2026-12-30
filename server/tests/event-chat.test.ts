@@ -468,7 +468,7 @@ test("first name and photo can be changed, and the photo stays unless it is chan
   const { core } = tribeo;
   const token = await tribeo.user();
   const card = async () => (await core.run("getMeetingProfile", {}, token)).card;
-  expect(await core.run("getMeetingProfile", {}, token)).toEqual({ card: null, pairing: null, datingConsent: false, dating: null, hasMembership: true });
+  expect(await core.run("getMeetingProfile", {}, token)).toEqual({ card: null, pairing: null, datingConsent: false, dating: null, hasMembership: true, judgedBy: "stand_in" });
   expect(await core.run("getMeetingProfile", {}, await tribeo.user({ datingConsentTextVersion: "draft-1" }))).toMatchObject({ datingConsent: true });
   await core.run("saveCard", { firstName: " Kim " }, token);
   expect(await card()).toEqual({ firstName: "Kim", photo: null });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEMO_LOGIN } from "../src/data/demo-data.ts";
 import { createDemoApi } from "../src/data/demo.ts";
-import { checkPlace, checkRepeat, checkTexts, lateChanges,  checkTime, emptyDraft, type EventDraft, timeAndPlaceDraftOf, toNewEvent, toTexts, toTimeAndPlace } from "../src/data/draft.ts";
+import { checkPlace, checkRepeat, checkTexts, lateChanges,  checkTime, emptyDraft, type EventDraft, textsDraftOf, timeAndPlaceDraftOf, toNewEvent, toTexts, toTimeAndPlace } from "../src/data/draft.ts";
 import { daysOf } from "../src/data/recurrence.ts";
 import { addDays, dayOf, timeOf, today } from "../src/dates.ts";
 
@@ -37,7 +37,7 @@ test("a Recurring Event keeps its local time across the clock change", async () 
 test("the form refuses what the server would refuse", () => {
   assert.deepEqual(checkTexts(draft()), {});
   assert.deepEqual(Object.keys(checkTexts(emptyDraft(null))), ["title", "category", "description", "whoIsItFor", "isFree"]);
-  assert.deepEqual(Object.keys(checkTexts(draft({ isFree: false, minAge: 18, maxAge: 12, capacity: "0", image: { url: "x", alt: " " } }))), ["maxAge", "priceNote", "capacity", "imageAlt"]);
+  assert.deepEqual(Object.keys(checkTexts(draft({ isFree: false, minAge: 18, maxAge: 12, capacity: "0", image: { url: "x", data: "x", alt: " " } }))), ["maxAge", "priceNote", "capacity", "imageAlt"]);
   assert.deepEqual(Object.keys(checkPlace(draft({ placeBy: "pin" }))), ["pin"]);
   assert.deepEqual(checkTime(draft()), {});
   assert.ok(checkTime(draft({ day: addDays(today(), -1) })).day);
@@ -52,7 +52,7 @@ test("an Event that ends after midnight ends on the next day, and survives being
   const { startsAt, endsAt } = toTimeAndPlace(bar);
   assert.equal(dayOf(endsAt), addDays(bar.day, 1));
   const again = timeAndPlaceDraftOf({
-    startsAt, endsAt, venueName: "Café", address: "Mühlgasse 4", occurrenceId: "", townName: "", latitude: 0, longitude: 0, acceptedCount: 0, placesTaken: 0, isFull: false, isCancelled: false, wasMoved: false, howToFindUs: null,
+    startsAt, endsAt, venueName: "Café", address: "Mühlgasse 4", occurrenceId: "", townName: "", latitude: 0, longitude: 0, acceptedCount: 0, placesTaken: 0, isFull: false, isCancelled: false, isDeleted: false, wasMoved: false, howToFindUs: null,
   });
   assert.deepEqual(toTimeAndPlace(again), toTimeAndPlace(bar));
   assert.equal(again.severalDays, false);
@@ -70,7 +70,7 @@ test("editing texts leaves acceptances and likes alone", async () => {
 test("a new time or place cancels the old Occurrence and starts a new one at zero", async () => {
   const api = await signedIn();
   const old = (await eventNamed(api, "waffelabend")).occurrences[0]!;
-  await api.updateOccurrences({ changes: [{ occurrenceId: old.occurrenceId, startsAt: old.startsAt, endsAt: old.endsAt, venueName: "Hof", howToFindUs: null, location: { address: "Mühlgasse 6" } }] });
+  await api.updateOccurrences({ changes: [{ occurrenceId: old.occurrenceId, startsAt: old.startsAt, endsAt: old.endsAt, venueName: "Hof", howToFindUs: null, location: { address: "Mühlgasse 6" } }], movedIds: [old.occurrenceId] });
   const { occurrences, likeCount } = await eventNamed(api, "waffelabend");
   assert.equal(occurrences.length, 2);
   const [cancelled, next] = [occurrences.find((o) => o.isCancelled)!, occurrences.find((o) => !o.isCancelled)!];
@@ -82,7 +82,7 @@ test("a corrected venue name or way in cancels nothing", async () => {
   const api = await signedIn();
   const old = (await eventNamed(api, "waffelabend")).occurrences[0]!;
   const corrected = { ...toTimeAndPlace(timeAndPlaceDraftOf(old)), venueName: "Café Zwölfbohnen, Kaminzimmer", howToFindUs: "Erster Stock" };
-  assert.deepEqual(await api.updateOccurrences({ changes: [{ occurrenceId: old.occurrenceId, ...corrected }] }), { movedCount: 0 });
+  assert.deepEqual(await api.updateOccurrences({ changes: [{ occurrenceId: old.occurrenceId, ...corrected }], movedIds: [] }), { movedCount: 0 });
   assert.deepEqual((await eventNamed(api, "waffelabend")).occurrences, [{ ...old, venueName: corrected.venueName, howToFindUs: "Erster Stock" }]);
 });
 
@@ -98,7 +98,7 @@ test("an address written differently is no move, another one is", async () => {
 });
 
 test("texts at the server's limits pass, one letter more does not", () => {
-  const at = (extra: number) => checkTexts(draft({ description: "a".repeat(1_500 + extra), whoIsItFor: "a".repeat(300 + extra), image: { url: "x", alt: "a".repeat(300 + extra) } }));
+  const at = (extra: number) => checkTexts(draft({ description: "a".repeat(1_500 + extra), whoIsItFor: "a".repeat(300 + extra), image: { url: "x", data: "x", alt: "a".repeat(300 + extra) } }));
   assert.deepEqual(at(0), {});
   assert.deepEqual(Object.keys(at(1)), ["description", "whoIsItFor", "imageAlt"]);
 });
@@ -113,7 +113,7 @@ test("capacity stays at or above the places taken, and decides whether an Event 
 
 test("a new price and a narrower audience are pointed out, a wider one is not", async () => {
   const old = await eventNamed(await signedIn(), "plaetzchen");
-  const same = toTexts({ ...draft(), ...old, capacity: "", priceNote: old.priceNote!, notes: "" });
+  const same = toTexts(textsDraftOf(old));
   assert.deepEqual(lateChanges(old, same), []);
   assert.deepEqual(lateChanges(old, { ...same, isFree: true, priceNote: null, maxAge: null }), []);
   assert.equal(lateChanges(old, { ...same, priceNote: "12 €", minAge: 6, openToGender: "female" }).length, 3);
@@ -127,6 +127,34 @@ test("cancelling one Occurrence leaves the series; cancelling the Event leaves t
   await assert.rejects(api.cancelOccurrence({ occurrenceId: "spieleabend-3" }), { reason: "not_upcoming" });
   await api.cancelEvent({ eventId: "spieleabend" });
   assert.deepEqual(await open(), ["spieleabend-1"]);
+});
+
+test("nothing moves without a warning, and one refused date leaves all as they were", async () => {
+  const api = await signedIn();
+  const before = await eventNamed(api, "spieleabend");
+  const [first, second] = before.occurrences.filter((o) => !o.isCancelled && new Date(o.startsAt) > new Date());
+  const to = (occurrence: typeof first, address: string) => ({ ...toTimeAndPlace(timeAndPlaceDraftOf(occurrence!)), occurrenceId: occurrence!.occurrenceId, location: { address } });
+  const changes = [to(first, "Mühlgasse 6"), to(second, "Mühlgasse 4, Brückstadt")];
+  const { movedIds } = await api.checkOccurrenceChanges({ changes });
+  assert.deepEqual(movedIds, [first!.occurrenceId]);
+  for (const wrong of [[], [second!.occurrenceId], [first!.occurrenceId, second!.occurrenceId]]) await assert.rejects(api.updateOccurrences({ changes, movedIds: wrong }), { reason: "moves_changed" });
+  await assert.rejects(api.updateOccurrences({ changes: [changes[0]!, to(second, "unbekannt 1")], movedIds }), { reason: "address_not_found" });
+  assert.deepEqual(await eventNamed(api, "spieleabend"), before);
+  assert.deepEqual(await api.updateOccurrences({ changes, movedIds }), { movedCount: 1 });
+});
+
+test("a stored picture stays when only its words change, and is never sent back", async () => {
+  const api = await signedIn();
+  const event = await eventNamed(api, "spieleabend");
+  const edited = (image: EventDraft["image"]) => toTexts({ ...textsDraftOf(event), image });
+  assert.deepEqual(edited({ url: event.image!.url, data: null, alt: "Neu " }).image, { alt: "Neu" });
+  await api.updateEvent({ eventId: "spieleabend", ...edited({ url: event.image!.url, data: null, alt: "Neu" }) });
+  assert.deepEqual((await eventNamed(api, "spieleabend")).image, { url: event.image!.url, alt: "Neu" });
+  await api.updateEvent({ eventId: "spieleabend", ...edited({ url: "blob:x", data: "iVBORabc", alt: "Bild" }) });
+  assert.deepEqual((await eventNamed(api, "spieleabend")).image, { url: "data:image/png;base64,iVBORabc", alt: "Bild" });
+  await api.updateEvent({ eventId: "spieleabend", ...edited(null) });
+  assert.equal((await eventNamed(api, "spieleabend")).image, null);
+  await assert.rejects(api.updateEvent({ eventId: "spieleabend", ...edited({ url: "x", data: null, alt: "Neu" }) }), { reason: "image_missing" });
 });
 
 test("nothing is reachable without a sign-in, nor after the account is deleted", async () => {

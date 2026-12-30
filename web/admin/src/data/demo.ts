@@ -1,4 +1,4 @@
-import { type Api, ApiError, type EventLine, type Ground, harassmentContinued, MAX_OUTCOME, MAX_TEXT, type LoginLine, type ReportLine, type Sanction, type Statement, type Target, type Warning } from "./api.ts";
+import { type Api, ApiError, type EventLine, type Ground, MAX_OUTCOME, MAX_TEXT, reportsAfterWarning, type LoginLine, type ReportLine, type Sanction, type Statement, type Target, type Warning } from "./api.ts";
 import { DEMO_ADMIN, demoEvents, demoLogins, demoReports, demoSanctions, demoWarnings, type StoredEvent, type StoredLogin, type StoredReport, type StoredSanction, type StoredWarning } from "./demo-data.ts";
 import { sixMonthsAfter } from "../dates.ts";
 
@@ -23,6 +23,11 @@ export function createDemoApi(pause = 120): Api {
 
   /** Can still be deleted: also a date that has begun. */
   const notOver = (event: StoredEvent) => event.occurrences.filter((occurrence) => !occurrence.isCancelled && occurrence.endsAt > now());
+
+  /** Open Reports whose chat goes with one of these dates or, when `loginId` is given, with that person's Pairs. */
+  const openChatReports = (dates: { title: string; startsAt: string }[], loginId: string | null = null) => reports.filter(({ chat, resolvedAt, targetLogin, reporterLogin }) => chat && !resolvedAt && (
+    dates.some(({ title, startsAt }) => title === chat.eventTitle && startsAt === chat.startsAt) || (loginId && chat.kind === "pair" && [targetLogin, reporterLogin].includes(loginId)))).length;
+  const datesOf = (event: StoredEvent) => notOver(event).map(({ startsAt }) => ({ title: event.title, startsAt }));
 
   const loginLine = ({ loginId, email, user, provider }: StoredLogin): LoginLine => ({ loginId, email, firstName: user?.firstName ?? null, providerName: provider?.name ?? null });
   const eventLine = (event: StoredEvent): EventLine => ({
@@ -128,7 +133,10 @@ export function createDemoApi(pause = 120): Api {
     async getEvent({ eventId }) {
       const event = must(eventWith(eventId), "Event");
       const { loginId, ...texts } = event;
-      return { ...texts, ...eventLine(event), provider: { loginId, name: loginWith(loginId)?.provider?.name ?? "" }, reports: reports.filter((report) => report.targetEvent === eventId).map(reportLine) };
+      return {
+        ...texts, ...eventLine(event),
+        occurrences: event.occurrences.map((one) => ({ ...one, openChatReports: openChatReports(datesOf(event).filter(({ startsAt }) => startsAt === one.startsAt)) })),
+        provider: { loginId, name: loginWith(loginId)?.provider?.name ?? "" }, reports: reports.filter((report) => report.targetEvent === eventId).map(reportLine) };
     },
     async getLogin({ loginId }) {
       const login = must(loginWith(loginId), "Login");
@@ -137,7 +145,7 @@ export function createDemoApi(pause = 120): Api {
       return {
         ...loginLine(login), registeredAt: login.registeredAt, declaredAdultAt: login.declaredAdultAt, user: login.user,
         provider: login.provider && { ...login.provider, events: newestFirst(own, (event) => event.publishedAt).map(eventLine) },
-        upcoming: { dates: dates.length, accepted: dates.reduce((sum, { acceptedCount }) => sum + acceptedCount, 0) },
+        upcoming: { dates: dates.length, accepted: dates.reduce((sum, { acceptedCount }) => sum + acceptedCount, 0), openChatReports: openChatReports(own.flatMap(datesOf), loginId) },
         reportsAgainst: reports.filter((report) => report.targetLogin === loginId || own.some(({ eventId }) => eventId === report.targetEvent)).map(reportLine),
         reportsBy: reports.filter((report) => report.reporterLogin === loginId).map(reportLine),
         sanctions: sanctions.filter(({ targetId }) => targetId === loginId || own.some(({ eventId }) => eventId === targetId)).map(sanction),
@@ -156,7 +164,7 @@ export function createDemoApi(pause = 120): Api {
     async deleteLogin({ loginId, ground, statement }) {
       const login = must(loginWith(loginId), "Login");
       if (ground === "continued_harassment" && !warningsOf(loginId).length) throw new ApiError("warning_missing", "Harassment needs an earlier Warning. If it is itself a crime, choose criminal conduct.");
-      if (ground === "continued_harassment" && !harassmentContinued({ warnings: warningsOf(loginId), reportsAgainst: reports.filter((report) => report.targetLogin === loginId).map(reportLine) }))
+      if (ground === "continued_harassment" && !reportsAfterWarning({ warnings: warningsOf(loginId), reportsAgainst: reports.filter((report) => report.targetLogin === loginId).map(reportLine) }).length)
         throw new ApiError("report_missing", "No harassment was reported after the Warning. If it is itself a crime, choose criminal conduct.");
       record("login", loginId, login.email, checked(statement), { ground });
       warnings = warnings.filter((warning) => warning.loginId !== loginId);

@@ -103,7 +103,11 @@ export interface LoginDetails extends LoginLine {
     likeCount: number; events: EventLine[];
   } | null;
   /** How many dates the deletion would cancel, and how many acceptances with them. */
-  upcoming: { dates: number; accepted: number };
+  upcoming: {
+    dates: number; accepted: number;
+    /** Open Reports that name a chat which would be gone. */
+    openChatReports: number;
+  };
   reportsAgainst: ReportLine[];
   reportsBy: ReportLine[];
   sanctions: Sanction[];
@@ -120,7 +124,7 @@ export interface EventDetails extends EventLine {
   notes: string | null;
   image: { url: string; alt: string } | null;
   provider: { loginId: string; name: string };
-  occurrences: { occurrenceId: string; startsAt: string; endsAt: string; venueName: string; /** null: the Provider set a pin. */ address: string | null; acceptedCount: number; isCancelled: boolean; isDeleted: boolean }[];
+  occurrences: { occurrenceId: string; startsAt: string; endsAt: string; venueName: string; /** null: the Provider set a pin. */ address: string | null; acceptedCount: number; isCancelled: boolean; isDeleted: boolean; /** Open Reports that name a chat of this date. */ openChatReports: number }[];
   reports: ReportLine[];
 }
 
@@ -158,7 +162,7 @@ export interface Api {
   /** Closes the Report and tells the reporter this one line. Does nothing to the target. */
   resolveReport(input: { reportId: string; outcome: string }): Promise<{}>;
 
-  /** Refused unless the Report is open, is about a Login and has the reason "harassment", and once per Report (already_warned). The server sends the email. */
+  /** Refused unless the Report is open, is about a Login and has the reason "harassment", once per Report (already_warned) and only with a known email address (address_missing). The server sends the email. */
   warnLogin(input: { reportId: string; conduct: string }): Promise<{}>;
 
   /** Newest first, in pages. */
@@ -181,8 +185,8 @@ export interface Api {
 }
 
 /** "Continues after a Warning": someone, a User or an Admin, reported harassment by this Login after a Warning that is still kept. */
-export const harassmentContinued = ({ warnings, reportsAgainst }: Pick<LoginDetails, "warnings" | "reportsAgainst">) =>
-  reportsAgainst.some(({ target, reason, filedAt }) => target.kind === "login" && reason === "harassment" && warnings.some(({ warnedAt }) => new Date(filedAt) > new Date(warnedAt)));
+export const reportsAfterWarning = ({ warnings, reportsAgainst }: Pick<LoginDetails, "warnings" | "reportsAgainst">) =>
+  reportsAgainst.filter(({ target, reason, filedAt }) => target.kind === "login" && reason === "harassment" && warnings.some(({ warnedAt }) => new Date(filedAt) > new Date(warnedAt)));
 
 /** A refusal with a text for the Admin, like the server's CoreError. */
 export class ApiError extends Error {

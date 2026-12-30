@@ -94,7 +94,7 @@ export async function readCards(
               'likeCount', (SELECT count(*) FROM tribeo.liked_providers lp WHERE lp.provider_id = p.id)
             ) AS provider, e.image_path AS "imagePath", e.image_alt AS "imageAlt"
      ${FROM}
-     WHERE u.id = $1 AND ${options.where}
+     WHERE u.id = $1 AND o.deleted_at IS NULL AND ${options.where}
      ORDER BY ${options.orderBy}
      ${options.limit === undefined ? "" : `LIMIT ${options.limit}`}`,
     [userId, ...options.values],

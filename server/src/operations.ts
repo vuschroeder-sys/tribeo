@@ -2,11 +2,14 @@ import type { InputOf, OutputOf } from "./core/core.ts";
 import * as accounts from "./modules/accounts.ts";
 import { getCalendar } from "./modules/calendar.ts";
 import * as chats from "./modules/chats.ts";
+import * as deletion from "./modules/deletion.ts";
 import { publishEvent } from "./modules/events.ts";
 import * as meetingProfile from "./modules/meeting-profile.ts";
+import * as moderation from "./modules/moderation.ts";
 import * as pairing from "./modules/pairing.ts";
 import * as pairingProfile from "./modules/pairing-profile.ts";
 import { findTowns, getMyProfile } from "./modules/profiles.ts";
+import * as reports from "./modules/reports.ts";
 import * as search from "./modules/search.ts";
 
 /** Every command and query of the core. What is not listed here cannot be reached. */
@@ -48,6 +51,27 @@ export const operations = {
   deleteOldChats: chats.deleteOldChats,
   endOverduePairs: pairing.endOverduePairs,
   runPairingCycles: pairing.runPairingCycles,
+  reportEvent: reports.reportEvent,
+  reportUser: reports.reportUser,
+  getNotices: reports.getNotices,
+  dismissNotice: reports.dismissNotice,
+  getStatementsOfReasons: moderation.getStatementsOfReasons,
+  getAdmin: moderation.getAdmin,
+  getReports: moderation.getReports,
+  getReport: moderation.getReport,
+  fileReport: moderation.fileReport,
+  resolveReport: moderation.resolveReport,
+  warnLogin: moderation.warnLogin,
+  getEvents: moderation.getEvents,
+  getEvent: moderation.getEvent,
+  getLogin: moderation.getLogin,
+  find: moderation.find,
+  deleteLogin: moderation.deleteLogin,
+  deleteEvent: moderation.deleteEvent,
+  deleteOccurrence: moderation.deleteOccurrence,
+  getSanctions: moderation.getSanctions,
+  removeLeftovers: deletion.removeLeftovers,
+  deleteOldRecords: deletion.deleteOldRecords,
 };
 
 /** For clients: Api["search"]["input"], Api["search"]["output"]. */

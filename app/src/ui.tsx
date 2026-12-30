@@ -138,14 +138,15 @@ export function Sheet({ title, onClose, children }: PropsWithChildren<{ title: s
 }
 
 /** Asks before something that cannot be taken back. */
-export function Confirm({ title, lines, action, stay = "Stay", onConfirm, onClose }: {
+export function Confirm({ title, lines, action, stay = "Stay", onConfirm, onClose, children }: PropsWithChildren<{
   title: string; lines: string[]; action: string; stay?: string; onConfirm: () => void; onClose: () => void;
-}) {
+}>) {
   return (
     <Sheet title={title} onClose={onClose}>
       {lines.map((line) => <T key={line}>{line}</T>)}
       <Button title={stay} onPress={onClose} />
       <TextButton label={action} onPress={onConfirm} />
+      {children}
     </Sheet>
   );
 }

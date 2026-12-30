@@ -62,15 +62,15 @@ function ChangeForm({ event, targets, isAll, back }: { event: MyEvent; targets: 
     try {
       const { movedIds } = await api.checkOccurrenceChanges(inputOf(changes));
       if (movedIds.length) setMoving(changes.map(({ old }) => old).filter((old) => movedIds.includes(old.occurrenceId)));
-      else setRefusal(await save(false));
+      else setRefusal(await save([]));
     } catch (error) {
       setRefusal(error instanceof ApiError ? error.message : "Something went wrong. Please try again.");
     }
     setBusy(false);
   };
-  const save = async (isMoving: boolean) => {
-    const problem = await run((open) => open.updateOccurrences(inputOf(changesNow())));
-    if (!problem) goAndTell(isMoving ? "The new time and place are published. Everyone has to accept again." : "Your changes are saved. Nobody has to accept again.", "event", event.eventId);
+  const save = async (movedIds: string[]) => {
+    const problem = await run((open) => open.updateOccurrences({ ...inputOf(changesNow()), movedIds }));
+    if (!problem) goAndTell(movedIds.length ? "The new time and place are published. Everyone has to accept again." : "Your changes are saved. Nobody has to accept again.", "event", event.eventId);
     return problem;
   };
 
@@ -99,7 +99,7 @@ function ChangeForm({ event, targets, isAll, back }: { event: MyEvent; targets: 
       </form>
       {next && (
         <Confirm title={moving.length > 1 ? `Cancel ${count(moving.length, "date")} and publish new ones?` : "Cancel the old date and publish the new one?"}
-          action={moving.length > 1 ? "Publish the new dates" : "Publish the new date"} keep="Go back" onConfirm={() => save(true)} onClose={() => setMoving([])}>
+          action={moving.length > 1 ? "Publish the new dates" : "Publish the new date"} keep="Go back" onConfirm={() => save(moving.map(({ occurrenceId }) => occurrenceId))} onClose={() => setMoving([])}>
           {moving.length === 1 && (
             <dl className="facts">
               <dt>Old</dt><dd>{whenText(moving[0]!.startsAt, moving[0]!.endsAt)}<br />{placeOf(moving[0]!)}</dd>

@@ -210,9 +210,16 @@ export function ExtrasFields({ draft, problems, change }: FieldsProps<TextsDraft
       URL.revokeObjectURL(url);
       return setRefusal("This picture has more than 50 million pixels. Please pick a smaller one.");
     }
+    const data = await new Promise<string>((done) => {
+      const reader = new FileReader();
+      reader.onload = () => done(String(reader.result).split(",")[1] ?? "");
+      reader.onerror = () => done("");
+      reader.readAsDataURL(file);
+    });
+    if (!data) return setRefusal("This file cannot be read. Please pick it again.");
     setRefusal(null);
     // The description belongs to the old picture, so it starts empty.
-    change({ image: { url, alt: "" } });
+    change({ image: { url, data, alt: "" } });
   };
 
   return (

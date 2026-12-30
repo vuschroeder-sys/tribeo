@@ -1,0 +1,131 @@
+// How Events and whole Logins disappear, whoever decided it, and what outside services must delete afterwards.
+import type { ClientBase } from "pg";
+import { z } from "zod";
+import { describeError } from "../core/errors.ts";
+import { command, type Context } from "../core/operation.ts";
+import { withTimeLimit } from "../core/time-limit.ts";
+import { deleteJudgments, endPairs, lockIntents } from "./pairs.ts";
+import { keptUntil } from "./values.ts";
+
+/**
+ * Lets whatever deletes far and wide run one after another: what Admins decide and what the clock clears
+ * away. A deletion reaches so many tables that two at once would sooner or later wait for each other
+ * for ever. Always the first lock of a transaction.
+ */
+export const oneAtATime = (db: ClientBase) => db.query("SELECT pg_advisory_xact_lock(hashtext('tribeo.deletion'))");
+
+/**
+ * Cancels Occurrences for everyone who accepted: tells them and ends the Pairs. The Event Chats close
+ * by that alone, and the clock deletes them. Past ones are left as they are.
+ */
+async function cancel(db: ClientBase, occurrenceIds: string[], now: Date, besides: { userId: string | null } = { userId: null }) {
+  // Nobody new can accept while this is held; see lockIntents for the order of the rest.
+  await db.query("SELECT 1 FROM tribeo.occurrences WHERE id = ANY ($1) ORDER BY id FOR NO KEY UPDATE", [occurrenceIds]);
+  const { rows: accepted } = await db.query(
+    "SELECT id FROM tribeo.accepted_events WHERE occurrence_id = ANY ($1) OR user_id = $2 ORDER BY id FOR UPDATE", [occurrenceIds, besides.userId]);
+  await endPairs(db, now,
+    `(p.occurrence_id = ANY ($1) OR EXISTS (SELECT 1 FROM tribeo.pair_members pm WHERE pm.pair_id = p.id AND pm.user_id = $2))`,
+    [occurrenceIds, besides.userId]);
+  await lockIntents(db, accepted.map(({ id }) => id));
+  await db.query(
+    `INSERT INTO tribeo.notices (user_id, kind, event_title, starts_at, created_at)
+     SELECT a.user_id, 'event_cancelled', e.title, o.starts_at, $2
+     FROM tribeo.accepted_events a JOIN tribeo.occurrences o ON o.id = a.occurrence_id JOIN tribeo.events e ON e.id = o.event_id
+     WHERE o.id = ANY ($1) AND o.cancelled_at IS NULL AND o.ends_at > $2 AND a.user_id IS DISTINCT FROM $3`,
+    [occurrenceIds, now, besides.userId],
+  );
+  await db.query(
+    "UPDATE tribeo.occurrences SET cancelled_at = $2 WHERE id = ANY ($1) AND cancelled_at IS NULL AND ends_at > $2", [occurrenceIds, now]);
+}
+
+export async function eraseOccurrence(db: ClientBase, occurrenceId: string, now: Date) {
+  await cancel(db, [occurrenceId], now);
+  await db.query("UPDATE tribeo.occurrences SET deleted_at = $2 WHERE id = $1", [occurrenceId, now]);
+}
+
+/** The caller holds a lock on the Event. */
+export async function eraseEvent(db: ClientBase, eventId: string, now: Date) {
+  const { rows } = await db.query("SELECT id FROM tribeo.occurrences WHERE event_id = $1", [eventId]);
+  await cancel(db, rows.map(({ id }) => id), now);
+  await db.query("UPDATE tribeo.occurrences SET deleted_at = coalesce(deleted_at, $2) WHERE event_id = $1", [eventId, now]);
+  await db.query(
+    "INSERT INTO tribeo.leftovers SELECT 'image', image_path FROM tribeo.events WHERE id = $1 AND image_path IS NOT NULL ON CONFLICT DO NOTHING", [eventId]);
+  await db.query("UPDATE tribeo.events SET deleted_at = $2, image_path = NULL, image_alt = NULL WHERE id = $1", [eventId, now]);
+}
+
+/**
+ * Deletes a Login with both its accounts and everything they own. What the User wrote in Event Chats
+ * stays without a name until those are deleted. The caller holds a lock on the Login. Someone who
+ * deletes their own account will need the same, plus closing the open Reports against them.
+ */
+export async function eraseLogin(db: ClientBase, loginId: string, now: Date) {
+  const { rows: [user] } = await db.query<{ id: string }>("SELECT id FROM tribeo.users WHERE login_id = $1 FOR NO KEY UPDATE", [loginId]);
+  const { rows: occurrences } = await db.query(
+    `SELECT o.id FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id
+     JOIN tribeo.providers p ON p.id = e.provider_id WHERE p.login_id = $1`,
+    [loginId],
+  );
+  await cancel(db, occurrences.map(({ id }) => id), now, { userId: user?.id ?? null });
+  await db.query(
+    `INSERT INTO tribeo.leftovers
+     SELECT 'sign_in', $1::text
+     UNION SELECT 'photo', photo_path FROM tribeo.users WHERE login_id = $1::uuid AND photo_path IS NOT NULL
+     UNION SELECT 'image', e.image_path FROM tribeo.events e JOIN tribeo.providers p ON p.id = e.provider_id
+           WHERE p.login_id = $1::uuid AND e.image_path IS NOT NULL
+     ON CONFLICT DO NOTHING`,
+    [loginId],
+  );
+  if (user) await deleteJudgments(db, user.id);
+  await db.query("DELETE FROM tribeo.logins WHERE id = $1", [loginId]);
+}
+
+/**
+ * Lets the outside services delete what is gone here. Only the clock does this: no command waits for it,
+ * because an email about the deletion goes out when the command is done. What fails stays noted for the next round.
+ */
+export async function clearLeftovers(
+  { transaction, services }: Pick<Context<"schedule">, "transaction" | "services">, limitMs = 10_000,
+) {
+  // In any order, so that one that never works does not keep the others waiting for ever.
+  const { rows } = await transaction((db) => db.query<{ kind: "sign_in" | "image" | "photo"; ref: string }>(
+    "SELECT kind, ref FROM tribeo.leftovers ORDER BY random() LIMIT 200"));
+  const remove = {
+    sign_in: (id: string) => services.signIn.remove(id),
+    image: (path: string) => services.images.remove(path), photo: (path: string) => services.photos.remove(path),
+  };
+  // Side by side, so that a service that hangs costs the clock one time limit and not one for each.
+  await Promise.all((["sign_in", "image", "photo"] as const).map(async (kind) => {
+    for (const { ref } of rows.filter((row) => row.kind === kind)) {
+      try {
+        await withTimeLimit(() => remove[kind](ref), limitMs);
+        await transaction((db) => db.query("DELETE FROM tribeo.leftovers WHERE kind = $1 AND ref = $2", [kind, ref]));
+      } catch (error) {
+        console.error(`Something could not be deleted outside (${kind}):`, describeError(error));
+        if (error instanceof DOMException && error.name === "TimeoutError") return;
+      }
+    }
+  }));
+}
+
+export const removeLeftovers = command({
+  access: "schedule",
+  input: z.strictObject({}),
+  run: (context): Promise<{}> => clearLeftovers(context).then(() => ({})),
+});
+
+/**
+ * Deletes resolved Reports, Warnings and Statements about Logins after their time, and notices after 30 days,
+ * but not before the date of the Event they are about.
+ */
+export const deleteOldRecords = command({
+  access: "schedule",
+  input: z.strictObject({}),
+  run: ({ transaction, now }): Promise<{}> => transaction(async (db) => {
+    await oneAtATime(db);
+    await db.query(`DELETE FROM tribeo.reports WHERE ${keptUntil("resolved_at")} <= $1`, [now]);
+    await db.query(`DELETE FROM tribeo.warnings WHERE ${keptUntil("warned_at")} <= $1`, [now]);
+    await db.query(`DELETE FROM tribeo.statements WHERE kind = 'login' AND ${keptUntil("decided_at")} <= $1`, [now]);
+    await db.query("DELETE FROM tribeo.notices WHERE greatest(created_at + interval '720 hours', starts_at) <= $1", [now]);
+    return {};
+  }),
+});

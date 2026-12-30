@@ -1,3 +1,4 @@
+import type { ClientBase } from "pg";
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command } from "../core/operation.ts";
@@ -76,6 +77,7 @@ export const registerUser = command({
     datingConsentTextVersion: z.enum(DATING_CONSENT_VERSIONS).nullable().default(null),
   }),
   run: ({ transaction, loginId, now }, input): Promise<{}> => transaction(async (db) => {
+    await refuseAdmin(db, loginId);
     if (now.getFullYear() - input.yearOfBirth < 18) {
       throw new CoreError("invalid_input", "too_young", "Tribeo is for people aged 18 or older.");
     }
@@ -110,6 +112,7 @@ export const registerProvider = command({
     website: z.url({ protocol: /^https?$/ }).max(500).nullable().default(null),
   }),
   run: ({ transaction, loginId }, input): Promise<{ providerId: string }> => transaction(async (db) => {
+    await refuseAdmin(db, loginId);
     const { rows } = await db.query(
       `INSERT INTO tribeo.providers (login_id, name, address, category, contact_email, contact_phone, website)
        VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (login_id) DO NOTHING RETURNING id`,
@@ -119,3 +122,10 @@ export const registerProvider = command({
     return { providerId: rows[0].id };
   }),
 });
+
+/** An Admin Login owns nothing else, so that nobody uses Tribeo privately with Admin power. */
+async function refuseAdmin(db: ClientBase, loginId: string) {
+  if ((await db.query("SELECT 1 FROM tribeo.admins WHERE login_id = $1", [loginId])).rowCount) {
+    throw new CoreError("not_allowed", "admin_login", "An Admin Login cannot have a User or Provider account.");
+  }
+}

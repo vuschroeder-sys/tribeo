@@ -36,8 +36,9 @@ export const endOverduePairs = command({
       [now],
     ));
     for (const { id } of lapsed) endedPairs += await transaction(async (db) => {
-      await db.query("SELECT 1 FROM tribeo.accepted_events WHERE user_id = $1 ORDER BY id FOR UPDATE", [id]);
+      const { rows: accepted } = await db.query("SELECT id FROM tribeo.accepted_events WHERE user_id = $1 ORDER BY id FOR UPDATE", [id]);
       const ended = await endPairs(db, now, ofUser("$1"), [id]);
+      await lockIntents(db, accepted.map((one) => one.id));
       const theirs = "accepted_event_id IN (SELECT id FROM tribeo.accepted_events WHERE user_id = $1)";
       await db.query(`DELETE FROM tribeo.intents WHERE intent = 'dating' AND ${theirs}`, [id]);
       await db.query(`UPDATE tribeo.intents SET pairing_since = NULL, looked_at = NULL, next_look_at = NULL WHERE ${theirs}`, [id]);
@@ -59,6 +60,9 @@ export const runPairingCycles = command({
       try {
         newPairs += await runAlone(context, id);
       } catch (error) {
+        // Deleted in the meantime: nothing went wrong.
+        const { rowCount: exists } = await context.transaction((db) => db.query("SELECT 1 FROM tribeo.occurrences WHERE id = $1", [id]));
+        if (!exists) continue;
         // One Event must not keep the others waiting.
         console.error("A Pairing cycle failed:", describeError(error));
       }
@@ -271,6 +275,7 @@ async function readEligible(
        AND NOT EXISTS (SELECT 1 FROM tribeo.pair_members before
                        JOIN tribeo.pair_members with_whom ON with_whom.pair_id = before.pair_id
                        WHERE before.occurrence_id = $2 AND before.user_id = x.id AND with_whom.user_id = y.id)
+       AND NOT EXISTS (SELECT 1 FROM tribeo.kept_apart k WHERE k.user_a = x.id AND k.user_b = y.id)
      ORDER BY x.id, y.id`,
     [now, occurrenceId, intent, only],
   );

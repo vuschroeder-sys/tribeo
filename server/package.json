@@ -9,6 +9,7 @@
     "db": "node scripts/dev-db.ts",
     "dev": "TRIBEO_MODE=local node src/main.ts",
     "seed": "TRIBEO_MODE=local node scripts/seed.ts",
+    "create-admin": "TRIBEO_MODE=local node scripts/create-admin.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

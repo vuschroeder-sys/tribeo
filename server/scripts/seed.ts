@@ -14,6 +14,7 @@ const DOMAIN = "made-up.example"; // a reserved ending that can never be a real 
 const PASSWORD = "made-up-data";
 const USERS = 40;
 const DAYS_AHEAD = 60;
+const ADMIN_NAME = "Made-up Admin";
 const FIRST_NAMES = [
   "Alex", "Bente", "Can", "Dilara", "Emil", "Fatma", "Georg", "Hanna", "Ivo", "Jule",
   "Kim", "Lena", "Mats", "Nour", "Ole", "Paula", "Quentin", "Rosa", "Samir", "Tilda",
@@ -72,6 +73,10 @@ async function removeOldMadeUpData() {
   );
   await pool.query(
     "DELETE FROM local_stand_in.photos WHERE path IN (SELECT photo_path FROM tribeo.users WHERE login_id = ANY ($1))", [loginIds]);
+  // Reports and Statements outlive what they are about, so they are not deleted with the Logins.
+  await pool.query(
+    `DELETE FROM tribeo.reports WHERE admin_name = $2 OR resolved_by = $2 OR reporter_login_id = ANY ($1) OR login_id = ANY ($1)`, [loginIds, ADMIN_NAME]);
+  await pool.query("DELETE FROM tribeo.statements WHERE decided_by = $1", [ADMIN_NAME]);
   await pool.query("DELETE FROM tribeo.logins WHERE id = ANY ($1)", [loginIds]);
 }
 
@@ -151,11 +156,42 @@ async function seed() {
       }
     }
   }
+  await addReports(events);
   const { newPairs } = await core.runScheduled("runPairingCycles");
   console.log(`Loaded ${towns} towns and made-up data: ${PROVIDERS.length} Providers, ${events.length} Events, `
     + `${USERS} Users, ${accepted} acceptances, ${newPairs} Pairs.\n`
     + `Sign in as user1@${DOMAIN} to user${USERS}@${DOMAIN}, or as a Provider such as ankerbar@${DOMAIN}. `
-    + `Password: ${PASSWORD}`);
+    + `Password: ${PASSWORD}\n`
+    + `The Admin is admin@${DOMAIN}, with the same password.`);
+}
+
+/** An Admin, and something for them to decide: two Events and one person reported, one Report resolved. */
+async function addReports(events: { eventId: string }[]) {
+  const admin = await signedInLogin("admin");
+  await pool.query("INSERT INTO tribeo.admins (login_id, name) VALUES ($1, $2)", [await local.services.signIn.verify(admin), ADMIN_NAME]);
+  const signIn = async (name: string) => (await core.run("signIn", { email: `${name}@${DOMAIN}`, password: PASSWORD })).accessToken;
+  const reporter = await signIn("user1");
+  await core.run("reportEvent", {
+    eventId: events[0]!.eventId, reason: "misleading", description: "Der Eintritt war nicht frei, wie es hier steht.", inGoodFaith: true,
+  }, reporter);
+  await core.run("reportEvent", {
+    eventId: events[20]!.eventId, reason: "not_an_event", description: "Das ist nur Werbung für den Laden.", inGoodFaith: true,
+  }, await signIn("user3"));
+  const { reports } = await core.run("getEvent", { eventId: events[20]!.eventId }, admin);
+  await core.run("resolveReport", { reportId: reports[0]!.reportId, outcome: "Wir haben mit dem Provider gesprochen, das Event bleibt." }, admin);
+
+  // The first person someone meets in an Event Chat.
+  for (let number = 2; number <= USERS; number += 2) {
+    const token = await signIn(`user${number}`);
+    for (const { chatId } of (await core.run("getChats", {}, token)).chats) {
+      const { members } = await core.run("getChatMembers", { chatId }, token);
+      if (!members[0]) continue;
+      await core.run("reportUser", {
+        chatId, personId: members[0].id, reason: "harassment", description: "Schreibt mir ständig, obwohl ich das nicht möchte.", inGoodFaith: true,
+      }, token);
+      return;
+    }
+  }
 }
 
 try {

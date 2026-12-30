@@ -45,6 +45,39 @@ export const confirmEmail = command({
   },
 });
 
+/**
+ * For a forgotten password. The answer never tells whether the address is registered: everything that depends on
+ * it, and so could take a different time, happens after the answer. The email is in the language of the Login.
+ */
+export const requestPasswordReset = command({
+  access: "anyone",
+  input: z.strictObject({ email }),
+  async run({ transaction, services, publicUrl, sendEmail }, input): Promise<{}> {
+    sendEmail(async () => {
+      const started = await services.signIn.startReset(input.email);
+      if (!started) return null;
+      const { rows: [login] } = await transaction((db) => db.query<{ language: InterfaceLanguage }>(
+        "SELECT interface_language AS language FROM tribeo.logins WHERE id = $1", [started.loginId]));
+      if (!login) return null; // deleted, and the sign-in service has not caught up yet
+      const link = `${publicUrl}/reset-password?language=${login.language}&token=${encodeURIComponent(started.resetToken)}`;
+      return { to: input.email, ...textsIn(login.language).resetPassword(link) };
+    });
+    return {};
+  },
+});
+
+/** Sets the new password with the token from the link. Whoever is signed in with this Login is signed out everywhere. */
+export const resetPassword = command({
+  access: "anyone",
+  input: z.strictObject({ token: z.string().min(1).max(500), password: z.string().min(8).max(200) }),
+  async run({ services }, { token, password }): Promise<{}> {
+    if (!(await services.signIn.reset(token, password))) {
+      throw new CoreError("not_found", "link_not_valid", "This link is no longer valid. Please ask for a new one.");
+    }
+    return {};
+  },
+});
+
 export const signIn = command({
   access: "anyone",
   input: z.strictObject({ email, password: z.string().min(1).max(200) }),

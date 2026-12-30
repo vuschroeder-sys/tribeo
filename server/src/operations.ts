@@ -17,6 +17,8 @@ import * as search from "./modules/search.ts";
 export const operations = {
   registerLogin: accounts.registerLogin,
   confirmEmail: accounts.confirmEmail,
+  requestPasswordReset: accounts.requestPasswordReset,
+  resetPassword: accounts.resetPassword,
   signIn: accounts.signIn,
   setInterfaceLanguage: accounts.setInterfaceLanguage,
   registerUser: accounts.registerUser,

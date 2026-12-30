@@ -6,7 +6,7 @@ import { CoreError, describeError } from "./errors.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { ACCESS, type Access, type Context, type Operation } from "./operation.ts";
 import { PhotoLinks } from "./photo-links.ts";
-import type { Email, Services } from "./services.ts";
+import type { EmailToCome, Services } from "./services.ts";
 import { withTimeLimit } from "./time-limit.ts";
 
 type Operations = Record<string, Operation<any, any, any>>;
@@ -48,8 +48,11 @@ export function createCore<Ops extends Operations>(options: {
   }
 
   const sending = new Set<Promise<void>>();
-  function send(email: Email) {
-    const attempt = withTimeLimit(async () => services.email.send(email), emailTimeoutMs)
+  function send(email: EmailToCome) {
+    const attempt = withTimeLimit(async () => {
+      const ready = typeof email === "function" ? await email() : email;
+      if (ready) await services.email.send(ready);
+    }, emailTimeoutMs)
       .catch((error: unknown) => console.error("An email could not be sent:", describeError(error)))
       .finally(() => sending.delete(attempt));
     sending.add(attempt);
@@ -80,10 +83,10 @@ export function createCore<Ops extends Operations>(options: {
     const caller = await check(pool);
     const parsed = parse(operation.input, input);
 
-    const emails: Email[] = [];
+    const emails: EmailToCome[] = [];
     const context = {
       ...caller, now: now(), timeNow: now, services, publicUrl, photoLinks, recordAiCall,
-      sendEmail: (email: Email) => emails.push(email),
+      sendEmail: (email: EmailToCome) => emails.push(email),
       transaction: <T>(action: (db: ClientBase) => Promise<T>) =>
         // A query sees one moment of the database, however often it reads: what is deleted meanwhile leaves no gap in a page.
         inTransaction(operation.kind === "query" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN", async (db) => {

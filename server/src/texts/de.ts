@@ -6,6 +6,10 @@ export const de: Texts = {
     subject: "Bestätige deine E-Mail-Adresse für Tribeo",
     text: `Bitte bestätige deine E-Mail-Adresse und wähle dein Passwort:\n${link}\n\nWenn du dich nicht registriert hast, kannst du diese E-Mail ignorieren.`,
   }),
+  resetPassword: (link) => ({
+    subject: "Wähle ein neues Passwort für Tribeo",
+    text: `Hier kannst du ein neues Passwort wählen:\n${link}\n\nDer Link funktioniert einmal und eine Stunde lang. Wenn du das nicht wolltest, kannst du diese E-Mail ignorieren. Dein Passwort bleibt dann, wie es ist.`,
+  }),
   loginExists: () => ({
     subject: "Du hast schon ein Tribeo-Login",
     text: "Jemand, wahrscheinlich du, wollte sich mit dieser Adresse registrieren. Sie hat schon ein Login, bitte melde dich einfach damit an. Wenn du das nicht warst, kannst du diese E-Mail ignorieren.",
@@ -30,14 +34,21 @@ Du kannst jederzeit ein anderes Foto hinzufügen. Bis dahin sucht Tribeo keine n
 
 Wir bewahren diese Begründung und deine E-Mail-Adresse ${months} Monate lang auf.`,
   }),
-  confirmPage: {
+  passwordPage: {
     choose: "Wähle ein Passwort (mindestens 8 Zeichen)",
     repeat: "Wiederhole es",
-    confirm: "Meine E-Mail-Adresse bestätigen",
-    done: "Deine E-Mail-Adresse ist bestätigt. Du kannst dich jetzt anmelden.",
     notTheSame: "Die beiden Passwörter sind nicht gleich.",
     length: "Das Passwort muss 8 bis 200 Zeichen haben.",
+  },
+  confirmPage: {
+    submit: "Meine E-Mail-Adresse bestätigen",
+    done: "Deine E-Mail-Adresse ist bestätigt. Du kannst dich jetzt anmelden.",
     linkNotValid: "Dieser Link gilt nicht mehr. Bitte registriere dich noch einmal, dann bekommst du einen neuen.",
+  },
+  resetPage: {
+    submit: "Mein neues Passwort speichern",
+    done: "Dein neues Passwort ist gespeichert. Du kannst dich jetzt damit anmelden.",
+    linkNotValid: "Dieser Link gilt nicht mehr. Bitte fordere einen neuen an.",
   },
 };
 

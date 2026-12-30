@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, test } from "vitest";
+import pg from "pg";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createCore } from "../src/core/core.ts";
 import { query } from "../src/core/operation.ts";
@@ -543,4 +544,63 @@ test("a query sees one moment of the database, so what is deleted while a page i
   const core = createCore({ operations: { readsTwice }, pool: tribeo.pool, services: tribeo.services, publicUrl: "http://test" });
   expect(await core.run("readsTwice", {})).toEqual([1, 1]);
   expect((await tribeo.pool.query(count)).rowCount).toBe(0);
+});
+
+test("a date that was accepted and then cancelled is not available, and ids may be in capital letters", async () => {
+  const provider = await tribeo.provider();
+  const { eventId } = await weekly({}, provider);
+  const ids = (await datesOf(provider, eventId)).map(({ occurrenceId }) => occurrenceId);
+  const token = await tribeo.user();
+  await tribeo.core.run("acceptEvent", { occurrenceId: ids[0]! }, token);
+  await tribeo.core.run("cancelOccurrence", { occurrenceId: ids[0]! }, provider.token);
+  expect(await tribeo.core.run("acceptSeries", { eventId, occurrenceIds: [...ids, ids[1]!].map((id) => id.toUpperCase()) }, token))
+    .toEqual({ accepted: ids.slice(1), full: [], alreadyAccepted: [], notAvailable: [ids[0]] });
+  // The same for the Provider's dates.
+  const changes = [{ occurrenceId: ids[3]!.toUpperCase(), ...at("2027-02-03"), venueName: "Testbar", location: { latitude: 53.551, longitude: 10.001 } }];
+  const { movedIds } = await tribeo.core.run("checkOccurrenceChanges", { changes }, provider.token);
+  expect(movedIds).toEqual([ids[3]]);
+  expect(await tribeo.core.run("updateOccurrences", { changes, movedIds: movedIds.map((id) => id.toUpperCase()) }, provider.token)).toEqual({ movedCount: 1 });
+});
+
+test("an Event that is opened to women only while a man is accepting counts as it is afterwards", async () => {
+  const provider = await tribeo.provider();
+  const { eventId } = await weekly({}, provider);
+  const ids = (await datesOf(provider, eventId)).map(({ occurrenceId }) => occurrenceId);
+  const token = await tribeo.user({ gender: "male" });
+  const db = await tribeo.pool.connect();
+  const during = async <T>(accept: () => Promise<T>) => {
+    await db.query("BEGIN");
+    await db.query("SELECT 1 FROM tribeo.occurrences WHERE event_id = $1 ORDER BY id FOR NO KEY UPDATE", [eventId]);
+    await db.query("UPDATE tribeo.events SET open_to_gender = 'female' WHERE id = $1", [eventId]);
+    const answer = accept().catch(({ reason }) => reason as string);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await db.query("COMMIT");
+    const result = await answer;
+    await db.query("UPDATE tribeo.events SET open_to_gender = 'all' WHERE id = $1", [eventId]);
+    return result;
+  };
+  expect(await during(() => tribeo.core.run("acceptSeries", { eventId, occurrenceIds: ids }, token))).toMatchObject({ accepted: [], notAvailable: ids });
+  expect(await during(() => tribeo.core.run("acceptEvent", { occurrenceId: ids[0]! }, token))).toBe("event_not_available");
+  db.release();
+  expect(await calendarOf(token)).toEqual([]);
+});
+
+test("a long series with many Guests is saved with a few commands, not one for each", async () => {
+  const provider = await tribeo.provider();
+  const { eventId } = await tribeo.event({ recurrence: { rhythm: "weekly", lastDay: "2028-12-30" } }, provider);
+  const ids = (await datesOf(provider, eventId)).map(({ occurrenceId }) => occurrenceId);
+  const token = await tribeo.user();
+  const guests = Array.from({ length: 20 }, (_, i) => i % 2 ? { kind: "friend" as const } : { kind: "child" as const, ageBand: "6-9" as const });
+  let commands = 0;
+  const original = pg.Client.prototype.query as (...input: never[]) => never;
+  const counting = vi.spyOn(pg.Client.prototype, "query").mockImplementation(function (this: pg.Client, ...input: never[]) {
+    commands++;
+    return original.apply(this, input);
+  } as never);
+  expect((await tribeo.core.run("acceptSeries", { eventId, occurrenceIds: ids, guests }, token)).accepted).toHaveLength(ids.length);
+  counting.mockRestore();
+  expect(ids.length).toBeGreaterThan(100);
+  expect(commands).toBeLessThan(15);
+  const { entries } = await tribeo.core.run("getCalendar", {}, token);
+  for (const entry of entries) expect(entry.guests).toEqual(guests);
 });

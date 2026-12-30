@@ -23,7 +23,7 @@ function watched(onCall: (name: string) => void): Services {
   });
   const { signIn, email, geocoder, images, photos, judge, judgedBy } = tribeo.services;
   return {
-    signIn: watch(signIn, ["signUp", "confirm", "signIn", "verify", "emailsOf", "findByEmail", "remove"]), email: watch(email, ["send"]),
+    signIn: watch(signIn, ["signUp", "confirm", "startReset", "reset", "signIn", "verify", "emailsOf", "findByEmail", "remove"]), email: watch(email, ["send"]),
     geocoder: watch(geocoder, ["geocode"]), images: watch(images, ["save", "read", "remove"]),
     photos: watch(photos, ["save", "remove", "read"]), judge: watch(judge, ["judgeEvents"]), judgedBy,
   };
@@ -39,6 +39,9 @@ test("no database connection is held while an outside service works", async () =
   const email = tribeo.newAddress();
   await core.run("registerLogin", { email });
   await core.run("confirmEmail", { token: tribeo.tokenFrom(tribeo.emails.at(-1)!.text), password: PASSWORD });
+  await core.run("requestPasswordReset", { email });
+  await core.emailsSent();
+  await core.run("resetPassword", { token: tribeo.tokenFrom(tribeo.emails.at(-1)!.text), password: PASSWORD });
   await core.run("signIn", { email, password: PASSWORD });
   const { token } = await tribeo.provider();
   const image = { data: JPEG.toString("base64"), alt: "Test" };
@@ -64,7 +67,7 @@ test("no database connection is held while an outside service works", async () =
   await core.emailsSent();
 
   expect(new Set(inUse.map(([name]) => name)))
-    .toEqual(new Set(["signUp", "send", "confirm", "signIn", "verify", "geocode", "save", "judgeEvents", "remove", "read", "emailsOf", "findByEmail"]));
+    .toEqual(new Set(["signUp", "send", "confirm", "startReset", "reset", "signIn", "verify", "geocode", "save", "judgeEvents", "remove", "read", "emailsOf", "findByEmail"]));
   expect(inUse.filter(([, connections]) => connections > 0)).toEqual([]);
 });
 

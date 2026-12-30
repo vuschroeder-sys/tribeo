@@ -96,8 +96,8 @@ test("both languages say the same things: every text is there, filled in, and di
   const link = "http://test/x";
   const grounds = ["criminal_conduct", "under_18", "false_identity", "explicit_photo"] as const;
   const all = (texts: typeof en) => [
-    texts.confirmLogin(link), texts.loginExists(), texts.photoRemoved(STATEMENT, 6), ...grounds.map((ground) => texts.loginDeleted(ground, STATEMENT, 6)),
-  ].flatMap(({ subject, text }) => [subject, text]).concat(Object.values(texts.confirmPage));
+    texts.confirmLogin(link), texts.resetPassword(link), texts.loginExists(), texts.photoRemoved(STATEMENT, 6), ...grounds.map((ground) => texts.loginDeleted(ground, STATEMENT, 6)),
+  ].flatMap(({ subject, text }) => [subject, text]).concat(Object.values(texts.passwordPage), Object.values(texts.confirmPage), Object.values(texts.resetPage));
   const [german, english] = [all(de), all(en)];
   expect(german).toHaveLength(english.length);
   german.forEach((text, i) => expect(text).not.toBe(english[i]));
@@ -111,30 +111,36 @@ test("both languages say the same things: every text is there, filled in, and di
   expect(german.join(" ")).not.toMatch(/\b(Sie|Ihr|Ihre|Ihnen)\b(?! hat schon)/); // "du" throughout
 });
 
-test("the page behind the link speaks the language of the email, also when something is wrong", async () => {
+test("the pages behind the links speak the language of the email, also when something is wrong", async () => {
   const server = createHttpServer(tribeo.core).listen(0, "localhost");
   await new Promise((resolve) => server.once("listening", resolve));
-  const page = `http://localhost:${(server.address() as AddressInfo).port}/confirm-email`;
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
   try {
-    for (const [language, { confirmPage }] of [["de", de], ["en", en]] as const) {
+    for (const [language, texts] of [["de", de], ["en", en]] as const) {
       const email = tribeo.newAddress();
-      await run("registerLogin", { email, interfaceLanguage: language });
-      const token = tribeo.tokenFrom((await last()).text);
-      const form = await (await fetch(`${page}?language=${language}&token=${token}`)).text();
-      for (const words of [`lang="${language}"`, confirmPage.choose, confirmPage.repeat, confirmPage.confirm]) expect(form).toContain(words);
-      const submit = async (password: string, repeated = password) =>
-        (await fetch(page, { method: "POST", body: new URLSearchParams({ language, token, password, repeated }) })).text();
-      expect(await submit(PASSWORD, "different")).toContain(confirmPage.notTheSame);
-      const short = await submit("short");
-      expect(short).toContain(confirmPage.length);
-      expect(short).toContain(`name="language" value="${language}"`); // for the next attempt
-      expect(await submit(PASSWORD)).toContain(confirmPage.done);
-      expect(await submit(PASSWORD)).toContain(confirmPage.linkNotValid);
+      for (const [path, page] of [["/confirm-email", texts.confirmPage], ["/reset-password", texts.resetPage]] as const) {
+        await (path === "/confirm-email" ? run("registerLogin", { email, interfaceLanguage: language }) : run("requestPasswordReset", { email }));
+        const sent = await last();
+        const [address, link] = sent.text.match(/http:\/\/test(\S+)/)!;
+        expect(sent).toEqual({ to: email, ...(path === "/confirm-email" ? texts.confirmLogin(address) : texts.resetPassword(address)) });
+        expect(new URL(base + link).pathname).toBe(path);
+        const token = new URL(base + link).searchParams.get("token")!;
+        const form = await (await fetch(base + link)).text();
+        for (const words of [`lang="${language}"`, `action="${path}"`, texts.passwordPage.choose, texts.passwordPage.repeat, page.submit]) expect(form).toContain(words);
+        const submit = async (password: string, repeated = password) =>
+          (await fetch(base + path, { method: "POST", body: new URLSearchParams({ language, token, password, repeated }) })).text();
+        expect(await submit(PASSWORD, "different")).toContain(texts.passwordPage.notTheSame);
+        const short = await submit("short");
+        expect(short).toContain(texts.passwordPage.length);
+        expect(short).toContain(`name="language" value="${language}"`); // for the next attempt
+        expect(await submit(PASSWORD)).toContain(page.done);
+        expect(await submit(PASSWORD)).toContain(page.linkNotValid);
+      }
     }
     // Links from before there were languages, and nonsense, are answered in English.
     for (const rest of ["?token=x", "?language=%22%3E%3Cscript%3E&token=x"]) {
-      const text = await (await fetch(page + rest)).text();
-      expect(text).toContain(en.confirmPage.choose);
+      const text = await (await fetch(`${base}/confirm-email${rest}`)).text();
+      expect(text).toContain(en.passwordPage.choose);
       expect(text).not.toContain("<script");
     }
   } finally {

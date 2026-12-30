@@ -63,6 +63,7 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
   // Only in memory: whoever reloads the page or closes the app signs in again.
   let accessToken: string | null = null;
   let state: AccountState = "signed_out";
+  let hasJustDeleted = false;
   const listeners = new Set<() => void>();
   const become = (next: AccountState) => {
     if (next === "signed_out") accessToken = null;
@@ -111,10 +112,12 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
       return () => listeners.delete(listener);
     },
     registerLogin: (input) => command("registerLogin")({ ...input, interfaceLanguage: appLanguage() }),
+    requestPasswordReset: command("requestPasswordReset"),
     async signIn(input) {
       accessToken = null;
       const session = await call<{ accessToken: string; interfaceLanguage: string }>("commands", "signIn", input);
       accessToken = session.accessToken;
+      hasJustDeleted = false;
       if (session.interfaceLanguage !== appLanguage()) tellLanguage();
       try {
         await query("getMyProfile", {});
@@ -126,6 +129,15 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
       }
     },
     signOut: () => become("signed_out"),
+    // The server does not have these two yet.
+    canLeave: false,
+    exportMyData: (input) => query("exportMyData", input),
+    async deleteUser(input) {
+      await command("deleteUser")(input);
+      hasJustDeleted = true;
+      become("signed_out");
+    },
+    hasJustDeleted: () => hasJustDeleted,
     findTowns: (input) => query("findTowns", input),
     async registerUser(input) {
       await command("registerUser")(input);
@@ -149,6 +161,10 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
   const api: Api = {
     canMeet: true,
     canBlock: true,
+    // The server does not have these two yet.
+    canRate: false,
+    getOpenQuestions: (input) => query("getOpenQuestions", input),
+    answerAttendance: command("answerAttendance"),
     getEndedPairs: (input) => query("getEndedPairs", input),
     getBlocks: (input) => query("getBlocks", input),
     unblockUser: command("unblockUser"),

@@ -38,6 +38,8 @@ export const day = z.iso.date().refine((value) => value >= FIRST_DAY && value <=
 export const text = (max: number) =>
   z.string().trim().min(1).max(max).refine((value) => !value.includes("\0"), "Contains a character that is not allowed");
 export const optionalText = (max: number) => text(max).nullable().default(null);
+/** An id that is compared with those from the database, which are in small letters. */
+export const listedId = z.uuid().toLowerCase();
 /** One a User speaks or an Event is in. For the language of emails and screens see src/texts. */
 export const language = z.string().regex(/^[a-z]{2}$/, "Must be a two-letter language code such as \"de\"");
 export const email = z.string().trim().toLowerCase().pipe(z.email().max(254));

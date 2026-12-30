@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { LANGUAGES } from "../languages";
 import { color } from "../theme";
 import { Button, Chip, Notice, Page, Rich, sidePadding, T } from "../ui";
+import { AccountScreen } from "./AccountScreen";
 import { BlockedScreen } from "./BlockedScreen";
 import { LanguageSwitch } from "./LanguageSwitch";
 
@@ -14,6 +15,8 @@ import { LanguageSwitch } from "./LanguageSwitch";
 export function ProfileScreen({ account }: { account: Account }) {
   const { data: profile, error } = useQuery((api) => api.getMyProfile({}), []);
   const [showsBlocked, setShowsBlocked] = useState(false);
+  const [showsAccount, setShowsAccount] = useState(false);
+  if (showsAccount) return <AccountScreen account={account} onBack={() => setShowsAccount(false)} />;
   if (showsBlocked) return <BlockedScreen backTo={t("tabs.you")} onBack={() => setShowsBlocked(false)} />;
   return (
     <Page tone="list">
@@ -30,6 +33,7 @@ export function ProfileScreen({ account }: { account: Account }) {
         )}
         <View style={card}><LanguageSwitch /></View>
         {api.canBlock && <Chip label={t("you.blocked")} onPress={() => setShowsBlocked(true)} />}
+        {account.canLeave && <Chip label={t("account.title")} onPress={() => setShowsAccount(true)} />}
         <Button title={t("you.signOut")} onPress={account.signOut} />
       </ScrollView>
     </Page>

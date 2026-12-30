@@ -78,6 +78,8 @@ export type Notice = { noticeId: string; createdAt: string } & (
   }
   /** eventTitle null: the Report was about a person. */
   | { kind: "report_resolved"; eventTitle: string | null; outcome: string }
+  /** A Report about a person was closed, because they have deleted their account. */
+  | { kind: "reported_person_left" }
 );
 
 /** Someone whose Pair with the User has ended. They can still be blocked and reported, until the Event's chats are deleted. */
@@ -121,6 +123,13 @@ export interface SeriesAnswer {
   notAvailable: string[];
 }
 
+/** An Accepted Event that is over, and that the User has not said anything about yet. */
+export interface OpenQuestion { occurrenceId: string; eventTitle: string; startsAt: string; providerName: string }
+export const STARS = [1, 2, 3, 4, 5] as const;
+export type Stars = (typeof STARS)[number];
+/** null: does not want to say. Whatever the answer, the question never comes again, and stars cannot be changed. */
+export type AttendanceAnswer = { went: true; stars?: Stars } | { went: false | null };
+
 export interface MyProfile {
   gender: "female" | "male" | "divers";
   yearOfBirth: number;
@@ -133,6 +142,8 @@ export interface MyProfile {
 export interface Api extends MeetingApi {
   /** Whether Event Chat and Pairing are there. */
   canMeet: boolean;
+  /** Whether Users are asked if they went, and for stars. */
+  canRate: boolean;
   /** Whether people and Providers can be blocked. */
   canBlock: boolean;
   /** It is known from the start that no real AI answers a Feed Request. The server says so only with its answer. */
@@ -157,6 +168,11 @@ export interface Api extends MeetingApi {
   acceptSeries(input: { eventId: string; occurrenceIds: string[]; guests: Guest[] }): Promise<SeriesAnswer>;
   withdrawAcceptance(input: { occurrenceId: string }): Promise<{}>;
   reportEvent(input: { eventId: string; reason: EventReason; description: string; inGoodFaith: true }): Promise<{}>;
+  /** From the day after the Event, for 30 days. */
+  getOpenQuestions(input: {}): Promise<{ questions: OpenQuestion[] }>;
+  answerAttendance(input: { occurrenceId: string } & AttendanceAnswer): Promise<{}>;
+  /** For the demo only: as if the next Accepted Event had been yesterday. false: there is none left. */
+  demoDayAfter?(): boolean;
   getBlocks(input: {}): Promise<Blocks>;
   /** Newest first, across all Events, also after one of the two has withdrawn. Without those already blocked. */
   getEndedPairs(input: {}): Promise<{ pairs: EndedPair[] }>;
@@ -180,8 +196,18 @@ export interface Account {
   onChange(listener: () => void): () => void;
   /** Sends a link to confirm the address and choose a password. Never says whether the address is known. */
   registerLogin(input: { email: string }): Promise<{}>;
+  /** Sends a link to choose a new password, if the address has a confirmed Login. Never says whether it has. */
+  requestPasswordReset(input: { email: string }): Promise<{}>;
   signIn(input: { email: string; password: string }): Promise<void>;
   signOut(): void;
+  /** Whether the server can do the next two. */
+  canLeave: boolean;
+  /** Everything Tribeo holds about the User, with the photo in it. */
+  exportMyData(input: { password: string }): Promise<object>;
+  /** For good. Signs out; a Provider account of the same Login stays. */
+  deleteUser(input: { password: string }): Promise<void>;
+  /** Whether nobody has signed in since an account was deleted here. */
+  hasJustDeleted(): boolean;
   /** Towns that begin like this, larger ones first. Needs two letters. */
   findTowns(input: { startsWith: string }): Promise<{ towns: MyProfile["town"][] }>;
   registerUser(input: {

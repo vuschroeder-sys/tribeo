@@ -94,6 +94,12 @@ export const eventsTour = (language) => async (page) => {
   await look("liked");
   await tab("calendar");
   await look("calendar");
+  await tap(say("attendance.demoJump"));
+  await look("were you there", "attendance.dontAsk");
+  await tap(say("attendance.yes"));
+  await tap(say("attendance.stars", { count: 4 }));
+  await look("stars", "attendance.without");
+  await tap(say("attendance.send", { count: 4 }));
   await tap(say("event.open", { title: "Repair-Café" }));
   await look("event");
   await tap(say("event.addGuest", { guest: say("guest.name.child") }));
@@ -208,6 +214,12 @@ export const serverTour = (language) => async (page) => {
   await tap(say("signIn.action"));
   await check("a refusal in the same language", async () => (await text()).includes(say("refusal.wrong_credentials")));
   await look("sign in refused");
+  await tap(say("signIn.forgotten"));
+  await look("forgotten password", "signIn.sendLink");
+  await tap(say("signIn.sendLink"));
+  await check("the answer does not say whether the address is known", async () => (await text()).includes(say("signIn.resetNothing")) && (await text()).includes("nobody@checks.example"));
+  await look("reset sent", "signIn.goToSignIn");
+  await goBack();
   await tap(say("signIn.newHere"));
   await look("register", "signIn.sendLink");
   await write(say("signIn.email"), email);

@@ -51,6 +51,7 @@ export function Notices({ closedTo, onOpen, onOpenBlocked }: {
         <View key={notice.noticeId} style={{ borderBottomWidth: 1.5, borderBottomColor: color.line, paddingBottom: 10, gap: 2 }}>
           <T as="strong">{headline(notice)}</T>
           {notice.kind === "report_resolved" ? <T>{notice.outcome}</T>
+            : notice.kind === "reported_person_left" ? <T>{t("notices.personLeft")}</T>
             : notice.movedTo && closedTo.includes(notice.movedTo.occurrenceId)
               ? <T>{t("notices.closedText", { when: dayAndTime(notice.startsAt) })}</T>
             : notice.movedTo ? (
@@ -89,5 +90,5 @@ function Moved({ from, to, isBlocked, onOpen, onOpenBlocked }: {
 
 const headline = (notice: Notice) => {
   if (notice.kind === "event_cancelled") return t(notice.movedTo ? "notices.changed" : "notices.cancelled", { title: notice.eventTitle });
-  return notice.eventTitle === null ? t("notices.yourReportPerson") : t("notices.yourReport", { title: notice.eventTitle });
+  return notice.kind === "reported_person_left" || notice.eventTitle === null ? t("notices.yourReportPerson") : t("notices.yourReport", { title: notice.eventTitle });
 };

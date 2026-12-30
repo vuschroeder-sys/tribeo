@@ -9,7 +9,7 @@ import { cleanImage, MAX_IMAGE_BODY_BYTES } from "./image.ts";
 import { dayOf, repeat, type Rhythm, RHYTHMS } from "./recurrence.ts";
 import { withStoredImage } from "./stored-image.ts";
 import {
-  CATEGORIES, day, GENDERS, language, MAX_AGES, MAX_DESCRIPTION, MAX_WHO_IS_IT_FOR, MIN_AGES, optionalText, text,
+  CATEGORIES, day, GENDERS, language, MAX_AGES, MAX_DESCRIPTION, MAX_WHO_IS_IT_FOR, MIN_AGES, optionalText, text, listedId,
 } from "./values.ts";
 
 const DAY = 86_400_000;
@@ -257,7 +257,7 @@ const MOST_CHANGES = 110;
 /** Enough for as many with the longest texts. */
 const MAX_CHANGES_BYTES = 1_000_000;
 const Changes = z
-  .array(z.strictObject({ occurrenceId: z.uuid(), ...TIME_AND_PLACE }).refine(endsLater, END)).min(1).max(MOST_CHANGES)
+  .array(z.strictObject({ occurrenceId: listedId, ...TIME_AND_PLACE }).refine(endsLater, END)).min(1).max(MOST_CHANGES)
   .refine((changes) => new Set(changes.map((change) => change.occurrenceId)).size === changes.length, "Each date only once");
 type Change = z.output<typeof Changes>[number];
 
@@ -281,7 +281,7 @@ export const updateOccurrences = command({
   access: "provider",
   alone: true,
   maxBodyBytes: MAX_CHANGES_BYTES,
-  input: z.strictObject({ changes: Changes, movedIds: z.array(z.uuid()).max(MOST_CHANGES) }),
+  input: z.strictObject({ changes: Changes, movedIds: z.array(listedId).max(MOST_CHANGES) }),
   async run(context, { changes, movedIds }): Promise<{ movedCount: number }> {
     const { transaction, timeNow } = context;
     const placed = await placeChanges(context, changes);

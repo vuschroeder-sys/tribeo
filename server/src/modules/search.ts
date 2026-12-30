@@ -12,7 +12,7 @@ import {
 import { cursor, pageSize, toPage } from "./paging.ts";
 import { lockUser } from "./pairing-profile.ts";
 import { endPairs, lockIntents, ofUser } from "./pairs.ts";
-import { CATEGORIES, CHILD_AGE_BANDS, day, GUEST_KINDS, MAX_FEED_REQUEST, text, TIME_ZONE } from "./values.ts";
+import { CATEGORIES, CHILD_AGE_BANDS, GUEST_KINDS, MAX_FEED_REQUEST, TIME_ZONE, day, listedId, text } from "./values.ts";
 
 export interface CategoryFeed {
   category: (typeof CATEGORIES)[number];
@@ -249,10 +249,12 @@ export const acceptEvent = command({
   input: z.strictObject({ occurrenceId: z.uuid(), guests: z.array(Guest).max(20).default([]) }),
   run: ({ transaction, userId, now }, { occurrenceId, guests }): Promise<{}> => transaction(async (db) => {
     // The lock makes two people wait for each other when they want the last place.
+    await db.query("SELECT 1 FROM tribeo.occurrences WHERE id = $1 FOR NO KEY UPDATE", [occurrenceId]);
+    // Read only now: the Provider may have changed the Event while this waited for the lock.
     const { rows } = await db.query(
       `SELECT o.starts_at > $3 AS open, ${IS_ELIGIBLE} AS eligible, ${PROVIDER_BLOCKED} AND NOT ${ACCEPTED} AS blocked
        FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.users u ON u.id = $1
-       WHERE o.id = $2 AND o.cancelled_at IS NULL FOR NO KEY UPDATE OF o`,
+       WHERE o.id = $2 AND o.cancelled_at IS NULL`,
       [userId, occurrenceId, now],
     );
     const occurrence = rows[0];
@@ -268,8 +270,7 @@ export const acceptEvent = command({
       [userId, occurrenceId, now],
     );
     await db.query("DELETE FROM tribeo.guests WHERE accepted_event_id = $1", [accepted[0].id]);
-    await saveGuests(db, accepted[0].id, guests);
-    // The capacity is read only now: the Provider may have changed it while this waited for the lock.
+    await saveGuests(db, [accepted[0].id], guests);
     const { rows: counted } = await db.query(
       `SELECT e.capacity < ${HEADCOUNT} AS "tooMany" FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id WHERE o.id = $1`,
       [occurrenceId],
@@ -280,14 +281,12 @@ export const acceptEvent = command({
   }),
 });
 
-async function saveGuests(db: ClientBase, acceptedEventId: string, guests: Guest[]) {
-  for (const guest of guests) {
-    await db.query(
-      "INSERT INTO tribeo.guests (accepted_event_id, kind, child_age_band) VALUES ($1, $2, $3)",
-      [acceptedEventId, guest.kind, guest.kind === "child" ? guest.ageBand : null],
-    );
-  }
-}
+/** The same Guests for each of these acceptances, in the order given. */
+const saveGuests = (db: ClientBase, acceptedEventIds: string[], guests: Guest[]) => db.query(
+  `INSERT INTO tribeo.guests (accepted_event_id, kind, child_age_band)
+   SELECT id, kind, age_band FROM unnest($1::uuid[]) id CROSS JOIN unnest($2::text[], $3::text[]) WITH ORDINALITY AS guest (kind, age_band, place) ORDER BY id, place`,
+  [acceptedEventIds, guests.map(({ kind }) => kind), guests.map((guest) => guest.kind === "child" ? guest.ageBand : null)],
+);
 
 /** Every date that was sent is in exactly one of the lists. */
 export interface AcceptedSeries {
@@ -306,39 +305,38 @@ export interface AcceptedSeries {
 export const acceptSeries = command({
   access: "user",
   input: z.strictObject({
-    eventId: z.uuid(), occurrenceIds: z.array(z.uuid()).min(1).max(200).transform((ids) => [...new Set(ids)]), guests: z.array(Guest).max(20).default([]),
+    eventId: z.uuid(), occurrenceIds: z.array(listedId).min(1).max(200).transform((ids) => [...new Set(ids)]), guests: z.array(Guest).max(20).default([]),
   }),
   run: ({ transaction, userId, now }, { eventId, occurrenceIds, guests }): Promise<AcceptedSeries> => transaction(async (db) => {
     // Always in the same order, so that two who want the same dates wait for each other instead of getting stuck.
     const { rows } = await db.query(
-      `SELECT o.id, o.starts_at > $3 AND o.cancelled_at IS NULL AND ${IS_ELIGIBLE} AS available, ${PROVIDER_BLOCKED} AS blocked
+      `SELECT o.id, ${PROVIDER_BLOCKED} AS blocked
        FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.users u ON u.id = $1
-       WHERE o.id = ANY ($2) AND e.id = $4 AND e.deleted_at IS NULL ORDER BY o.id FOR NO KEY UPDATE OF o`,
-      [userId, occurrenceIds, now, eventId],
+       WHERE o.id = ANY ($2) AND e.id = $3 AND e.deleted_at IS NULL ORDER BY o.id FOR NO KEY UPDATE OF o`,
+      [userId, occurrenceIds, eventId],
     );
     if (rows.length < occurrenceIds.length) throw eventNotFound();
     if (rows[0].blocked) throw providerBlocked();
-    // Read only now, because the locks may have taken a while: the User's other device, or a changed capacity.
+    // Read only now, because the locks may have taken a while: the User's other device, or what the Provider changed.
     const { rows: known } = await db.query(
-      `SELECT o.id, ${ACCEPTED} AS accepted, e.capacity - ${HEADCOUNT} AS left
+      `SELECT o.id, o.cancelled_at IS NULL AND ${ACCEPTED} AS accepted,
+              o.cancelled_at IS NULL AND o.starts_at > $3 AND ${IS_ELIGIBLE} AS available, e.capacity - ${HEADCOUNT} AS left
        FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id JOIN tribeo.users u ON u.id = $1 WHERE o.id = ANY ($2)`,
-      [userId, occurrenceIds],
+      [userId, occurrenceIds, now],
     );
     const facts = new Map(known.map(({ id, ...rest }) => [id, rest]));
-    const available = new Set(rows.filter((row) => row.available).map(({ id }) => id));
     const answer: AcceptedSeries = { accepted: [], full: [], alreadyAccepted: [], notAvailable: [] };
     for (const id of occurrenceIds) {
-      const { accepted, left } = facts.get(id)!;
+      const { accepted, available, left } = facts.get(id)!;
       if (accepted) answer.alreadyAccepted.push(id);
-      else if (!available.has(id)) answer.notAvailable.push(id);
+      else if (!available) answer.notAvailable.push(id);
       else if (left !== null && Number(left) < 1 + guests.length) answer.full.push(id);
       else answer.accepted.push(id);
     }
-    for (const id of answer.accepted) {
-      const { rows: [saved] } = await db.query(
-        "INSERT INTO tribeo.accepted_events (user_id, occurrence_id, accepted_at) VALUES ($1, $2, $3) RETURNING id", [userId, id, now]);
-      await saveGuests(db, saved.id, guests);
-    }
+    const { rows: saved } = await db.query<{ id: string }>(
+      "INSERT INTO tribeo.accepted_events (user_id, occurrence_id, accepted_at) SELECT $1, unnest($2::uuid[]), $3 RETURNING id",
+      [userId, answer.accepted, now]);
+    await saveGuests(db, saved.map(({ id }) => id), guests);
     return answer;
   }),
 });

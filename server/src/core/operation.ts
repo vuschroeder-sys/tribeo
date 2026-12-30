@@ -2,7 +2,7 @@ import type { ClientBase } from "pg";
 import type { z } from "zod";
 import type { JudgeError, Provenance } from "../matching/judge.ts";
 import type { PhotoLinks } from "./photo-links.ts";
-import type { Email, Services } from "./services.ts";
+import type { EmailToCome, Services } from "./services.ts";
 
 /**
  * Who may use a command or query:
@@ -39,7 +39,7 @@ export type Context<A extends Access> = Caller[A] & {
   timeNow(): Date;
   services: Omit<Services, "email">;
   /** Sends once the command has succeeded. The command neither waits for it nor learns whether it worked. */
-  sendEmail(email: Email): void;
+  sendEmail(email: EmailToCome): void;
   /**
    * Notes a call to the AI for the cost, also a failed one: model, time, tokens and the kind of
    * failure, never the text or who asked. Queries may use it too.

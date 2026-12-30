@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { confirmPage, showPage } from "./confirm-page.ts";
+import { PASSWORD_PAGES, passwordPage, type PasswordPath, showPage } from "./password-page.ts";
 import { INTERFACE_LANGUAGES, textsIn } from "./texts/index.ts";
 import type { Core } from "./core/core.ts";
 import { CoreError, describeError, type ErrorCode } from "./core/errors.ts";
@@ -87,12 +87,13 @@ async function answer(server: Server, request: IncomingMessage, response: Server
       "content-type": photo.type, "x-content-type-options": "nosniff", "cache-control": "private, max-age=900",
     }).end(photo.bytes);
   }
-  if (path === "/confirm-email") {
+  if (Object.hasOwn(PASSWORD_PAGES, path)) {
+    const page = path as PasswordPath;
     if (request.method === "GET") {
       const link = new URLSearchParams(parameters);
-      return showPage(response, 200, languageOf(link), confirmPage(link.get("token") ?? "", languageOf(link)));
+      return showPage(response, 200, languageOf(link), passwordPage(page, link.get("token") ?? "", languageOf(link)));
     }
-    if (request.method === "POST") return confirm(core, response, new URLSearchParams(body.toString()));
+    if (request.method === "POST") return choosePassword(core, response, page, new URLSearchParams(body.toString()));
   }
   if (request.method !== "POST" || !isKnown) {
     throw new CoreError("not_found", "unknown_operation", "There is no such command or query.");
@@ -126,21 +127,22 @@ async function runUpload(
 /** From the link in the email. English for whatever else somebody puts there. */
 const languageOf = (form: URLSearchParams) => INTERFACE_LANGUAGES.find((language) => language === form.get("language")) ?? "en";
 
-/** The form behind the link. Opening the link alone confirms nothing: mail scanners open links too. */
-async function confirm(core: TribeoCore, response: ServerResponse, form: URLSearchParams) {
+/** The form behind the link. Opening the link alone changes nothing: mail scanners open links too. */
+async function choosePassword(core: TribeoCore, response: ServerResponse, path: PasswordPath, form: URLSearchParams) {
   const token = form.get("token") ?? "";
   const password = form.get("password") ?? "";
   const language = languageOf(form);
-  const texts = textsIn(language).confirmPage;
+  const { command, texts: page } = PASSWORD_PAGES[path];
+  const texts = { ...textsIn(language).passwordPage, ...textsIn(language)[page] };
   if (password !== form.get("repeated")) {
-    return showPage(response, 400, language, confirmPage(token, language, texts.notTheSame));
+    return showPage(response, 400, language, passwordPage(path, token, language, texts.notTheSame));
   }
   try {
-    await core.run("confirmEmail", { token, password });
+    await core.run(command, { token, password });
   } catch (error) {
     if (!(error instanceof CoreError)) throw error;
     const problem = error.code === "invalid_input" ? texts.length : error.reason === "link_not_valid" ? texts.linkNotValid : error.message;
-    return showPage(response, STATUS[error.code], language, confirmPage(token, language, problem));
+    return showPage(response, STATUS[error.code], language, passwordPage(path, token, language, problem));
   }
   showPage(response, 200, language, `<p>${texts.done}</p>`);
 }

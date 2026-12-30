@@ -62,8 +62,9 @@ export async function startServer(folder, onStarted) {
   /** `sql` below works on the database directly, for what cannot be done from outside. */
   const { Client } = createRequire(join(server, "package.json"))("pg");
   const url = `http://localhost:${port}`;
-  /** The newest link in an email to this address. */
-  const linkFor = (email) => output.split(email).at(-1).match(/http\S+confirm-email\?\S+/)?.[0];
+  /** The newest link in an email to this address: to confirm it, or to choose a new password. */
+  const linkFor = (email, page = "confirm-email") => output.split("--- Email to ").filter((text) => text.startsWith(`${email}:`))
+    .flatMap((text) => text.split("\n---\n")[0].match(new RegExp(`http\\S+${page}\\?\\S+`)) ?? []).at(-1);
   const ask = async (kind, name, input, token) => {
     const response = await fetch(`${url}/${kind}/${name}`, {
       method: "POST", body: JSON.stringify(input), headers: { "content-type": "application/json", ...(token && { authorization: `Bearer ${token}` }) },
@@ -80,15 +81,15 @@ export async function startServer(folder, onStarted) {
       query: (name, input = {}) => ask("queries", name, input, accessToken),
     };
   };
-  const confirm = async (email) => {
-    for (const end = Date.now() + 5000; !linkFor(email) && Date.now() < end; ) await new Promise((done) => setTimeout(done, 20));
-    const { origin, pathname, searchParams } = new URL(linkFor(email));
-    return (await fetch(origin + pathname, {
-      method: "POST", body: new URLSearchParams({ token: searchParams.get("token"), password: PASSWORD, repeated: PASSWORD }),
-    })).ok;
+  /** Fills in the page behind the newest link, once the email is there. Tells whether the password was taken. */
+  const choosePassword = async (email, page, password) => {
+    for (const end = Date.now() + 5000; !linkFor(email, page) && Date.now() < end; ) await new Promise((done) => setTimeout(done, 20));
+    const { origin, pathname, searchParams } = new URL(linkFor(email, page));
+    return (await fetch(origin + pathname, { method: "POST", body: new URLSearchParams({ token: searchParams.get("token"), password, repeated: password }) })).ok;
   };
+  const confirm = (email) => choosePassword(email, "confirm-email", PASSWORD);
   return {
-    url, linkFor, confirm, password: PASSWORD,
+    url, linkFor, confirm, choosePassword, ask, password: PASSWORD,
     stop: program.stop,
     signIn,
     /** Another person, who uses the server without the app: registered in Hamburg, and with a card when `portrait` is given. */

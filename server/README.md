@@ -68,6 +68,11 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - An Event comes once in each Category Feed and in the Liked Feed, as the first of its dates that fits, with the others in `moreDates`. A date must fit by itself: its place, whether it is full, whether it is over. A Feed Request judges each weekday and start time of an Event once, by its first date, and keeps only the dates that fit: "am Samstag" finds the Saturday of a series and leaves out its Tuesday. Words about single days, such as "am 17." or "Ende Januar", are judged by that first date too; for that there is the date range.
 - Pages follow the first fitting date of an Event. If that changes between two pages, the Event can come twice; if it moves to before the place already reached, for example because somebody withdraws from an earlier full date, it is missing until the next Search.
 
+## Forgotten passwords
+
+- `requestPasswordReset` answers `{}` for every address. Whether there is a confirmed Login, the link and the email all come after the answer, so neither its content nor its duration tells who uses Tribeo.
+- The link works once and for one hour. The new password ends every session and all other links of that Login. Admins use it too, to replace the password they were given.
+
 ## Languages
 
 - What the server itself says to people is in German and English, one file each in `src/texts`: the emails and the page behind the confirmation link. The app and the websites translate refusals by their `reason`, so a `reason` keeps its name, and a new one has to be told to them.
@@ -110,8 +115,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 
 - A Search sends every fitting date of every Event. Over a year, in all categories and with 200 weekly Events, that was 2.6 MB, too heavy for a phone. Send about 20 dates per Event with the number of further ones, and all of them on the page of the Event.
 - Registering a confirmed address answers a little faster than an unknown one, because it skips the database. Measure with the real sign-in service whether that can be noticed from outside.
-- Admins sign in with a password alone. `SPEC.md` requires a second factor, a code from an authenticator app. No Admin may exist outside this computer before that works.
-- An Admin cannot change the password they were given: that needs the password reset, which does not exist yet.
+- Admins sign in with a password alone. `SPEC.md` requires a second factor, a code from an authenticator app. No Admin may exist outside this computer before that works: until then, whoever can read an Admin's mailbox can also set a new password and take over.
 - The only sign of a cancelled Event is in `getNotices`, so people see it when they open the app. The push message in `SPEC.md` does not exist yet.
 - Statements of Reasons are emails too, so the queue below matters for them: someone whose Login is deleted has no other way to learn why.
 - Statements about Events have no end date yet, and `SPEC.md` names none.
@@ -120,8 +124,8 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 
 - Emails go out after the answer, so neither their duration nor a failure shows who is registered. But they wait only in memory, and each is given up after 10 seconds. Use a queue that survives a restart and does not depend on the finished request: on Cloud Run with request-based billing, access to the processor is ["disabled or severely limited"](https://cloud.google.com/run/docs/tips/general) once a request is answered, so emails could be delayed or lost.
 - Starting a Login takes slightly different work for known and unknown addresses. Do that after the answer as well.
-- The confirmation token is in the web address, so request logs could contain working links. Keep it out of them.
-- There is no limit yet on emails per address and per sender, nor on sign-in attempts.
+- The tokens for confirming and for a new password are in the web address, so request logs could contain working links. Keep it out of them.
+- There is no limit yet on emails per address and per sender, confirmation and new passwords alike, nor on sign-in attempts.
 - There is no limit on Feed Requests per User either. Each one costs money.
 - Event images can be opened by anyone who knows their long random address. That is fine because every User may see them. Users' photos must stay in a storage only the core can read.
 - An address of a User's photo works for anyone who has it, for up to 30 minutes and only while both people are in the chat. Keep these addresses out of request logs.
@@ -139,7 +143,6 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - There is no limit on calls to the geocoder: publishing makes one, correcting a long series up to 110. Set one before a geocoder is used that costs money.
 - A long list of changed dates keeps one of the five upload places while the geocoder looks up its addresses. Before a real, slower geocoder is used, give the place back once such a request has been read, or limit the calls.
 - A picture that was reported is kept for Admins until six months after the Report is resolved. Some kinds of illegal pictures may not be kept at all: the lawyer has to say which, and what to do with them instead.
-- Every new Occurrence is a new row for Search, so a weekly Event shows up once for each date in the range.
 - Images and photos that nothing uses can be left over, when the server stops in the middle of saving or the database does not answer. Delete them regularly.
 - Limit how many requests one copy of the server handles at once on Cloud Run (its "concurrency" setting). Requests of up to 100 kB are read before the access token is checked, and the limit of five uploads counts per copy.
 - Images are stored as large as they were sent, and only their structure is checked, not the pixels or the inside of a colour profile, where a text could still hide. Making them smaller and writing them anew needs a package such as `sharp`.
@@ -148,7 +151,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Supabase's public sign-up must be switched off, so that nobody can use it past the core.
 - The Supabase steps in `src/core/services.ts` have not been tried against a real project.
 - With Supabase, each new confirmation link ends the one before ([source](https://github.com/supabase/auth/blob/master/internal/models/one_time_token.go), `CreateOneTimeToken`), unlike in the local stand-in. A stranger who keeps registering an address could keep its owner from confirming it, so limit how often an address gets a new link.
-- With Supabase, confirming and setting the password are two calls. If the second fails, the Login has a password nobody knows; that needs the password reset, which does not exist yet.
+- With Supabase, confirming and setting the password are two calls. If the second fails, the Login has a password nobody knows, until they ask for a new one with `requestPasswordReset`.
 
 ## Town list
 

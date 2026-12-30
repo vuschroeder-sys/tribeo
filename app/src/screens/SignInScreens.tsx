@@ -33,9 +33,9 @@ function useRequest() {
 }
 const looksLikeEmail = (email: string) => /^\S+@\S+\.\S+$/.test(email.trim());
 
-type Step = "sign_in" | "register" | "check_email";
+type Step = "sign_in" | "register" | "check_email" | "forgotten" | "reset_sent";
 
-/** Signing in, or asking for a link to confirm a new address. */
+/** Signing in, or asking for a link: to confirm a new address, or to choose a new password. */
 export function SignInScreens({ account }: { account: Account }) {
   const [step, setStep] = useState<Step>("sign_in");
   const [email, setEmail] = useState("");
@@ -49,6 +49,12 @@ export function SignInScreens({ account }: { account: Account }) {
   const sendLink = async () => {
     if (await run(() => account.registerLogin({ email: email.trim() }))) setStep("check_email");
   };
+  const sendResetLink = async () => {
+    if (!await run(() => account.requestPasswordReset({ email: email.trim() }))) return;
+    // The forgotten one is of no use any more.
+    setPassword("");
+    setStep("reset_sent");
+  };
   const emailField = (
     <Field label={t("signIn.email")} value={email} onChange={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
       autoComplete="email" maxLength={254} />
@@ -58,12 +64,14 @@ export function SignInScreens({ account }: { account: Account }) {
   if (step === "sign_in") {
     const isReady = looksLikeEmail(email) && !!password;
     return (
-      <Entrance title={t("signIn.title")}>
+      <Entrance title={t(account.hasJustDeleted() ? "account.goodbye" : "signIn.title")}>
+        {account.hasJustDeleted() && <T as="strong" aria-live="polite">{t("account.deleted")}</T>}
         {emailField}
         <Field label={t("signIn.password")} value={password} onChange={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" maxLength={200}
           onSubmitEditing={() => isReady && signIn()} />
         {alert}
         <Button title={t(isBusy ? "common.oneMoment" : "signIn.action")} disabled={!isReady || isBusy} onPress={signIn} />
+        <TextButton label={t("signIn.forgotten")} onPress={() => goTo("forgotten")} />
         <TextButton label={t("signIn.newHere")} onPress={() => goTo("register")} />
         <LanguageSwitch onPick={forgetProblem} />
       </Entrance>
@@ -80,13 +88,25 @@ export function SignInScreens({ account }: { account: Account }) {
       </Entrance>
     );
   }
+  if (step === "forgotten") {
+    return (
+      <Entrance title={t("signIn.resetTitle")} onBack={back}>
+        <T>{t("signIn.resetText")}</T>
+        {emailField}
+        {alert}
+        <Button title={t(isBusy ? "common.oneMoment" : "signIn.sendLink")} disabled={!looksLikeEmail(email) || isBusy} onPress={sendResetLink} />
+      </Entrance>
+    );
+  }
+  const isReset = step === "reset_sent";
   return (
     <Entrance title={t("signIn.sentTitle")} onBack={back}>
-      <Rich text="signIn.sentText" values={{ email: email.trim() }} />
+      <Rich text={isReset ? "signIn.resetSentText" : "signIn.sentText"} values={{ email: email.trim() }} />
+      {isReset && <T>{t("signIn.resetNothing")}</T>}
       {account.isTestServer && <T style={styles.note}>{t("signIn.testServerEmail")}</T>}
       {alert}
       <Button title={t("signIn.goToSignIn")} onPress={back} />
-      <TextButton label={t("signIn.sendAgain")} onPress={sendLink} />
+      <TextButton label={t("signIn.sendAgain")} onPress={isReset ? sendResetLink : sendLink} />
     </Entrance>
   );
 }

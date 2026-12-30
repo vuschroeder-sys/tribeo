@@ -4,6 +4,10 @@ export const en = {
     subject: "Confirm your email address for Tribeo",
     text: `Please confirm your email address and choose your password:\n${link}\n\nIf you did not register, you can ignore this email.`,
   }),
+  resetPassword: (link: string) => ({
+    subject: "Choose a new password for Tribeo",
+    text: `You can choose a new password here:\n${link}\n\nThe link works once and for one hour. If you did not ask for it, you can ignore this email. Your password stays as it is.`,
+  }),
   loginExists: () => ({
     subject: "You already have a Tribeo Login",
     text: "Someone, probably you, tried to register with this address. It already has a Login, so please sign in instead. If it was not you, you can ignore this email.",
@@ -28,15 +32,22 @@ You can add another photo at any time. Until then, Tribeo does not look for new 
 
 We keep this statement and your email address for ${months} months.`,
   }),
-  /** The page behind the link in the first email. */
-  confirmPage: {
+  /** The pages behind the links in the emails, where a password is chosen. */
+  passwordPage: {
     choose: "Choose a password (at least 8 characters)",
     repeat: "Repeat it",
-    confirm: "Confirm my email address",
-    done: "Your email address is confirmed. You can sign in now.",
     notTheSame: "The two passwords are not the same.",
     length: "The password must have 8 to 200 characters.",
+  },
+  confirmPage: {
+    submit: "Confirm my email address",
+    done: "Your email address is confirmed. You can sign in now.",
     linkNotValid: "This link is no longer valid. Please register again to get a new one.",
+  },
+  resetPage: {
+    submit: "Save my new password",
+    done: "Your new password is saved. You can sign in with it now.",
+    linkNotValid: "This link is no longer valid. Please ask for a new one.",
   },
 };
 

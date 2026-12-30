@@ -29,6 +29,17 @@ export interface SignInService {
    * the same moment one wins. False when the token is unknown, expired or no longer needed.
    */
   confirm(confirmationToken: string, password: string): Promise<boolean>;
+  /**
+   * Starts a reset for a forgotten password: a token that works once and for an hour. Null when the address is
+   * unknown or not confirmed; the core must not pass that on. With Supabase admin.generateLink({ type: "recovery" }).
+   */
+  startReset(email: string): Promise<{ loginId: string; resetToken: string } | null>;
+  /**
+   * Sets a new password and ends all sessions and all other reset links of the Login. False when the token is
+   * unknown, expired or used. With Supabase verifyOtp({ type: "recovery", token_hash }), then
+   * admin.updateUserById({ password }) and admin.signOut with the scope "global".
+   */
+  reset(resetToken: string, password: string): Promise<boolean>;
   /** Null when the address is unknown or not confirmed, or the password is wrong. Never says which. */
   signIn(email: string, password: string): Promise<Session | null>;
   /** The Login an access token belongs to, or null when the token is not valid. */
@@ -54,6 +65,8 @@ export interface Email {
   subject: string;
   text: string;
 }
+/** Written only after the answer, when its time must not show whether there is something to send. null: nothing. */
+export type EmailToCome = Email | (() => Promise<Email | null>);
 export interface EmailService {
   send(email: Email): Promise<void>;
 }

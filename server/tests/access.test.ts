@@ -59,7 +59,7 @@ const run = (name: string, input: unknown, token?: string) =>
 
 test("only these commands are open without signing in", () => {
   const open = Object.entries(operations).filter(([, operation]) => operation.access === "anyone").map(([name]) => name);
-  expect(open.sort()).toEqual(["confirmEmail", "openPhoto", "registerLogin", "signIn"]);
+  expect(open.sort()).toEqual(["confirmEmail", "openPhoto", "registerLogin", "requestPasswordReset", "resetPassword", "signIn"]);
 });
 
 test("what the clock does is out of reach for everyone else", async () => {

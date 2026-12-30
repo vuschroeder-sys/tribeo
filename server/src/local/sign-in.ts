@@ -54,7 +54,7 @@ export class LocalSignIn implements SignInService {
     return { loginId, confirmationToken: (await this.#issue(loginId, "confirm", 24 * HOUR)).token };
   }
 
-  async #issue(loginId: string, purpose: "confirm" | "access", lifetime: number) {
+  async #issue(loginId: string, purpose: "confirm" | "access" | "reset", lifetime: number) {
     const token = newToken();
     const expiresAt = new Date(Date.now() + lifetime);
     await this.#pool.query(
@@ -80,6 +80,30 @@ export class LocalSignIn implements SignInService {
        )
        SELECT login_id FROM confirmed`,
       [digest(confirmationToken), await hashPassword(password)],
+    );
+    return rows.length === 1;
+  }
+
+  async startReset(email: string) {
+    const { rows } = await this.#pool.query("SELECT login_id FROM local_stand_in.accounts WHERE email = $1 AND confirmed", [email]);
+    if (!rows[0]) return null;
+    const loginId: string = rows[0].login_id;
+    return { loginId, resetToken: (await this.#issue(loginId, "reset", HOUR)).token };
+  }
+
+  async reset(resetToken: string, password: string) {
+    // One statement again. Of two uses at once the second waits for the row of the token and then finds it gone.
+    const { rows } = await this.#pool.query(
+      `WITH used AS (
+         DELETE FROM local_stand_in.tokens WHERE token_hash = $1 AND purpose = 'reset' AND expires_at > now() RETURNING login_id
+       ), changed AS (
+         UPDATE local_stand_in.accounts SET password_hash = $2 WHERE login_id IN (SELECT login_id FROM used) RETURNING login_id
+       ), ended AS (
+         DELETE FROM local_stand_in.tokens
+         WHERE token_hash <> $1 AND purpose IN ('reset', 'access') AND login_id IN (SELECT login_id FROM changed)
+       )
+       SELECT login_id FROM changed`,
+      [digest(resetToken), await hashPassword(password)],
     );
     return rows.length === 1;
   }

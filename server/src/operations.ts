@@ -41,6 +41,7 @@ export const operations = {
   likeProvider: search.likeProvider,
   unlikeProvider: search.unlikeProvider,
   acceptEvent: search.acceptEvent,
+  acceptSeries: search.acceptSeries,
   withdrawAcceptance: search.withdrawAcceptance,
   getCalendar,
   getMeetingProfile: meetingProfile.getMeetingProfile,

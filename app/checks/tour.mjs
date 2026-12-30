@@ -71,6 +71,12 @@ export const eventsTour = (language) => async (page) => {
   await check("its dates are there", () => has(new RegExp(say("event.datesText"))));
   await evaluate((text) => [...document.querySelectorAll("div")].findLast((element) => element.innerText === text).scrollIntoView({ block: "center" }), say("event.datesText"));
   await look("recurring event");
+  await tap(say("series.link", { count: 3 }));
+  await look("series");
+  await tap(say("series.accept", { count: 3 }));
+  await check("three dates accepted", () => has(new RegExp(say("series.done"), "i")));
+  await look("series accepted");
+  await tap(say("common.gotIt"));
   await goBack();
   await overlay("ai explains", `${say("request.aiReads")} ${say("ai.title")}`);
   await write(say("request.title"), say("request.examples.music"));

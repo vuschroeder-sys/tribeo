@@ -176,6 +176,7 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
     likeProvider: command("likeProvider"),
     unlikeProvider: command("unlikeProvider"),
     acceptEvent: command("acceptEvent"),
+    acceptSeries: (input) => call("commands", "acceptSeries", input),
     withdrawAcceptance: command("withdrawAcceptance"),
     reportEvent: command("reportEvent"),
     async getNotices(input) {

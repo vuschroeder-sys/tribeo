@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
+import { z } from "zod";
+import { createCore } from "../src/core/core.ts";
+import { query } from "../src/core/operation.ts";
 import { JANUARY, NOW, QUIZ, startTribeo } from "./tribeo.ts";
 
 let tribeo: Awaited<ReturnType<typeof startTribeo>>;
@@ -442,4 +445,102 @@ test("the Liked Feed has every Event once too; full dates stay, marked full, and
     await tribeo.core.run("acceptEvent", { occurrenceId }, token);
   }
   expect((await tribeo.core.run("getCalendar", {}, token)).entries).toHaveLength(4);
+});
+
+// Accepting a series -------------------------------------------------------------
+
+const datesOf = async (provider: Awaited<ReturnType<typeof tribeo.provider>>, eventId: string) =>
+  (await tribeo.core.run("getMyEvents", {}, provider.token)).events.find((event) => event.eventId === eventId)!.occurrences;
+const calendarOf = async (token: string) => (await tribeo.core.run("getCalendar", {}, token)).entries.map(({ occurrenceId, guests }) => [occurrenceId, guests.length]);
+
+test("a series is accepted in one go, with the same Guests on each date, and withdrawing stays per date", async () => {
+  const { eventId } = await weekly();
+  const token = await tribeo.user();
+  const [card] = await cardsOf(token);
+  const ids = [card!, ...card!.moreDates].map(({ occurrenceId }) => occurrenceId);
+  const guests = [{ kind: "child", ageBand: "6-9" }, { kind: "friend" }] as const;
+  const answer = await tribeo.core.run("acceptSeries", { eventId, occurrenceIds: [...ids, ids[0]!], guests: [...guests] }, token);
+  expect(answer).toEqual({ accepted: ids, full: [], alreadyAccepted: [], notAvailable: [] });
+  const { entries } = await tribeo.core.run("getCalendar", {}, token);
+  expect(entries.map((entry) => [entry.occurrenceId, entry.guests])).toEqual(ids.map((id) => [id, guests]));
+  await tribeo.core.run("withdrawAcceptance", { occurrenceId: ids[1]! }, token);
+  expect((await calendarOf(token)).map(([id]) => id)).toEqual([ids[0], ids[2], ids[3]]);
+  // Again: only the missing one, and the others keep their Guests.
+  expect(await tribeo.core.run("acceptSeries", { eventId, occurrenceIds: ids }, token))
+    .toEqual({ accepted: [ids[1]], full: [], alreadyAccepted: [ids[0], ids[2], ids[3]], notAvailable: [] });
+  expect(await calendarOf(token)).toEqual([[ids[0], 2], [ids[1], 0], [ids[2], 2], [ids[3], 2]]);
+});
+
+test("dates that are full, cancelled, begun or not open to the User are left out, and the answer says which", async () => {
+  const provider = await tribeo.provider();
+  const { eventId } = await tribeo.event({ recurrence: { rhythm: "weekly", lastDay: "2027-02-07" }, capacity: 3 }, provider);
+  const ids = (await datesOf(provider, eventId)).map(({ occurrenceId }) => occurrenceId); // 10, 17, 24, 31 January, 7 February
+  const other = await tribeo.user();
+  await tribeo.core.run("acceptEvent", { occurrenceId: ids[2]!, guests: [{ kind: "friend" }] }, other);
+  await tribeo.core.run("cancelOccurrence", { occurrenceId: ids[3]! }, provider.token);
+  tribeo.clock.now = new Date("2027-01-10T19:00:01Z");
+  const token = await tribeo.user();
+  const accept = (guests: { kind: "friend" }[]) => tribeo.core.run("acceptSeries", { eventId, occurrenceIds: ids, guests }, token);
+  expect(await accept([{ kind: "friend" }])).toEqual({ accepted: [ids[1], ids[4]], full: [ids[2]], alreadyAccepted: [], notAvailable: [ids[0], ids[3]] });
+  // Alone there is a place.
+  expect(await accept([])).toEqual({ accepted: [ids[2]], full: [], alreadyAccepted: [ids[1], ids[4]], notAvailable: [ids[0], ids[3]] });
+  // Nothing left to accept is an answer, not an error.
+  const late = await tribeo.user();
+  expect(await tribeo.core.run("acceptSeries", { eventId, occurrenceIds: [ids[0]!, ids[2]!] }, late)).toEqual({ accepted: [], full: [ids[2]], alreadyAccepted: [], notAvailable: [ids[0]] });
+
+  const women = await tribeo.event({ openToGender: "female", recurrence: { rhythm: "weekly", lastDay: "2027-01-31" }, startsAt: "2027-01-12T20:00:00+01:00", endsAt: "2027-01-12T22:00:00+01:00" }, provider);
+  const theirs = (await datesOf(provider, women.eventId)).map(({ occurrenceId }) => occurrenceId);
+  expect(await tribeo.core.run("acceptSeries", { eventId: women.eventId, occurrenceIds: theirs }, await tribeo.user({ gender: "male" })))
+    .toEqual({ accepted: [], full: [], alreadyAccepted: [], notAvailable: theirs });
+});
+
+test("a series is refused as a whole when the Event is gone, a date belongs to another one or the Provider is blocked", async () => {
+  const provider = await tribeo.provider();
+  const [one, two] = [await weekly({}, provider), await weekly({}, provider)];
+  const token = await tribeo.user();
+  const accept = (eventId: string, occurrenceIds: string[]) => tribeo.core.run("acceptSeries", { eventId, occurrenceIds }, token);
+  await expect(accept(one.eventId, [one.occurrenceId, two.occurrenceId])).rejects.toMatchObject({ reason: "event_not_found" });
+  await expect(accept(one.eventId, [one.occurrenceId, crypto.randomUUID()])).rejects.toMatchObject({ reason: "event_not_found" });
+  await expect(accept(one.eventId, [])).rejects.toMatchObject({ code: "invalid_input" });
+  await tribeo.core.run("blockProvider", { providerId: provider.providerId }, token);
+  await expect(accept(one.eventId, [one.occurrenceId])).rejects.toMatchObject({ reason: "provider_blocked" });
+  await tribeo.core.run("unblockProvider", { providerId: provider.providerId }, token);
+  await tribeo.core.run("deleteEvent", { eventId: one.eventId, statement: { facts: "x", ruleBroken: "x", howToContest: "x" } }, await tribeo.admin());
+  await expect(accept(one.eventId, [one.occurrenceId])).rejects.toMatchObject({ reason: "event_not_found" });
+  expect(await calendarOf(token)).toEqual([]);
+});
+
+test("many who accept the same series at once: nobody gets stuck, and no date gets more people than places", async () => {
+  const provider = await tribeo.provider();
+  const { eventId } = await weekly({ capacity: 5 }, provider);
+  const ids = (await datesOf(provider, eventId)).map(({ occurrenceId }) => occurrenceId);
+  const people = await Promise.all(Array.from({ length: 8 }, () => tribeo.user()));
+  const answers = await Promise.all(people.flatMap((token, i) => [
+    // In a different order each time, some on two devices at once and some a single date beside it.
+    tribeo.core.run("acceptSeries", { eventId, occurrenceIds: i % 2 ? ids : [...ids].reverse(), guests: i % 3 ? [] : [{ kind: "friend" as const }] }, token),
+    i % 2 ? tribeo.core.run("acceptSeries", { eventId, occurrenceIds: ids }, token) : tribeo.core.run("acceptEvent", { occurrenceId: ids[i % 4]! }, token).catch(({ reason }) => reason),
+  ]));
+  expect(answers.filter((answer) => typeof answer === "string" && answer !== "event_full")).toEqual([]);
+  const { rows } = await tribeo.pool.query(
+    `SELECT count(DISTINCT a.id)::int + count(g.id)::int AS heads FROM tribeo.accepted_events a LEFT JOIN tribeo.guests g ON g.accepted_event_id = a.id GROUP BY a.occurrence_id`);
+  expect(rows).toHaveLength(4);
+  for (const { heads } of rows) expect(heads).toBeLessThanOrEqual(5);
+});
+
+test("a query sees one moment of the database, so what is deleted while a page is read leaves no gap in it", async () => {
+  const { eventId } = await tribeo.event();
+  const admin = await tribeo.admin();
+  const count = "SELECT 1 FROM tribeo.events WHERE deleted_at IS NULL";
+  const readsTwice = query({
+    access: "anyone",
+    input: z.strictObject({}),
+    run: ({ transaction }) => transaction(async (db) => {
+      const before = (await db.query(count)).rowCount;
+      await tribeo.core.run("deleteEvent", { eventId, statement: { facts: "x", ruleBroken: "x", howToContest: "x" } }, admin);
+      return [before, (await db.query(count)).rowCount];
+    }),
+  });
+  const core = createCore({ operations: { readsTwice }, pool: tribeo.pool, services: tribeo.services, publicUrl: "http://test" });
+  expect(await core.run("readsTwice", {})).toEqual([1, 1]);
+  expect((await tribeo.pool.query(count)).rowCount).toBe(0);
 });

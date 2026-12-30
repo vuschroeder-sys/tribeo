@@ -111,6 +111,16 @@ export interface CalendarEntry extends EventCard {
   guests: Guest[];
 }
 
+/** Ids of dates. `alreadyAccepted` ones stay as they were, with their Guests. */
+export interface SeriesAnswer {
+  accepted: string[];
+  /** Not enough places left for the User and the Guests. */
+  full: string[];
+  alreadyAccepted: string[];
+  /** Cancelled, begun, or not open to the User. */
+  notAvailable: string[];
+}
+
 export interface MyProfile {
   gender: "female" | "male" | "divers";
   yearOfBirth: number;
@@ -143,6 +153,8 @@ export interface Api extends MeetingApi {
   likeProvider(input: { providerId: string }): Promise<{}>;
   unlikeProvider(input: { providerId: string }): Promise<{}>;
   acceptEvent(input: { occurrenceId: string; guests: Guest[] }): Promise<{}>;
+  /** Every date that was sent comes back in exactly one list. Nothing is refused because of a single date. */
+  acceptSeries(input: { eventId: string; occurrenceIds: string[]; guests: Guest[] }): Promise<SeriesAnswer>;
   withdrawAcceptance(input: { occurrenceId: string }): Promise<{}>;
   reportEvent(input: { eventId: string; reason: EventReason; description: string; inGoodFaith: true }): Promise<{}>;
   getBlocks(input: {}): Promise<Blocks>;

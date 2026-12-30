@@ -1,5 +1,7 @@
 /** What the flows about meeting people share when the app runs with the server. */
 
+import { dayAs } from "./days.mjs";
+
 /** Goes with fillProfile() in meeting.mjs: the server's stand-in judge pairs people who share words. */
 export const PROFILE = {
   whoAreYou: "Ich gehe gern auf Konzerte.", lookingFor: "Jemanden zum Kochen", notLookingFor: "", interests: "Konzerte, Kochen", job: "", industry: "",
@@ -70,4 +72,18 @@ export async function providerOf(backend, occurrenceId) {
       }] });
     },
   };
+}
+
+/** A new weekly Event in Hamburg for everyone, at 17:30 or 18:30 German time. `dates` come as they are in the database, soonest first. */
+export async function publishWeekly(backend, { title, places, firstIn, lastIn }) {
+  const provider = await backend.signIn("ankerbar@made-up.example", "made-up-data");
+  const day = (daysAhead) => dayAs(daysAhead, "en-CA");
+  await provider.command("publishEvent", {
+    title, description: "Fragen aus aller Welt, in kleinen Gruppen.", whoIsItFor: "Für alle", category: "going_out_social", openToGender: "all", language: "de",
+    isFree: true, priceNote: null, capacity: places, notes: null, venueName: "Altes Lokal", howToFindUs: "Durch den Hof", location: { latitude: 53.55, longitude: 9.99 },
+    startsAt: `${day(firstIn)}T16:30:00.000Z`, endsAt: `${day(firstIn)}T18:30:00.000Z`, recurrence: { rhythm: "weekly", lastDay: day(lastIn) },
+  });
+  const dates = await backend.sql(
+    "SELECT o.id, o.starts_at, o.ends_at FROM tribeo.occurrences o JOIN tribeo.events e ON e.id = o.event_id WHERE e.title = $1 ORDER BY o.starts_at", [title]);
+  return { provider, dates };
 }

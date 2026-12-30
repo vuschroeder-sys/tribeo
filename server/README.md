@@ -64,7 +64,9 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 
 ## Recurring Events in the Feeds
 
-- An Event comes once in each Category Feed and in the Liked Feed, as the first of its dates that fits, with the others in `moreDates`. A date must fit by itself: its place, whether it is full, whether it is over. A Feed Request judges each weekday and start time of an Event once, by its first date, and keeps only the dates that fit: "am Samstag" finds the Saturday of a series and leaves out its Tuesday. Words about a single day, such as "am 17.", are judged by that first date too; for that there is the date range.
+- `acceptSeries` accepts several dates of an Event at once. The client sends the dates the User has seen, and every one comes back as accepted, full, accepted before or not available.
+- An Event comes once in each Category Feed and in the Liked Feed, as the first of its dates that fits, with the others in `moreDates`. A date must fit by itself: its place, whether it is full, whether it is over. A Feed Request judges each weekday and start time of an Event once, by its first date, and keeps only the dates that fit: "am Samstag" finds the Saturday of a series and leaves out its Tuesday. Words about single days, such as "am 17." or "Ende Januar", are judged by that first date too; for that there is the date range.
+- Pages follow the first fitting date of an Event. If that changes between two pages, the Event can come twice; if it moves to before the place already reached, for example because somebody withdraws from an earlier full date, it is missing until the next Search.
 
 ## Languages
 
@@ -106,6 +108,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 
 ## Before real Users
 
+- A Search sends every fitting date of every Event. Over a year, in all categories and with 200 weekly Events, that was 2.6 MB, too heavy for a phone. Send about 20 dates per Event with the number of further ones, and all of them on the page of the Event.
 - Registering a confirmed address answers a little faster than an unknown one, because it skips the database. Measure with the real sign-in service whether that can be noticed from outside.
 - Admins sign in with a password alone. `SPEC.md` requires a second factor, a code from an authenticator app. No Admin may exist outside this computer before that works.
 - An Admin cannot change the password they were given: that needs the password reset, which does not exist yet.

@@ -1,6 +1,6 @@
 import { addDays, berlinMoment, dayOf, today } from "../dates";
 import { oncePerEvent } from "../eventDates";
-import { type Api, ApiError, type CalendarEntry, type Category, type EventCard, type Guest } from "./api";
+import { type Api, ApiError, type CalendarEntry, type Category, type EventCard, type Guest, type SeriesAnswer } from "./api";
 import { judge } from "./demo-judge";
 import { createDemoMeeting } from "./demo-meeting";
 import { type DemoEvent, demoEvents, demoProviders } from "./demo-events";
@@ -178,6 +178,22 @@ export const demoApi: Api = {
     }
     accepted.set(occurrenceId, guests);
     return {};
+  },
+  async acceptSeries({ occurrenceIds, guests }) {
+    const answer: SeriesAnswer = { accepted: [], full: [], alreadyAccepted: [], notAvailable: [] };
+    for (const occurrenceId of occurrenceIds) {
+      if (accepted.has(occurrenceId)) {
+        answer.alreadyAccepted.push(occurrenceId);
+        continue;
+      }
+      try {
+        await demoApi.acceptEvent({ occurrenceId, guests });
+        answer.accepted.push(occurrenceId);
+      } catch (error) {
+        answer[error instanceof ApiError && error.reason === "event_full" ? "full" : "notAvailable"].push(occurrenceId);
+      }
+    }
+    return answer;
   },
   async reportEvent({ eventId }) {
     if (reportedEvents.has(eventId)) throw new ApiError("already_reported");

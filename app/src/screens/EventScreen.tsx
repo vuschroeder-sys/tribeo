@@ -3,27 +3,23 @@ import { type ReactNode, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { categoryLook, DRAWING_RATIO } from "../categories";
-import { ApiError, type CalendarEntry, CHILD_AGE_BANDS, type ChildAgeBand, type EventCard, type Guest, GUEST_KINDS, type GuestKind } from "../data/api";
+import { ApiError, type CalendarEntry, type EventCard } from "../data/api";
 import { useIsBlocked, useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
 import { dayAndTime, dayOfMoment, timeSpan } from "../dateTexts";
 import { timeOf } from "../dates";
 import { number, t } from "../i18n";
 import { datesOf, withDate } from "../eventDates";
-import { ageBandText, guestName, sameGuests, withGuests } from "../guests";
+import { sameGuests, withGuests } from "../guests";
 import { LANGUAGES } from "../languages";
 import { color, font, gradient, gutter, radius } from "../theme";
 import { Button, Chip, Confirm, Icon, LikeEventButton, Notice, Page, priceOf, Rich, Sheet, sidePadding, T, titleSize, TopLine } from "../ui";
+import { AcceptSeries, openDates } from "./AcceptSeries";
 import { BlockProvider } from "./Block";
 import { EarlierPairs } from "./EarlierPairs";
+import { areComplete, type GuestDraft, GuestPicker } from "./GuestPicker";
 import { MeetSection } from "./MeetSection";
 import { ReportEvent } from "./ReportSheet";
-
-const MOST_GUESTS = 20;
-
-/** A Guest while being added: the age band of a child may still be missing. */
-type Draft = { kind: "child"; ageBand: ChildAgeBand | null } | { kind: Exclude<GuestKind, "child"> };
-const isComplete = (draft: Draft): draft is Guest => draft.kind !== "child" || draft.ageBand !== null;
 
 export function EventScreen({ event: opened, backTo, onBack, onOpenChat, onClosed }: {
   event: EventCard; backTo: string; onBack: () => void; onOpenChat: (chatId: string) => void;
@@ -59,7 +55,7 @@ function Content({ event, entry, going, isBlocked, onChange, onOverlay, onOpenCh
   const { run } = useStore();
   const { bottom } = useSafeAreaInsets();
   const saved = entry?.guests ?? [];
-  const [guests, setGuests] = useState<Draft[]>(saved);
+  const [guests, setGuests] = useState<GuestDraft[]>(saved);
   const [refusal, setRefusal] = useState<string | null>(null);
   /** The date the server no longer lets this User accept. */
   const [closed, setClosed] = useState<string | null>(null);
@@ -67,10 +63,12 @@ function Content({ event, entry, going, isBlocked, onChange, onOverlay, onOpenCh
   const { occurrenceId, provider } = event;
   const isClosed = closed === occurrenceId;
   const isGoing = !!entry;
-  const complete = guests.every(isComplete);
-  const isChanged = !complete || !sameGuests(guests as Guest[], saved);
+  const complete = areComplete(guests);
+  const isChanged = !areComplete(guests) || !sameGuests(guests, saved);
   // Someone who is going may still change their Guests when the Event is full.
   const canGo = !event.isCancelled && !isClosed && (isGoing || !event.isFull);
+  const isGoingTo = (id: string) => going.some((other) => other.occurrenceId === id);
+  const acceptAll = () => onOverlay(<AcceptSeries eventId={event.eventId} dates={datesOf(event)} isGoingTo={isGoingTo} onClose={() => onOverlay(null)} />);
   const pickDate = (id: string) => {
     setRefusal(null);
     onChange(withDate(event, id));
@@ -81,7 +79,7 @@ function Content({ event, entry, going, isBlocked, onChange, onOverlay, onOpenCh
   const ages = event.maxAge !== null ? t("event.agesBetween", { min: event.minAge, max: event.maxAge }) : event.minAge ? t("event.agesFrom", { min: event.minAge }) : null;
 
   const accept = async () => {
-    if (!guests.every(isComplete)) return;
+    if (!areComplete(guests)) return;
     let isNowClosed = false;
     const problem = await run((api) => api.acceptEvent({ occurrenceId, guests }).catch((error) => {
       isNowClosed = !isGoing && error instanceof ApiError && error.reason === "event_not_available";
@@ -154,7 +152,7 @@ function Content({ event, entry, going, isBlocked, onChange, onOverlay, onOpenCh
         <View style={styles.behindSheet}>
         <LinearGradient colors={gradient.sheet} style={styles.sheet}>
           {!!event.moreDates?.length && (
-            <Dates event={event} isGoingTo={(id) => going.some((other) => other.occurrenceId === id)} onPick={pickDate} />
+            <Dates event={event} isGoingTo={isGoingTo} onPick={pickDate} onAcceptAll={!isBlocked ? acceptAll : undefined} />
           )}
           {api.canMeet && isGoing && !event.isCancelled && (
             <>
@@ -190,31 +188,7 @@ function Content({ event, entry, going, isBlocked, onChange, onOverlay, onOpenCh
           {canGo && !(isBlocked && !isGoing) && (
             <>
               <Heading>{t(isGoing ? "event.yourGuests" : "event.bringingGuests")}</Heading>
-              <View style={styles.chips}>
-                {GUEST_KINDS.map((kind) => (
-                  <Chip key={kind} label={guestName(kind)} spoken={t("event.addGuest", { guest: guestName(kind) })} icon="plus" half disabled={guests.length >= MOST_GUESTS}
-                    onPress={() => setGuests([...guests, kind === "child" ? { kind, ageBand: null } : { kind }])} />
-                ))}
-              </View>
-              {guests.map((guest, index) => (
-                <View key={index} style={styles.guest}>
-                  <View style={styles.guestLine}>
-                    <T as="strong" style={onOrange}>{guest.kind === "child" && !guest.ageBand ? t("event.howOld") : guestName(guest.kind)}</T>
-                    <Pressable accessibilityRole="button" accessibilityLabel={t("event.removeGuest", { guest: guestName(guest.kind) })} style={styles.remove}
-                      onPress={() => setGuests(guests.filter((_, other) => other !== index))}>
-                      <Icon name="cross" size={18} tint={color.eventInk} />
-                    </Pressable>
-                  </View>
-                  {guest.kind === "child" && (
-                    <View style={[styles.chips, { marginBottom: 10 }]}>
-                      {CHILD_AGE_BANDS.map((ageBand) => (
-                        <Chip key={ageBand} label={ageBandText(ageBand)} spoken={t("event.years", { band: ageBand })} grow on={guest.ageBand === ageBand}
-                          onPress={() => setGuests(guests.map((other, i) => (i === index ? { kind: "child", ageBand } : other)))} />
-                      ))}
-                    </View>
-                  )}
-                </View>
-              ))}
+              <GuestPicker guests={guests} onChange={setGuests} />
             </>
           )}
         </LinearGradient>
@@ -256,10 +230,13 @@ function Content({ event, entry, going, isBlocked, onChange, onOverlay, onOpenCh
 const FEW_DATES = 6;
 
 /** The dates of an Event that takes place more than once. Each is accepted on its own. */
-function Dates({ event, isGoingTo, onPick }: { event: EventCard; isGoingTo: (occurrenceId: string) => boolean; onPick: (occurrenceId: string) => void }) {
+function Dates({ event, isGoingTo, onPick, onAcceptAll }: {
+  event: EventCard; isGoingTo: (occurrenceId: string) => boolean; onPick: (occurrenceId: string) => void; onAcceptAll?: () => void;
+}) {
   const dates = datesOf(event);
   const [showsAll, setShowsAll] = useState(false);
   const shown = dates.filter(({ occurrenceId }, index) => showsAll || index < FEW_DATES || occurrenceId === event.occurrenceId);
+  const openCount = openDates(dates, isGoingTo).length;
   const sameTime = dates.every(({ startsAt }) => timeOf(startsAt) === timeOf(event.startsAt));
   return (
     <View style={{ marginBottom: 20 }}>
@@ -277,6 +254,7 @@ function Dates({ event, isGoingTo, onPick }: { event: EventCard; isGoingTo: (occ
         })}
       </View>
       {shown.length < dates.length && <Link label={t("event.allDates", { count: dates.length })} onPress={() => setShowsAll(true)} />}
+      {onAcceptAll && openCount > 1 && <Link label={t("series.link", { count: openCount })} onPress={onAcceptAll} />}
     </View>
   );
 }
@@ -325,9 +303,6 @@ const styles = StyleSheet.create({
   earlier: { marginBottom: 16 },
   link: { minHeight: 44, justifyContent: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
-  guest: { marginTop: 6 },
-  guestLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10 },
   actions: { backgroundColor: gradient.sheet[1], paddingHorizontal: gutter, paddingTop: 10, gap: 10, borderTopWidth: 1.5, borderTopColor: color.eventLine },
   status: { textAlign: "center", paddingVertical: 12, fontSize: 17 },
   going: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 },

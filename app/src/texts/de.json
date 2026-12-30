@@ -260,6 +260,21 @@
     "pairEnds": "Dein Match mit {{name}} endet, und der Chat wird für euch beide gelöscht. {{name}} erfährt, dass es zu Ende ist, aber nicht, warum.",
     "stopsLooking": "Tribeo sucht hier kein Match mehr für dich."
   },
+  "series": {
+    "link": "Für {{count}} Termine auf einmal zusagen",
+    "ask": "Für {{count}} Termine zusagen?",
+    "range": "Von {{first}} bis {{last}}\nDu kannst später für jeden einzeln absagen.",
+    "full": "Voll und darum nicht dabei: {{days}}",
+    "mine": "Hier bist du schon dabei, das bleibt so: {{days}}",
+    "guests": "Bringst du wen mit? Das gilt für alle Termine.",
+    "accept": "Für {{count}} zusagen",
+    "done": "Du bist dabei",
+    "nothing": "Keine Zusage",
+    "going_one": "{{count}} Termin: {{days}}",
+    "going_other": "{{count}} Termine: {{days}}",
+    "noPlaces": "Nicht mehr genug Plätze: {{days}}",
+    "notAvailable": "Für dich nicht mehr offen: {{days}}"
+  },
   "meet": {
     "title": "Leute treffen",
     "text": "Gehst du allein, oder hast du Lust auf neue Leute? Wähle eins, beides oder nichts.",

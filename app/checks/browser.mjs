@@ -1,19 +1,15 @@
 import { spawn } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { dayAs } from "./days.mjs";
 import { sayIn } from "./texts.mjs";
 
 /** How long something may take to appear. */
 const PATIENCE = 5000;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-const berlinDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" });
 /** The calendar's label of a day, such as "Tue 12 Jan" or "Di., 12. Jan.". 0 is today in Berlin. */
-function dayLabel(daysAhead, language) {
-  const date = new Date(`${berlinDay.format(new Date())}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + daysAhead);
-  return date.toLocaleDateString(language === "de" ? "de-DE" : "en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
-}
+const dayLabel = (daysAhead, language) => dayAs(daysAhead, language === "de" ? "de-DE" : "en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 // Runs in the page before the app does.
 const inPage = () => {

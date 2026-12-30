@@ -24,7 +24,7 @@ const USER_INPUTS = {
   getMyProfile: {}, search: JANUARY, judgeFeedRequest: { ...JANUARY, text: "ein ruhiger Abend" }, getLikedFeed: {}, getCalendar: {},
   likeEvent: { eventId: id }, unlikeEvent: { eventId: id },
   likeProvider: { providerId: id }, unlikeProvider: { providerId: id },
-  acceptEvent: { occurrenceId: id }, withdrawAcceptance: { occurrenceId: id },
+  acceptEvent: { occurrenceId: id }, acceptSeries: { eventId: id, occurrenceIds: [id] }, withdrawAcceptance: { occurrenceId: id },
   getMeetingProfile: {}, saveCard: { firstName: "Kim" },
   getMeeting: { occurrenceId: id }, setIntents: { occurrenceId: id, intents: [] },
   joinEventChat: { occurrenceId: id }, leaveEventChat: { occurrenceId: id },

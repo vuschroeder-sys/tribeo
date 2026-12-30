@@ -260,6 +260,21 @@
     "pairEnds": "Your Match with {{name}} ends, and the chat is deleted for you both. {{name}} is told that it ended, not why.",
     "stopsLooking": "Tribeo stops looking for a Match for you here."
   },
+  "series": {
+    "link": "Accept {{count}} dates at once",
+    "ask": "Accept {{count}} dates?",
+    "range": "From {{first}} to {{last}}. You can withdraw from each one later.",
+    "full": "Full, so not included: {{days}}.",
+    "mine": "You are already going on {{days}}. That stays as it is.",
+    "guests": "Bringing Guests? They count for every date.",
+    "accept": "Accept {{count}} dates",
+    "done": "You’re going",
+    "nothing": "Nothing accepted",
+    "going_one": "{{count}} date: {{days}}.",
+    "going_other": "{{count}} dates: {{days}}.",
+    "noPlaces": "Not enough places left: {{days}}.",
+    "notAvailable": "No longer open to you: {{days}}."
+  },
   "meet": {
     "title": "Meet people there",
     "text": "Going alone, or up for new faces? Pick one, both or none.",

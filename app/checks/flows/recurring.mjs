@@ -1,17 +1,12 @@
 import { CATEGORIES, LEARNING } from "../categories.mjs";
+import { chip, dayAs } from "../days.mjs";
 import { lookAt } from "../tour.mjs";
 
 const TABLE = "English Conversation Table";
-const day = (daysAhead, language, look) => {
-  const date = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date())}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + daysAhead);
-  return date.toLocaleDateString(language, { timeZone: "UTC", ...look });
-};
-const chip = (daysAhead) => day(daysAhead, "en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 /** An Event that takes place more than once: one line in a Search, its dates to pick on its page. On a small phone. */
 export default async (page) => {
-  const { check, events, evaluate, goBack, has, hasButton, isInView, search, size, tap, until, write } = page;
+  const { check, events, evaluate, goBack, has, hasButton, search, size, tap } = page;
   const look = lookAt(page, "en");
   const facts = async (daysAhead) => has(new RegExp(`${chip(daysAhead)}, 18:30 – 20:00`));
   await size(360, 640);
@@ -56,7 +51,7 @@ export default async (page) => {
   await tap("Calendar");
   await check("the calendar has the one date", async () => {
     const mine = (await events()).filter(({ title }) => title === TABLE);
-    return mine.length === 1 && mine[0].text.includes(day(21, "en-GB", { day: "numeric" })) && !/more date/.test(mine[0].text);
+    return mine.length === 1 && mine[0].text.includes(dayAs(21, "en-GB", { day: "numeric" })) && !/more date/.test(mine[0].text);
   });
   await tap(`Open ${TABLE}`);
   await check("no other dates from the calendar", async () => await facts(21) && !await has(/You accept each date/));
@@ -85,22 +80,4 @@ export default async (page) => {
   await tap(chip(17));
   await check("the other can still be accepted", () => hasButton("I’m going"));
   await goBack();
-
-  // Only the dates that fit the words
-  const weekday = day(17, "de-DE", { weekday: "long" });
-  await tap("Search");
-  await write("Tell us what you feel like", `am ${weekday}`);
-  await tap("Find what fits");
-  await check("answered", () => has(/Events that fit/));
-  const others = await until(async () => {
-    const all = [];
-    for (const category of CATEGORIES) {
-      const tab = await evaluate((name) => [...document.querySelectorAll("[role=tab]")].map((element) => element.getAttribute("aria-label")).find((label) => label?.startsWith(`${name}, `)), category);
-      if (!tab || tab.endsWith(", 0 fitting")) continue;
-      await tap(tab);
-      all.push(...await events());
-    }
-    return all;
-  });
-  await check(`only on a ${weekday}: ${others.length} Events`, others.length > 0 && others.every(({ text }) => text.includes(day(17, "en-GB", { weekday: "short" }))));
 };

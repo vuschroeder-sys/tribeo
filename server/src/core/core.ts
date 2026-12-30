@@ -85,7 +85,8 @@ export function createCore<Ops extends Operations>(options: {
       ...caller, now: now(), timeNow: now, services, publicUrl, photoLinks, recordAiCall,
       sendEmail: (email: Email) => emails.push(email),
       transaction: <T>(action: (db: ClientBase) => Promise<T>) =>
-        inTransaction(operation.kind === "query" ? "BEGIN READ ONLY" : "BEGIN", async (db) => {
+        // A query sees one moment of the database, however often it reads: what is deleted meanwhile leaves no gap in a page.
+        inTransaction(operation.kind === "query" ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN", async (db) => {
           if (operation.alone) await oneAtATime(db);
           // Again, because an outside service may have taken seconds and the account may be gone. A command also
           // holds on to its Login: deleting that waits until the command is done, and the next one is refused.

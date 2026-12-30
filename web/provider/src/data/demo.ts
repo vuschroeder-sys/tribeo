@@ -1,17 +1,18 @@
 import { berlinMoment, dayOf, timeOf, addDays, daysBetween } from "../dates.ts";
-import { type Api, ApiError, type EventChanges, type EventImage, type Location, type MyEvent, type MyProvider, type Occurrence, type OccurrenceChange, type StatementOfReasons } from "./api.ts";
+import { type Api, ApiError, type EventChanges, type EventImage, type InterfaceLanguage, type Location, type MyEvent, type MyProvider, type Occurrence, type OccurrenceChange, type StatementOfReasons } from "./api.ts";
 import { DEMO_LOGIN, demoEvents, demoProvider, demoStatements, NEW_PROVIDER_LOGIN, newProvider } from "./demo-data.ts";
 import { positionOf, TOWN } from "./demo-geocoder.ts";
 import { daysOf } from "./recurrence.ts";
 
 /** Stands in for the server. Everything stays in the memory of this page and is gone after a reload. */
-export function createDemoApi(pause = 120): Api {
+export function createDemoApi(pause = 120, wanted: InterfaceLanguage = "en"): Api {
   let signedIn = false;
   /** An address registered in this visit. It gets an empty Provider account of its own. */
   let registered: string | null = null;
   let provider: MyProvider | null = demoProvider();
   let events: MyEvent[] = demoEvents();
   let statements: StatementOfReasons[] = demoStatements();
+  let interfaceLanguage: InterfaceLanguage | null = null;
   let lastId = 0;
   const newId = (kind: string) => `${kind}-new-${++lastId}`;
 
@@ -60,7 +61,8 @@ export function createDemoApi(pause = 120): Api {
   };
 
   const operations: Api = {
-    async registerLogin({ email }) { registered = email.trim().toLowerCase(); return {}; },
+    async registerLogin({ email, interfaceLanguage: chosen }) { [registered, interfaceLanguage] = [email.trim().toLowerCase(), chosen]; return {}; },
+    async setInterfaceLanguage({ interfaceLanguage: chosen }) { interfaceLanguage = chosen; return {}; },
     async confirmEmail() { return {}; },
     async signIn({ email, password }) {
       const address = email.trim().toLowerCase();
@@ -75,7 +77,7 @@ export function createDemoApi(pause = 120): Api {
         if (!provider || provider.providerId !== demoProvider().providerId) [provider, events, statements] = [demoProvider(), demoEvents(), demoStatements()];
       }
       signedIn = true;
-      return { accessToken: "demo", expiresAt: new Date(Date.now() + 3_600_000).toISOString() };
+      return { accessToken: "demo", expiresAt: new Date(Date.now() + 3_600_000).toISOString(), interfaceLanguage: interfaceLanguage ?? wanted };
     },
     async registerProvider(details) {
       if (provider) throw new ApiError("already_registered");

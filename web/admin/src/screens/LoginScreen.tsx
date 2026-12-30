@@ -1,3 +1,4 @@
+import { inLanguage } from "../letter.ts";
 import { sanctionName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer } from "../store.tsx";
@@ -16,6 +17,7 @@ export function LoginScreen({ loginId, fromReport }: { loginId: string; fromRepo
       <dl className="facts">
         <dt>Registered</dt><dd>{moment(login.registeredAt)}</dd>
         <dt>Accounts</dt><dd>{[user && "User", provider && "Provider"].filter(Boolean).join(" and ") || "None yet"}</dd>
+        <dt>Uses Tribeo in</dt><dd>{inLanguage[login.interfaceLanguage]}</dd>
         <dt>Declared to be 18+</dt><dd>{login.declaredAdultAt ? moment(login.declaredAdultAt) : "Not asked, only Users declare it"}</dd>
       </dl>
       {user && (

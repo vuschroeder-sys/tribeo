@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import i18next from "i18next";
 import ts from "typescript";
-import { firstKnown, LANGUAGES, type Language, message, number, refusalFor, say, t } from "../src/i18n.ts";
+import { firstKnown, LANGUAGES, type Language, message, number, refusalFor, say, settled, t } from "../src/i18n.ts";
 import { shortDay, whenText } from "../src/dates.ts";
 import { agesText, rhythmText } from "../src/lists.ts";
 
@@ -109,4 +109,10 @@ test("a kept message follows the language, also the date in it", async () => {
 test("a refusal nobody has a text for still says something", (context) => {
   context.mock.method(console, "error", () => {});
   assert.equal(say(refusalFor("something_new")), t("refusal.unknown"));
+});
+
+test("after signing in, a language picked in this browser stays and is stored, otherwise the page follows the Login", () => {
+  assert.deepEqual(settled(null, "de"), { shown: "de", isNew: false });
+  assert.deepEqual(settled("en", "de"), { shown: "en", isNew: true });
+  assert.deepEqual(settled("en", "en"), { shown: "en", isNew: false });
 });

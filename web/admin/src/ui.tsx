@@ -1,7 +1,8 @@
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import type { Ground, ReportLine, Statement } from "./data/api.ts";
+import { letter } from "./letter.ts";
+import type { Ground, InterfaceLanguage, ReportLine, Statement } from "./data/api.ts";
 import { dayOf, shortDay, timeOf } from "./dates.ts";
-import { groundName, reasonName } from "./lists.ts";
+import { reasonName } from "./lists.ts";
 import { to } from "./router.ts";
 
 export const moment = (iso: string) => `${shortDay(dayOf(iso))}, ${timeOf(iso)}`;
@@ -155,16 +156,17 @@ export const PictureRules = ({ of }: { of: "user" | "event" }) => (
   </p>
 );
 
-/** A Statement of Reasons as the person reads it. */
-export function StatementText({ facts, ruleBroken, howToContest, what, ground, decidedAt }: Statement & { what: string; ground: Ground | null; decidedAt: string }) {
+/** A Statement of Reasons as the person reads it, or in English for an Admin. */
+export function StatementText({ facts, ruleBroken, howToContest, what, ground, decidedAt, language = "en" }: Statement & { what: string; ground: Ground | null; decidedAt: string; language?: InterfaceLanguage }) {
+  const words = letter[language];
   return (
-    <dl className="facts">
-      <dt>What was deleted</dt><dd>{what}</dd>
-      {ground && <><dt>Ground</dt><dd>{groundName[ground]}</dd></>}
-      <dt>What we found</dt><dd className="as-typed">{facts || "…"}</dd>
-      <dt>Which rule it broke</dt><dd className="as-typed">{ruleBroken || "…"}</dd>
-      <dt>Who decided</dt><dd>A person at Tribeo, on {shortDay(dayOf(decidedAt))}. No program decided this.</dd>
-      <dt>If you disagree</dt><dd className="as-typed">{howToContest || "…"}</dd>
+    <dl className="facts" lang={language}>
+      <dt>{words.what}</dt><dd>{what}</dd>
+      {ground && <><dt>{words.ground}</dt><dd>{words.grounds[ground]}</dd></>}
+      <dt>{words.found}</dt><dd className="as-typed">{facts || "…"}</dd>
+      <dt>{words.rule}</dt><dd className="as-typed">{ruleBroken || "…"}</dd>
+      <dt>{words.who}</dt><dd>{words.decided(decidedAt)}</dd>
+      <dt>{words.disagree}</dt><dd className="as-typed">{howToContest || "…"}</dd>
     </dl>
   );
 }

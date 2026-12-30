@@ -3,7 +3,7 @@ import { checkProvider, isEmail, ProviderFields, providerDraftOf, type ProviderP
 import { DEMO_LOGIN, NEW_PROVIDER_LOGIN } from "../data/demo-data.ts";
 import { ApiError } from "../data/api.ts";
 import { api, IS_DEMO } from "../data/index.ts";
-import { type Message, message, refusalFor, t } from "../i18n.ts";
+import { language, type Message, message, refusalFor, t } from "../i18n.ts";
 import { go, to, useRoute } from "../router.ts";
 import { useStore } from "../store.tsx";
 import { Alert, Button, focusFirstProblem, PageTitle, Rich, TextField } from "../ui.tsx";
@@ -25,12 +25,11 @@ export function WelcomeScreen() {
 
 /** Runs one command at a time and keeps its refusal. */
 function useCommand() {
-  const { run } = useStore();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Message | null>(null);
-  const start = async (action: Parameters<typeof run>[0]) => {
+  const start = async (command: () => Promise<Message | null>) => {
     setBusy(true);
-    const problem = await run(action);
+    const problem = await command();
     setBusy(false);
     setRefusal(problem);
     return problem === null;
@@ -40,20 +39,20 @@ function useCommand() {
 
 function SignIn() {
   const { busy, refusal, start } = useCommand();
-  const { hasEnded } = useStore();
+  const { hasEnded, signIn } = useStore();
   const [email, setEmail] = useState(IS_DEMO ? DEMO_LOGIN.email : "");
   const [password, setPassword] = useState(IS_DEMO ? DEMO_LOGIN.password : "");
   return (
     <>
       <PageTitle>{t("welcome.signIn")}</PageTitle>
       {hasEnded && <p>{t("welcome.ended")}</p>}
-      <form noValidate onSubmit={(event) => { event.preventDefault(); void start((api) => api.signIn({ email, password })); }}>
+      <form noValidate onSubmit={(event) => { event.preventDefault(); void start(() => signIn({ email, password })); }}>
         <TextField label={t("welcome.email")} type="email" autoComplete="username" value={email} onText={setEmail} />
         <TextField label={t("welcome.password")} type="password" autoComplete="current-password" value={password} onText={setPassword} />
         <Alert message={refusal} />
         <div className="actions start"><Button type="submit" busy={busy}>{t("welcome.signIn")}</Button></div>
       </form>
-      {IS_DEMO && <p><Rich text="welcome.demoHint" parts={{ new: <Button look="plain" className="inline" onClick={() => void start((api) => api.signIn(NEW_PROVIDER_LOGIN))} /> }} /></p>}
+      {IS_DEMO && <p><Rich text="welcome.demoHint" parts={{ new: <Button look="plain" className="inline" onClick={() => void start(() => signIn(NEW_PROVIDER_LOGIN))} /> }} /></p>}
       <p><Rich text="welcome.newHere" parts={{ register: <a href={to("register")} /> }} /></p>
     </>
   );
@@ -65,7 +64,7 @@ function Register() {
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<Message | undefined>();
   const [busy, setBusy] = useState(false);
-  const { run } = useStore();
+  const { signIn } = useStore();
   const form = useRef<HTMLFormElement>(null);
 
   const refuse = (text: Message) => { setProblem(text); focusFirstProblem(form.current); };
@@ -73,7 +72,7 @@ function Register() {
     if (!isEmail(email)) return refuse(message("problem.email"));
     setProblem(undefined);
     setBusy(true);
-    try { await api.registerLogin({ email }); } catch (error) {
+    try { await api.registerLogin({ email, interfaceLanguage: language() }); } catch (error) {
       setBusy(false);
       return refuse(refusalFor(error instanceof ApiError ? error.reason : "internal"));
     }
@@ -84,7 +83,7 @@ function Register() {
     if (password.length < 8) return refuse(message("problem.password"));
     setBusy(true);
     // The real link carries the token.
-    const refusal = await run(async (open) => { await open.confirmEmail({ token: "demo", password }); await open.signIn({ email, password }); });
+    const refusal = await signIn({ email, password }, (open) => open.confirmEmail({ token: "demo", password }));
     setBusy(false);
     if (refusal) return refuse(refusal);
     go("");
@@ -127,7 +126,7 @@ function Register() {
 /** Adds the Provider account to a Login that has none. */
 export function NewProviderScreen() {
   const { busy, refusal, start } = useCommand();
-  const { signOut } = useStore();
+  const { signOut, run } = useStore();
   const [draft, setDraft] = useState(() => providerDraftOf());
   const [problems, setProblems] = useState<ProviderProblems>({});
   const form = useRef<HTMLFormElement>(null);
@@ -135,7 +134,7 @@ export function NewProviderScreen() {
     const found = checkProvider(draft);
     setProblems(found);
     if (Object.keys(found).length) return focusFirstProblem(form.current);
-    if (await start((api) => api.registerProvider(toProviderDetails(draft)))) go("events");
+    if (await start(() => run((open) => open.registerProvider(toProviderDetails(draft))))) go("events");
   };
   return (
     <div className="narrow">

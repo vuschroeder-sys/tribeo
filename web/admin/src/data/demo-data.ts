@@ -1,6 +1,6 @@
 import { addDays, berlinMoment, sixMonthsAfter, today } from "../dates.ts";
-import { CONTEST } from "../lists.ts";
-import type { EventAsReported, Report, ReportReason, Sanction } from "./api.ts";
+import { CONTEST } from "../letter.ts";
+import type { EventAsReported, InterfaceLanguage, Report, ReportReason, Sanction } from "./api.ts";
 
 // Everything here is made up. Days count from today, so the demo never runs out.
 // Names, portraits and some Events also appear in the demos of the app and the Provider Dashboard.
@@ -10,7 +10,7 @@ export const DEMO_ADMIN = { email: "admin@made-up.example", password: "made-up-d
 export const at = (inDays: number, time: string) => berlinMoment(addDays(today(), inDays), time).toISOString();
 
 export interface StoredLogin {
-  loginId: string; email: string; registeredAt: string; declaredAdultAt: string | null;
+  loginId: string; email: string; interfaceLanguage: InterfaceLanguage; registeredAt: string; declaredAdultAt: string | null;
   user: { firstName: string | null; photo: { photoId: string; url: string } | null; hasMembership: boolean } | null;
   provider: { name: string; category: string; address: string; contactEmail: string; contactPhone: string | null; website: string | null; likeCount: number } | null;
 }
@@ -29,16 +29,16 @@ export interface StoredReport {
 export type StoredSanction = Sanction & { targetId: string };
 
 const user = (name: string, inDays: number, more: Partial<StoredLogin> = {}, hasMembership = false): StoredLogin => ({
-  loginId: `login-${name}`, email: `${name}@made-up.example`, registeredAt: at(inDays, "18:12"), declaredAdultAt: at(inDays, "18:14"),
+  loginId: `login-${name}`, email: `${name}@made-up.example`, interfaceLanguage: "de", registeredAt: at(inDays, "18:12"), declaredAdultAt: at(inDays, "18:14"),
   user: { firstName: name[0]!.toUpperCase() + name.slice(1), photo: { photoId: `photo-${name}`, url: `/portraits/${name}.jpg` }, hasMembership }, provider: null, ...more,
 });
 const business = (id: string, inDays: number, provider: Omit<NonNullable<StoredLogin["provider"]>, "contactEmail" | "contactPhone" | "website"> & Partial<NonNullable<StoredLogin["provider"]>>): StoredLogin => ({
-  loginId: `login-${id}`, email: `${id}@made-up.example`, registeredAt: at(inDays, "10:31"), declaredAdultAt: null, user: null,
+  loginId: `login-${id}`, email: `${id}@made-up.example`, interfaceLanguage: "de", registeredAt: at(inDays, "10:31"), declaredAdultAt: null, user: null,
   provider: { contactEmail: `${id}@made-up.example`, contactPhone: null, website: null, ...provider },
 });
 
 export const demoLogins = (): StoredLogin[] => [
-  user("tobias", -64, {}, true), user("mara", -88, {}, true), user("jonas", -41), user("samir", -120), user("lotte", -73), user("elif", -35, {}, true), user("ida", -57),
+  user("tobias", -64, {}, true), user("mara", -88, {}, true), user("jonas", -41), user("samir", -120, { interfaceLanguage: "en" }), user("lotte", -73), user("elif", -35, {}, true), user("ida", -57),
   user("kofi", -150, { provider: { name: "Zum Schiefen Krug", category: "Kneipe", address: "Am Alten Tor 11, Brückstadt", contactEmail: "krug@made-up.example", contactPhone: "0000 654321", website: null, likeCount: 148 } }),
   { ...user("neu", -1), user: { firstName: null, photo: null, hasMembership: false } },
   business("zwoelfbohnen", -160, { name: "Café Zwölfbohnen", category: "Café", address: "Mühlgasse 4, Brückstadt", website: "https://zwoelfbohnen.example", likeCount: 213 }),
@@ -129,15 +129,15 @@ export const demoReports = (): StoredReport[] => [
     description: "Als Ort steht „Online“, die Adresse ist ein Parkplatz.",
   },
   {
-    ...open, reportId: "r-104", ...about("jonas"), reason: "spam", filedAt: at(0, "00:20"), reporterLogin: "login-lotte", description: "Er will nur seine alten Spiele verkaufen.",
+    ...open, reportId: "r-104", ...about("jonas"), reason: "spam", filedAt: at(-1, "23:05"), reporterLogin: "login-lotte", description: "Er will nur seine alten Spiele verkaufen.",
     from: { kind: "event", eventTitle: "Offener Spieleabend", startsAt: at(6, "19:00") },
   },
   {
-    ...open, reportId: "r-105", ...about("samir"), reason: "fake", filedAt: at(0, "00:35"), reporterLogin: "login-kofi", description: "Beim Kickerabend kam jemand ganz anderes als auf dem Foto.",
+    ...open, reportId: "r-105", ...about("samir"), reason: "fake", filedAt: at(-1, "23:20"), reporterLogin: "login-kofi", description: "Beim Kickerabend kam jemand ganz anderes als auf dem Foto.",
     from: { kind: "pair", eventTitle: "Kickerabend für Einzelstarter", startsAt: at(-1, "20:00") },
   },
   {
-    ...open, reportId: "r-106", ...about("ida"), reason: "harassment", filedAt: at(0, "00:50"), reporterLogin: "login-lotte", description: "Sie beschimpft mich wieder, wie schon beim letzten Mal.",
+    ...open, reportId: "r-106", ...about("ida"), reason: "harassment", filedAt: at(-1, "23:40"), reporterLogin: "login-lotte", description: "Sie beschimpft mich wieder, wie schon beim letzten Mal.",
     from: { kind: "event", eventTitle: "English Conversation Table", startsAt: at(7, "18:30") },
   },
   {
@@ -162,14 +162,14 @@ export const demoReports = (): StoredReport[] => [
 export const demoSanctions = (): StoredSanction[] => [
   {
     statementId: "s-3", targetId: "language-table", kind: "occurrence", ground: null, target: "English Conversation Table", occurrenceStartsAt: at(28, "18:30"), decidedAt: at(-2, "11:20"), decidedBy: DEMO_ADMIN.name, keptUntil: null,
-    facts: "The café’s own website said it is closed for renovation on this date. The Event page said the opposite.", ruleBroken: "An Event must really take place at the time and place it states.", howToContest: CONTEST,
+    facts: "The café’s own website said it is closed for renovation on this date. The Event page said the opposite.", ruleBroken: "An Event must really take place at the time and place it states.", howToContest: CONTEST.en,
   },
   {
     statementId: "s-2", targetId: "login-gone", kind: "login", ground: "criminal_conduct", target: "geldregen@made-up.example", occurrenceStartsAt: null, decidedAt: at(-19, "13:45"), decidedBy: DEMO_ADMIN.name, keptUntil: sixMonthsAfter(at(-19, "13:45")),
-    facts: "In three Event Chats you asked people to transfer money in advance for tickets that do not exist. Two of them paid.", ruleBroken: "Using Tribeo for fraud.", howToContest: CONTEST,
+    facts: "In three Event Chats you asked people to transfer money in advance for tickets that do not exist. Two of them paid.", ruleBroken: "Using Tribeo for fraud.", howToContest: CONTEST.en,
   },
   {
     statementId: "s-1", targetId: "event-gone", kind: "event", ground: null, target: "Große Gutschein-Aktion", occurrenceStartsAt: null, decidedAt: at(-41, "15:05"), decidedBy: DEMO_ADMIN.name, keptUntil: null,
-    facts: "The page offered vouchers for sale all month. It named no gathering, no programme and no fixed time at which people meet.", ruleBroken: "An Event is something to do in the real world with a fixed time and place. Advertising alone is not an Event.", howToContest: CONTEST,
+    facts: "The page offered vouchers for sale all month. It named no gathering, no programme and no fixed time at which people meet.", ruleBroken: "An Event is something to do in the real world with a fixed time and place. Advertising alone is not an Event.", howToContest: CONTEST.en,
   },
 ];

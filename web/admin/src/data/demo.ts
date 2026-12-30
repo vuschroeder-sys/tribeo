@@ -23,7 +23,7 @@ export function createDemoApi(pause = 120): Api {
   /** Can still be deleted: also a date that has begun. */
   const notOver = (event: StoredEvent) => event.occurrences.filter((occurrence) => !occurrence.isCancelled && occurrence.endsAt > now());
 
-  const loginLine = ({ loginId, email, user, provider }: StoredLogin): LoginLine => ({ loginId, email, firstName: user?.firstName ?? null, providerName: provider?.name ?? null });
+  const loginLine = ({ loginId, email, interfaceLanguage, user, provider }: StoredLogin): LoginLine => ({ loginId, email, interfaceLanguage, firstName: user?.firstName ?? null, providerName: provider?.name ?? null });
   const eventLine = (event: StoredEvent): EventLine => ({
     eventId: event.eventId, title: event.title, category: event.category, publishedAt: event.publishedAt, providerName: loginWith(event.loginId)?.provider?.name ?? "",
     nextStartsAt: upcomingOf(event)[0]?.startsAt ?? null, openReports: reports.filter((report) => report.targetEvent === event.eventId && !report.resolvedAt).length,
@@ -112,7 +112,7 @@ export function createDemoApi(pause = 120): Api {
       return {
         ...texts, ...usual(event), ...eventLine(event),
         occurrences: event.occurrences.map((one) => ({ ...one, ...townOf })),
-        provider: { loginId, name: loginWith(loginId)?.provider?.name ?? "" }, reports: reports.filter((report) => report.targetEvent === eventId).map(reportLine) };
+        provider: { loginId, name: loginWith(loginId)?.provider?.name ?? "", interfaceLanguage: loginWith(loginId)?.interfaceLanguage ?? "en" }, reports: reports.filter((report) => report.targetEvent === eventId).map(reportLine) };
     },
     async getLogin({ loginId }) {
       const login = must(loginWith(loginId), "Login");

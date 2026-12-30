@@ -2,7 +2,7 @@ import { createContext, type ReactNode, use, useCallback, useMemo, useState } fr
 import { type Api, ApiError, type MyEvent, type MyProvider, type StatementOfReasons } from "./data/api.ts";
 import type { EventDraft } from "./data/draft.ts";
 import { api, forget } from "./data/index.ts";
-import { type Message, refusalFor } from "./i18n.ts";
+import { followLogin, type Language, type Message, pickLanguage, refusalFor } from "./i18n.ts";
 import { go } from "./router.ts";
 
 interface Data { provider: MyProvider | null; events: MyEvent[]; statements: StatementOfReasons[] }
@@ -12,7 +12,10 @@ interface Store {
   data: Data | null;
   /** Runs a command and reads everything again. Returns the refusal, or null. */
   run: (action: (api: Api) => Promise<unknown>) => Promise<Message | null>;
+  signIn: (credentials: { email: string; password: string }, before?: (api: Api) => Promise<unknown>) => Promise<Message | null>;
   signOut: () => void;
+  /** Changes the page at once and, when signed in, the language of later emails. */
+  chooseLanguage: (code: Language) => void;
   /** The server ended the sign-in. */
   hasEnded: boolean;
   /** One line about what just happened, for one page only. */
@@ -54,6 +57,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return refusalFor("internal");
     }
   }, []);
+  const signIn = useCallback<Store["signIn"]>((credentials, before) => run(async (open) => {
+    await before?.(open);
+    const { interfaceLanguage } = await open.signIn(credentials);
+    // Being signed in matters more than the language.
+    await followLogin(interfaceLanguage, (code) => open.setInterfaceLanguage({ interfaceLanguage: code })).catch(console.error);
+  }), [run]);
+  const isSignedIn = data !== null;
+  const chooseLanguage = useCallback((code: Language) => {
+    pickLanguage(code);
+    // When this fails, the next sign-in tries it again.
+    if (isSignedIn) api.setInterfaceLanguage({ interfaceLanguage: code }).catch(console.error);
+  }, [isSignedIn]);
   const signOut = useCallback(() => { forget(); setHasEnded(false); setData(null); keep(null); setNotice(null); }, []);
   const clearNotice = useCallback(() => setNotice(null), []);
   const goAndTell = useCallback((text: Message, ...route: string[]) => {
@@ -61,7 +76,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setNotice({ text, route: route.join("/") });
   }, []);
 
-  const store = useMemo(() => ({ data, run, signOut, hasEnded, notice, goAndTell, clearNotice, unfinished, keep }), [data, run, signOut, hasEnded, notice, goAndTell, clearNotice, unfinished]);
+  const store = useMemo(() => ({ data, run, signIn, chooseLanguage, signOut, hasEnded, notice, goAndTell, clearNotice, unfinished, keep }), [data, run, signIn, chooseLanguage, signOut, hasEnded, notice, goAndTell, clearNotice, unfinished]);
   return <StoreContext value={store}>{children}</StoreContext>;
 }
 

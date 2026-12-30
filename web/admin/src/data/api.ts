@@ -12,6 +12,9 @@ export const GROUNDS = ["criminal_conduct", "under_18", "false_identity", "expli
 export type Ground = (typeof GROUNDS)[number];
 export type ReportReason = (typeof USER_REASONS)[number] | (typeof EVENT_REASONS)[number];
 
+/** In which language a person uses Tribeo, so in which one to write to them. Not the languages they speak. */
+export type InterfaceLanguage = "de" | "en";
+
 /** How an Admin recognises a Login in a list. */
 export interface LoginLine {
   loginId: string;
@@ -20,6 +23,7 @@ export interface LoginLine {
   /** null: the Login has no User account, or the User has not given a first name yet. */
   firstName: string | null;
   providerName: string | null;
+  interfaceLanguage: InterfaceLanguage;
 }
 
 export interface EventLine {
@@ -114,7 +118,7 @@ export interface LoginDetails extends LoginLine {
 }
 
 export interface EventDetails extends EventLine, EventFacts {
-  provider: { loginId: string; name: string };
+  provider: { loginId: string; name: string; interfaceLanguage: InterfaceLanguage };
   occurrences: (PlaceFacts & { occurrenceId: string; startsAt: string; endsAt: string; acceptedCount: number; isCancelled: boolean; isDeleted: boolean; })[];
   reports: ReportLine[];
 }

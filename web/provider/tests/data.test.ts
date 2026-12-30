@@ -184,9 +184,9 @@ test("nothing is reachable without a sign-in, nor after the account is deleted",
 
 test("a new Login starts without a Provider account and without the demo Events", async () => {
   const api = createDemoApi(0);
-  await api.registerLogin({ email: "Neu@made-up.example" });
+  await api.registerLogin({ email: "Neu@made-up.example", interfaceLanguage: "de" });
   await api.confirmEmail({ token: "demo", password: "something" });
-  await api.signIn({ email: "neu@made-up.example", password: "something" });
+  assert.equal((await api.signIn({ email: "neu@made-up.example", password: "something" })).interfaceLanguage, "de");
   assert.equal(await api.getMyProvider({}), null);
   await api.registerProvider({ name: "Neu", address: "Weg 1", category: "Bar", contactEmail: "neu@made-up.example", contactPhone: null, website: null });
   assert.equal((await api.getMyProvider({}))!.rating, null);

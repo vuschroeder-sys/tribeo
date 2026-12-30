@@ -31,11 +31,20 @@ const locale = () => LANGUAGES[language()].locale;
 export const firstKnown = (wanted: readonly string[]): Language =>
   wanted.map((code) => code.toLowerCase().split("-")[0]).find(isLanguage) ?? "en";
 
-/** In the browser: the language picked earlier, or else the browser's. */
-export function startLanguage() {
+/** null: nobody has picked one in this browser. */
+function picked(): Language | null {
   let kept: string | null = null;
   try { kept = localStorage.getItem(KEPT); } catch { /* The browser allows no storage. */ }
-  show(isLanguage(kept) ? kept : firstKnown(navigator.languages));
+  return isLanguage(kept) ? kept : null;
+}
+/** In the browser: the language picked earlier, or else the browser's. */
+export const startLanguage = () => show(picked() ?? firstKnown(navigator.languages));
+/** After signing in: what was picked in this browser stays, otherwise the page follows the Login. `isNew`: the Login has another one. */
+export const settled = (own: Language | null, stored: Language) => ({ shown: own ?? stored, isNew: own !== null && own !== stored });
+export async function followLogin(stored: Language, store: (code: Language) => Promise<unknown>) {
+  const { shown, isNew } = settled(picked(), stored);
+  show(shown);
+  if (isNew) await store(shown);
 }
 const show = (code: Language) => { void i18next.changeLanguage(code); document.documentElement.lang = code; };
 export function pickLanguage(code: Language) {

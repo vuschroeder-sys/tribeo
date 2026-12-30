@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { IS_DEMO } from "./data/index.ts";
-import { type Language, language, LANGUAGES, pickLanguage, say, t } from "./i18n.ts";
+import { type Language, language, LANGUAGES, say, t } from "./i18n.ts";
 import { go, to, useRoute } from "./router.ts";
 import { ChangeScreen } from "./screens/ChangeScreen.tsx";
 import { DecisionsScreen } from "./screens/DecisionsScreen.tsx";
@@ -22,14 +22,14 @@ export function App() {
 
 const PAGES = ["events", "rating", "decisions", "profile"] as const;
 
-const LanguageSwitch = () => (
-  <select className="language" aria-label={t("site.language")} value={language()} onChange={(event) => pickLanguage(event.target.value as Language)}>
+const LanguageSwitch = ({ onPick }: { onPick: (code: Language) => void }) => (
+  <select className="language" aria-label={t("site.language")} value={language()} onChange={(event) => onPick(event.target.value as Language)}>
     {Object.entries(LANGUAGES).map(([code, { name }]) => <option key={code} value={code} lang={code}>{name}</option>)}
   </select>
 );
 
 function Site() {
-  const { data, notice, clearNotice, signOut } = useStore();
+  const { data, notice, clearNotice, signOut, chooseLanguage } = useStore();
   const route = useRoute();
   const path = route.join("/");
   const [page, eventId, action, occurrenceId] = route;
@@ -67,10 +67,10 @@ function Site() {
               return <a key={name} href={to(name)} aria-current={isCurrent ? "page" : undefined}>{t(`menu.${name}`)}</a>;
             })}
           </nav>
-          <LanguageSwitch />
+          <LanguageSwitch onPick={chooseLanguage} />
           <Button look="plain" className="sign-out" onClick={() => { signOut(); go(""); }}>{t("site.signOut")}</Button>
         </header>
-      ) : <header className="top alone"><LanguageSwitch /></header>}
+      ) : <header className="top alone"><LanguageSwitch onPick={chooseLanguage} /></header>}
       <main id="main" tabIndex={-1} className={isInside ? "inside" : "outside"}>
         <div role="status" className="notice-place">
           {notice?.route === path && <p className="notice"><Icon name="check" />{say(notice.text)}</p>}

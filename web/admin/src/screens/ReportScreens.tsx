@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { type EventAsReported, MAX_OUTCOME, type Report } from "../data/api.ts";
 import { dayOf, shortDay, sixMonthsAfter, whenText } from "../dates.ts";
+import { inLanguage } from "../letter.ts";
 import { agesText, categoryName, count, languageName, openToName, placeOf, reasonName, sanctionName } from "../lists.ts";
 import { to } from "../router.ts";
 import { useAnswer, useStore } from "../store.tsx";
@@ -162,7 +163,7 @@ function Decision({ report }: { report: Report }) {
         <h3>2. In any case: close the Report</h3>
         <form ref={form} noValidate onSubmit={(event) => { event.preventDefault(); void resolve(); }}>
           <TextField label={report.filedByAdmin ? "Outcome, for the record" : "Tell the reporter the outcome, in one line"} maxLetters={MAX_OUTCOME} problem={problem} value={outcome} onText={(text) => { setOutcome(text); setProblem(undefined); }}
-            hint={report.filedByAdmin ? "Nobody else is told." : "Do not name anyone, and do not say more about the other person than the reporter needs to know."} />
+            hint={report.filedByAdmin ? "Nobody else is told." : `${report.reporter ? `Write in ${inLanguage[report.reporter.interfaceLanguage]}, the language the reporter uses Tribeo in. ` : ""}Do not name anyone, and do not say more about the other person than the reporter needs to know.`} />
           <Alert>{refusal}</Alert>
           <Button type="submit" busy={busy}>Resolve the Report</Button>
         </form>

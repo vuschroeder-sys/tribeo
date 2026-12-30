@@ -5,7 +5,7 @@ import { GROUNDS } from "../src/data/api.ts";
 import { DEMO_ADMIN } from "../src/data/demo-data.ts";
 import { createDemoApi } from "../src/data/demo.ts";
 import { berlinMoment, sixMonthsAfter } from "../src/dates.ts";
-import { CONTEST } from "../src/lists.ts";
+import { CONTEST } from "../src/letter.ts";
 
 /** The first step of the demo always asks for the second. */
 const firstStep = async (api: ReturnType<typeof createDemoApi>) => {
@@ -19,7 +19,7 @@ const signedIn = async () => {
   await api.confirmSecondFactor({ challenge, code: DEMO_ADMIN.code });
   return api;
 };
-const statement = { facts: "Facts", ruleBroken: "Rule", howToContest: CONTEST };
+const statement = { facts: "Facts", ruleBroken: "Rule", howToContest: CONTEST.en };
 
 test("the password alone opens nothing, and neither does a wrong code", async () => {
   const api = createDemoApi(0);

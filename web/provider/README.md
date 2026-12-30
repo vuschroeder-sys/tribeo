@@ -13,7 +13,7 @@ The made-up café is already filled in at the sign-in. A link below the form sho
 
 ### Languages
 
-The site speaks German and English. It starts in the first language of the browser that it knows, otherwise in English; the choice at the top right changes it and is kept in the browser. All texts are in `src/texts/`, one file per language. For a further language, copy `en.json`, translate it, and add one line to `LANGUAGES` in `src/i18n.ts`; `npm test` says what is missing. Dates, numbers and the names of languages come from the browser. What Providers and Admins write stays as written. The small calendar and clock in date and time fields follow the browser, not the choice.
+The site speaks German and English. It starts in the first language of the browser that it knows, otherwise in English; the choice at the top right changes it and is kept in the browser. With the real server it is also stored with the Login, for the emails; someone who has picked nothing in a browser sees the page in the language stored there. All texts are in `src/texts/`, one file per language. For a further language, copy `en.json`, translate it, and add one line to `LANGUAGES` in `src/i18n.ts`; `npm test` says what is missing. Dates, numbers and the names of languages come from the browser. What Providers and Admins write stays as written. The small calendar and clock in date and time fields follow the browser, not the choice.
 
 ### With the real server
 

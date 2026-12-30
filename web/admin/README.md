@@ -28,6 +28,7 @@ Sign in as `admin@made-up.example` with `made-up-data`. Here deletions are real 
 - `src/data/api.ts` says what the site needs from the server. It is agreed with the server. Still proposals: the second factor and the launch phase. What an Admin may never see is not in these types.
 - `src/data/index.ts` picks who answers: `demo.ts`, or `server.ts` when `VITE_TRIBEO_SERVER` is set. The access token stays in the memory of the page, so a reload signs out.
 - `src/screens/DeleteScreen.tsx` is the only way to delete or remove anything. A Login needs one of four grounds. The same page removes only a photo that is not allowed; the account stays. Harassment is none: Tribeo does not judge it, and Reports of it point to blocking and the police.
+- `src/letter.ts` has what a person reads about a decision, in German and English. The site itself is in English; it shows in which language the person uses Tribeo, and fills in the usual ending in that one.
 - `src/styles.css` starts with all colours. Red buttons only delete.
 
 Fonts: Figtree and Bricolage Grotesque, both under the licences in `public/fonts`. Portraits are drawings, photos are CC0, both copied from `app/assets`. Pictures of every screen are in `design/`.

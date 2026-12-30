@@ -122,10 +122,15 @@ export interface StatementOfReasons {
   howToContest: string;
 }
 
+/** In which language Tribeo talks to the person, in emails too. Not the language of an Event. */
+export type InterfaceLanguage = "de" | "en";
+
 export interface Api {
-  registerLogin(input: { email: string }): Promise<{}>;
+  /** The language of the email with the link, and of later ones until it is changed. */
+  registerLogin(input: { email: string; interfaceLanguage: InterfaceLanguage }): Promise<{}>;
   confirmEmail(input: { token: string; password: string }): Promise<{}>;
-  signIn(input: { email: string; password: string }): Promise<{ accessToken: string; expiresAt: string }>;
+  signIn(input: { email: string; password: string }): Promise<{ accessToken: string; expiresAt: string; interfaceLanguage: InterfaceLanguage }>;
+  setInterfaceLanguage(input: { interfaceLanguage: InterfaceLanguage }): Promise<{}>;
   registerProvider(input: ProviderDetails): Promise<{ providerId: string }>;
   /** `occurrenceId` is the first one of a Recurring Event. */
   publishEvent(input: NewEvent): Promise<{ eventId: string; occurrenceId: string; townName: string; latitude: number; longitude: number }>;

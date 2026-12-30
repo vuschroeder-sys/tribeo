@@ -34,6 +34,12 @@ Du kannst jederzeit ein anderes Foto hinzufügen. Bis dahin sucht Tribeo keine n
 
 Wir bewahren diese Begründung und deine E-Mail-Adresse ${months} Monate lang auf.`,
   }),
+  exportNotes: [
+    "Diese Datei enthält, was Tribeo über dich als User gespeichert hat.",
+    "Nicht enthalten ist, was andere Menschen betrifft: was andere in Chats geschrieben haben, Meldungen, die andere vielleicht über dich gemacht haben, und Blockierungen, die andere vielleicht gesetzt haben. Wenn du dazu etwas wissen möchtest, schreib an die Kontaktadresse in den Nutzungsbedingungen.",
+    "Um ein Match zu finden, vergleicht Tribeo Menschen, die zum selben Event gehen. Die Datei nennt diese Vergleiche nur für deine Matches. Andere sind nicht enthalten, weil sie etwas über die andere Person verraten könnten. Tribeo löscht sie zusammen mit den Chats des Events.",
+    "Ein Veranstalter-Konto mit derselben E-Mail-Adresse ist nicht enthalten.",
+  ],
   passwordPage: {
     choose: "Wähle ein Passwort (mindestens 8 Zeichen)",
     repeat: "Wiederhole es",

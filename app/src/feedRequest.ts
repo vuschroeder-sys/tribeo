@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Category, JudgedFeeds } from "./data/api";
+import { ApiError, type Category, type JudgedFeeds } from "./data/api";
 import { api } from "./data/index";
 import { t } from "./i18n";
 
@@ -13,7 +13,8 @@ export interface FeedRequest {
   /** The text the Feeds follow right now, and the fitting Events per category, best first. */
   answer: { text: string; fitting: Fitting; judgedBy: JudgedFeeds["judgedBy"]; moreCandidates: boolean } | null;
   isWaiting: boolean;
-  hasFailed: boolean;
+  /** Why there is no answer, in the language of the app. */
+  problem: string | null;
   send: (text: string) => void;
   /** Back to the text field, with the text still in it. The Feeds are complete again. */
   change: () => void;
@@ -22,7 +23,7 @@ export interface FeedRequest {
 
 /** A text on its way to the AI or back from it, for one Search. */
 type Judged = { text: string; search: string } & (
-  { state: "waiting" } | { state: "failed" } | { state: "done"; fitting: Fitting; judgedBy: JudgedFeeds["judgedBy"]; moreCandidates: boolean });
+  { state: "waiting" } | { state: "failed"; isUsedUp: boolean } | { state: "done"; fitting: Fitting; judgedBy: JudgedFeeds["judgedBy"]; moreCandidates: boolean });
 
 /**
  * The Feed Request. It lives in memory only, and stays while the User changes dates or categories: once sent,
@@ -50,8 +51,8 @@ export function useFeedRequest({ from, to, categories, isOpen }: {
       const { feeds, judgedBy, moreCandidates } = await api.judgeFeedRequest({ text, from, to, categories });
       const fitting = Object.fromEntries(feeds.map(({ category, events }) => [category, events.map(({ occurrenceId, moreDates = [] }) => [occurrenceId, ...moreDates.map((date) => date.occurrenceId)])]));
       finish({ state: "done", text, search, fitting, judgedBy, moreCandidates });
-    } catch {
-      finish({ state: "failed", text, search });
+    } catch (error) {
+      finish({ state: "failed", text, search, isUsedUp: error instanceof ApiError && error.reason === "feed_requests_used_up" });
     }
   };
 
@@ -72,7 +73,7 @@ export function useFeedRequest({ from, to, categories, isOpen }: {
     },
     answer: current?.state === "done" ? current : null,
     isWaiting: isDue || current?.state === "waiting",
-    hasFailed: current?.state === "failed",
+    problem: current?.state === "failed" ? t(current.isUsedUp ? "refusal.feed_requests_used_up" : "request.failed") : null,
     send: (text) => {
       const trimmed = text.trim();
       if (!trimmed) return;

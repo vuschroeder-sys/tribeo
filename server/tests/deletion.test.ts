@@ -127,6 +127,30 @@ test("open Reports about the person are closed, and whoever filed them learns wh
   expect((await run("getSanctions", {}, admin)).sanctions).toEqual([]);
 });
 
+test("an Admin's Report on the Login stays open while its Provider account goes on, and is closed when nothing is left", async () => {
+  const admin = await tribeo.admin();
+  for (const hasProvider of [true, false]) {
+    const token = await tribeo.user();
+    if (hasProvider) await run("registerProvider", { name: "No such bar", address: "Weg 1", category: "Bar", contactEmail: "bar@test.example" }, token);
+    const { reportId } = await run("fileReport", { target: { loginId: await loginOf(token) }, reason: "fake", ...FAITH }, admin);
+    await leave(token);
+    expect((await run("getReport", { reportId }, admin)).outcome).toBe(hasProvider ? null : "The person has deleted their account.");
+  }
+});
+
+test("an Admin cannot file a Report on a Login that is being deleted at that moment", async () => {
+  const [admin, token] = [await tribeo.admin(), await tribeo.user()];
+  const loginId = await loginOf(token);
+  const db = await tribeo.pool.connect();
+  await db.query("BEGIN");
+  await db.query("DELETE FROM tribeo.logins WHERE id = $1", [loginId]);
+  const report = run("fileReport", { target: { loginId }, reason: "fake", ...FAITH }, admin).then(() => "filed", (error) => error.reason);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await db.query("COMMIT");
+  db.release();
+  expect(await report).toBe("login_not_found");
+});
+
 test("an Admin's deletion still leaves open Reports for the Admin to decide", async () => {
   const { kim, bo, chatId } = await full();
   const admin = await tribeo.admin();

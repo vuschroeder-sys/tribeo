@@ -71,7 +71,14 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 ## Deleting an account
 
 - `deleteUser` and `deleteProvider` ask for the password again (`wrong_password`) and act at once, for good. Each leaves the other account at the same Login alone; with the last one the Login goes.
-- With a User account goes everything about the person. What they wrote in Event Chats stays without a name until those are deleted. An open Pair ends at once, and Tribeo looks for a new one for the other person. Open Reports about them are closed, and whoever filed them reads that the person has left (`reported_person_left`).
+- With a User account goes everything about the person. What they wrote in Event Chats stays without a name until those are deleted. An open Pair ends at once, and Tribeo looks for a new one for the other person. Open Reports about them are closed, and whoever filed them reads that the person has left (`reported_person_left`). An Admin's Report stays open while there is a Provider account, because it may be about that.
+- The address is free again when the clock has come round, after a minute at most. Whoever registers before that gets the email that they already have a Login.
+
+## Data Export
+
+- `exportMyData` asks for the password again and returns everything about the User as one JSON object, with the photo inside. The app saves it as a file.
+- Left out is what concerns other people: Reports about the User, what others wrote, their Blocks, and names of people met. Every file says so with the same words, so nobody learns from theirs whether there is any.
+- A new table with something about a User must go into `src/modules/data-export.ts`, or into the list of exceptions in `tests/data-export.test.ts` with the reason. That test fails until one of the two is done.
 
 ## Forgotten passwords
 
@@ -155,6 +162,8 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Supabase's public sign-up must be switched off, so that nobody can use it past the core.
 - The Supabase steps in `src/core/services.ts` have not been tried against a real project.
 - With Supabase, each new confirmation link ends the one before ([source](https://github.com/supabase/auth/blob/master/internal/models/one_time_token.go), `CreateOneTimeToken`), unlike in the local stand-in. A stranger who keeps registering an address could keep its owner from confirming it, so limit how often an address gets a new link.
+- To check when Supabase is connected: whether `generateLink` with the type "recovery" also gives a link to an address that is not confirmed yet (`startReset` promises none), whether each reset link ends the one before, too, whether `signOut` with the scope "global" also ends access tokens at once, and whether signing in with the old password at the moment of the reset leaves a session.
+- Supabase limits sign-ins only [per internet address](https://supabase.com/docs/guides/auth/rate-limits), and without a setting it sees only the address of this server, so all Users would share one limit. Switch on [forwarding](https://supabase.com/docs/guides/auth/rate-limits/ip-forwarding) and pass on the person's address as the proxy in front of the server reports it, never as the client claims it.
 - With Supabase, confirming and setting the password are two calls. If the second fails, the Login has a password nobody knows, until they ask for a new one with `requestPasswordReset`.
 
 ## Town list

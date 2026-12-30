@@ -12,7 +12,7 @@ import { Icon, T } from "../ui";
 export function FeedRequestPanel({ request, search, onExplain }: {
   request: FeedRequest; search: { from: string; to: string; categories: Category[] }; onExplain: () => void;
 }) {
-  const { draft, answer, isWaiting, hasFailed } = request;
+  const { draft, answer, isWaiting, problem } = request;
   const [hasFocus, setHasFocus] = useState(false);
   const canSend = !!draft.trim();
   const standInNote = api.isStandIn ? t("ai.demoRequest") : answer?.judgedBy === "stand_in" && t("ai.testServer");
@@ -55,9 +55,9 @@ export function FeedRequestPanel({ request, search, onExplain }: {
               <Icon name="send" tint={canSend ? color.onAccent : color.ink} weight={2.6} />
             </Pressable>
           </View>
-          {hasFailed ? (
+          {problem ? (
             <T as="strong" accessibilityRole="alert" style={[styles.small, { marginTop: 8 }]}>
-              {t("request.failed")}
+              {problem}
             </T>
           ) : !canSend && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"

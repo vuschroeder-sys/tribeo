@@ -3,6 +3,7 @@ import * as accounts from "./modules/accounts.ts";
 import * as blocks from "./modules/blocks.ts";
 import { getCalendar } from "./modules/calendar.ts";
 import * as chats from "./modules/chats.ts";
+import * as dataExport from "./modules/data-export.ts";
 import * as deletion from "./modules/deletion.ts";
 import * as events from "./modules/events.ts";
 import * as meetingProfile from "./modules/meeting-profile.ts";
@@ -29,6 +30,7 @@ export const operations = {
   updateProvider: accounts.updateProvider,
   deleteProvider: accounts.deleteProvider,
   deleteUser: accounts.deleteUser,
+  exportMyData: dataExport.exportMyData,
   publishEvent: events.publishEvent,
   getMyEvents: events.getMyEvents,
   updateEvent: events.updateEvent,

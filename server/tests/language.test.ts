@@ -97,7 +97,7 @@ test("both languages say the same things: every text is there, filled in, and di
   const grounds = ["criminal_conduct", "under_18", "false_identity", "explicit_photo"] as const;
   const all = (texts: typeof en) => [
     texts.confirmLogin(link), texts.resetPassword(link), texts.loginExists(), texts.photoRemoved(STATEMENT, 6), ...grounds.map((ground) => texts.loginDeleted(ground, STATEMENT, 6)),
-  ].flatMap(({ subject, text }) => [subject, text]).concat(Object.values(texts.passwordPage), Object.values(texts.confirmPage), Object.values(texts.resetPage));
+  ].flatMap(({ subject, text }) => [subject, text]).concat(Object.values(texts.passwordPage), Object.values(texts.confirmPage), Object.values(texts.resetPage), texts.exportNotes);
   const [german, english] = [all(de), all(en)];
   expect(german).toHaveLength(english.length);
   german.forEach((text, i) => expect(text).not.toBe(english[i]));

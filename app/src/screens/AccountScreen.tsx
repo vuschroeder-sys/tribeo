@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import type { Account } from "../data/api";
+import { type Account, ApiError } from "../data/api";
 import { messageOf } from "../data/hooks";
 import { today } from "../dates";
 import { t } from "../i18n";
@@ -13,6 +13,8 @@ export function AccountScreen({ account, onBack }: { account: Account; onBack: (
   const [password, setPassword] = useState("");
   const [busyWith, setBusyWith] = useState<"export" | "deletion" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Too many wrong passwords. */
+  const [isLocked, setIsLocked] = useState(false);
   const [hasFile, setHasFile] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
   useBackButton(onBack);
@@ -26,6 +28,7 @@ export function AccountScreen({ account, onBack }: { account: Account; onBack: (
       await work();
     } catch (error) {
       setProblem(messageOf(error));
+      setIsLocked(error instanceof ApiError && error.reason === "too_many_attempts");
     } finally {
       setBusyWith(null);
     }
@@ -37,9 +40,10 @@ export function AccountScreen({ account, onBack }: { account: Account; onBack: (
   });
   // Afterwards nobody is signed in, and this page is gone.
   const deleteAll = () => run("deletion", () => account.deleteUser({ password }));
-  const alert = !!problem && <T as="strong" accessibilityRole="alert">{problem}</T>;
+  const alert = !!problem && <T as="strong" accessibilityRole="alert">{isLocked ? `${problem} ${t("account.newPassword")}` : problem}</T>;
   const saved = hasFile && !problem && <T as="label" aria-live="polite">{t("account.saved")}</T>;
-  const offersFile = account.canExport && !hasFile;
+  // With too many wrong passwords the download is refused too.
+  const offersFile = !hasFile && !(problem && isLocked);
   const saveTitle = t(busyWith === "export" ? "common.oneMoment" : "account.save");
 
   return (
@@ -51,14 +55,12 @@ export function AccountScreen({ account, onBack }: { account: Account; onBack: (
           <Field label={t("signIn.password")} hint={t("account.passwordHint")} value={password} onChange={setPassword} secureTextEntry autoCapitalize="none"
             autoComplete="current-password" maxLength={200} />
           {!isAsking && alert}
-          {account.canExport && (
-            <View style={styles.card}>
-              <T as="heading">{t("account.saveTitle")}</T>
-              <T>{t("account.saveText")}</T>
-              <Button title={saveTitle} disabled={!isReady} onPress={save} />
-              {!isAsking && saved}
-            </View>
-          )}
+          <View style={styles.card}>
+            <T as="heading">{t("account.saveTitle")}</T>
+            <T>{t("account.saveText")}</T>
+            <Button title={saveTitle} disabled={!isReady} onPress={save} />
+            {!isAsking && saved}
+          </View>
           <View style={styles.card}>
             <T as="heading">{t("account.deleteTitle")}</T>
             <T>{t("account.deleteText")}</T>

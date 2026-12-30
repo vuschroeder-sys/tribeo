@@ -57,6 +57,8 @@ async function toBase64(uri: string): Promise<string> {
 
 /** After this long the server counts as not reachable. Feed Requests and photos take longest. */
 const PATIENCE_MS = 20_000;
+/** The Data Export has the photo in it, which takes a while in a slow network. */
+const EXPORT_PATIENCE_MS = 120_000;
 
 export function connectTo(serverUrl: string): { api: Api; account: Account } {
   // Only in memory: whoever reloads the page or closes the app signs in again.
@@ -71,10 +73,10 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
     listeners.forEach((listener) => listener());
   };
 
-  async function call<Output>(kind: "commands" | "queries", name: string, input: object): Promise<Output> {
+  async function call<Output>(kind: "commands" | "queries", name: string, input: object, patience = PATIENCE_MS): Promise<Output> {
     const usedToken = accessToken;
     const giveUp = new AbortController();
-    const timer = setTimeout(() => giveUp.abort(), PATIENCE_MS);
+    const timer = setTimeout(() => giveUp.abort(), patience);
     let response: Response;
     let body: any;
     try {
@@ -128,9 +130,7 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
       }
     },
     signOut: () => become("signed_out"),
-    // The server does not have this one yet.
-    canExport: false,
-    exportMyData: (input) => query("exportMyData", input),
+    exportMyData: (input) => call("queries", "exportMyData", input, EXPORT_PATIENCE_MS),
     async deleteUser(input) {
       await command("deleteUser")(input);
       hasJustDeleted = true;

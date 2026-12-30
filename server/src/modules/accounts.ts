@@ -201,9 +201,9 @@ export const updateProvider = command({
   }),
 });
 
-/** Asked for again before what cannot be undone, because anybody holding an unlocked phone could do it otherwise. */
-const PasswordAgain = z.strictObject({ password: z.string().min(1).max(200) });
-async function requirePassword({ signIn }: Pick<Services, "signIn">, loginId: string, password: string) {
+/** Asked for again before what cannot be undone or shows everything at once, because anybody holding an unlocked phone could do it otherwise. */
+export const PasswordAgain = z.strictObject({ password: z.string().min(1).max(200) });
+export async function requirePassword({ signIn }: Pick<Services, "signIn">, loginId: string, password: string) {
   if (!(await signIn.isPassword(loginId, password))) {
     throw new CoreError("not_allowed", "wrong_password", "This is not the password of your Login.");
   }

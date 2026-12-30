@@ -29,7 +29,7 @@ const USER_INPUTS = {
   getMeeting: { occurrenceId: id }, setIntents: { occurrenceId: id, intents: [] },
   joinEventChat: { occurrenceId: id }, leaveEventChat: { occurrenceId: id },
   getChats: {}, getChat: { chatId: id }, getChatMembers: { chatId: id }, sendMessage: { chatId: id, text: "Hallo" },
-  deleteUser: { password: "x" }, savePairingProfile: PAIRING_PROFILE, giveDatingConsent: { textVersion: "draft-1" }, withdrawDatingConsent: {},
+  deleteUser: { password: "x" }, exportMyData: { password: "x" }, savePairingProfile: PAIRING_PROFILE, giveDatingConsent: { textVersion: "draft-1" }, withdrawDatingConsent: {},
   saveDatingSection: DATING_SECTION, optOut: { chatId: id },
   reportEvent: { eventId: id, reason: "other", description: "x", inGoodFaith: true },
   reportUser: { chatId: id, personId: id, reason: "other", description: "x", inGoodFaith: true },

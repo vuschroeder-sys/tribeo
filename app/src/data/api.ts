@@ -204,8 +204,6 @@ export interface Account {
   requestPasswordReset(input: { email: string }): Promise<{}>;
   signIn(input: { email: string; password: string }): Promise<void>;
   signOut(): void;
-  /** Whether the User can download their data. */
-  canExport: boolean;
   /** Everything Tribeo holds about the User, with the photo in it. */
   exportMyData(input: { password: string }): Promise<object>;
   /** For good. Signs out; a Provider account of the same Login stays. */

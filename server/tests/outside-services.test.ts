@@ -49,6 +49,7 @@ test("no database connection is held while an outside service works", async () =
   const user = await tribeo.user();
   await core.run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, user);
   for (let i = 0; i < 2; i++) await core.run("saveCard", { firstName: "Kim", photo: { data: image.data } }, user);
+  await core.run("exportMyData", { password: PASSWORD }, user);
   const { card } = await core.run("getMeetingProfile", {}, user);
   const { pathname, searchParams } = new URL(card!.photo!.url);
   await core.run("openPhoto", { of: "user", id: pathname.split("/").at(-1), ...Object.fromEntries(searchParams) } as never);

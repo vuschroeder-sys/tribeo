@@ -71,17 +71,19 @@ export async function eraseLogin(db: ClientBase, loginId: string, now: Date) {
  * that the other one can be paired anew. Without a Provider account the whole Login goes. The caller holds a lock on it.
  */
 export async function eraseUser(db: ClientBase, loginId: string, now: Date) {
-  // Open Reports about the person are closed, and whoever filed them learns why.
+  const { rowCount: hasProvider } = await db.query("SELECT 1 FROM tribeo.providers WHERE login_id = $1", [loginId]);
+  // Open Reports about the person are closed, and whoever filed them learns why. One by an Admin can be about the
+  // Provider, who goes on.
   const { rows: closed } = await db.query(
     `UPDATE tribeo.reports SET resolved_at = $2, resolved_by = 'Tribeo', outcome = 'The person has deleted their account.'
-     WHERE login_id = $1 AND resolved_at IS NULL RETURNING reporter_login_id AS reporter`, [loginId, now]);
+     WHERE login_id = $1 AND resolved_at IS NULL AND (admin_name IS NULL OR NOT $3)
+     RETURNING reporter_login_id AS reporter`, [loginId, now, Boolean(hasProvider)]);
   await db.query(
     "INSERT INTO tribeo.notices (user_id, kind, created_at) SELECT id, 'reported_person_left', $2 FROM tribeo.users WHERE login_id = ANY ($1)",
     [closed.map(({ reporter }) => reporter), now]);
   // The reason for keeping their address ends with the account.
   await db.query("DELETE FROM tribeo.statements WHERE kind = 'photo' AND login_id = $1", [loginId]);
 
-  const { rowCount: hasProvider } = await db.query("SELECT 1 FROM tribeo.providers WHERE login_id = $1", [loginId]);
   if (!hasProvider) return eraseLogin(db, loginId, now);
   const { rows: [user] } = await db.query<{ id: string }>("SELECT id FROM tribeo.users WHERE login_id = $1 FOR NO KEY UPDATE", [loginId]);
   await cancel(db, [], now, { userId: user!.id });

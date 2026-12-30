@@ -423,7 +423,10 @@ export const fileReport = command({
       const event = await readForReport(db, target.eventId);
       if (!event) throw eventGone();
       ({ title, snapshot } = event);
-    } else if (!(await readLoginLines(db, [target.loginId])).length) throw loginGone();
+    } else {
+      await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR KEY SHARE", [target.loginId]); // not deleted before the Report is saved
+      if (!(await readLoginLines(db, [target.loginId])).length) throw loginGone();
+    }
     const { rows: [report] } = await db.query(
       `INSERT INTO tribeo.reports (event_id, event_title, login_id, reason, description, filed_at, admin_name, event_as_reported)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,

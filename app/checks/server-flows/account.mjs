@@ -4,9 +4,6 @@ import { lookAt } from "../tour.mjs";
 
 const TITLE = "Abschiedsrunde der Checks";
 
-/** Whether the server has the Data Export. Then this and canExport in src/data/server.ts go. */
-const HAS_EXPORT = false;
-
 /** Downloading one's data and deleting the account, with the server. On a small phone, in both languages. */
 export default async (page) => {
   const { backend, check, evaluate, goBack, has, hasButton, size, tap, text, write } = page;
@@ -40,23 +37,24 @@ export default async (page) => {
   await tap("You");
   await tap("Your data and account");
   await lookAt(page, "en")("account");
-  await check("nothing without the password", async () => (!HAS_EXPORT || (await tap("Download my data")).isOff) && (await tap("Delete my account")).isOff);
-  if (HAS_EXPORT) {
-    await write("Your password", "not the password");
-    await tap("Download my data");
-    await check("a wrong password is refused, and the User stays signed in", async () => await has(/This password is not right/) && await hasButton("Delete my account") && !(await files()).length);
-  }
+  await check("nothing without the password", async () => (await tap("Download my data")).isOff && (await tap("Delete my account")).isOff);
+  await write("Your password", "not the password");
+  await tap("Download my data");
+  await check("a wrong password is refused, and the User stays signed in", async () => await has(/This password is not right/) && await hasButton("Delete my account") && !(await files()).length);
 
   await write("Your password", backend.password);
   await tap("Delete my account");
-  await check("the data is offered before, if there is a download", async () => await has(/You have not downloaded your data yet/) === HAS_EXPORT);
+  await check("the data is offered before", () => has(/You have not downloaded your data yet/));
   await lookAt(page, "en")("delete account", "account.keep");
-  if (HAS_EXPORT) {
-    await tap("Download my data", { onTop: true });
-    await check("the file is there", async () => (await files()).length === 1 && await has(/Your data is ready as a file/));
-    const [{ name, text: json }] = await files();
-    await check("its name has the day, its content is the User's", /^tribeo-\d{4}-\d\d-\d\d\.json$/.test(name) && !!JSON.parse(json) && json.includes(TITLE) && json.includes("1991") && json.includes("Frida"));
-  }
+  await tap("Download my data", { onTop: true });
+  await check("the file is there", async () => (await files()).length === 1 && await has(/Your data is ready as a file/));
+  const [{ name, text: json }] = await files();
+  await check("its name has the day", /^tribeo-\d{4}-\d\d-\d\d\.json$/.test(name));
+  const data = JSON.parse(json);
+  await check("the User's Profile and calendar are in it", data.login.email === frida.email && data.profile.firstName === "Frida" && data.profile.yearOfBirth === 1991
+    && data.acceptedEvents.length === 1 && data.acceptedEvents[0].eventTitle === TITLE && data.acceptedEvents[0].guests[0].kind === "friend");
+  await check("the photo too, as a picture", data.photo.type.startsWith("image/") && Buffer.from(data.photo.data, "base64").length > 1000);
+  await check("and what is not in it", data.notes.length > 0);
   await tap("Keep my account");
   await check("kept", async () => await hasButton("Delete my account") && !await has(/deleted for good/));
 

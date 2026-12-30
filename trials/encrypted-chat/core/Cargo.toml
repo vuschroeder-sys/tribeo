@@ -1,0 +1,25 @@
+[package]
+name = "encrypted-chat-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Trial only: the thin connection between OpenMLS and an app. Made-up messages only."
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+openmls = "0.10.0"
+openmls_traits = "0.7.0"
+openmls_rust_crypto = "0.7.0"
+openmls_basic_credential = "0.7.0"
+openmls_sqlite_storage = "0.4.0"
+rusqlite = { version = "0.41", features = ["bundled-sqlcipher-vendored-openssl"] }
+serde = "1"
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

@@ -26,7 +26,7 @@ test("a published Event is found with the Provider's own words", async () => {
       venueName: "Testbar", address: "Weg 3, 20095 Hamburg", townName: "Hamburg", howToFindUs: "Hinterhof",
       latitude: published.latitude, longitude: published.longitude, distanceKm: expect.any(Number),
       isFull: false, isCancelled: false, likedByMe: false, acceptedByMe: false,
-      provider: { id: providerId, name: "Ankerbar", likeCount: 0, likedByMe: false }, image: null, moreDates: [],
+      provider: { id: providerId, name: "Ankerbar", likeCount: 0, likedByMe: false, rating: null }, image: null, moreDates: [],
     }],
   }]);
 });

@@ -10,6 +10,9 @@ const PASSWORD = "nur-zum-pruefen";
 const FAST_CLOCK = "data:text/javascript," + encodeURIComponent(
   "const real = setInterval; globalThis.setInterval = (work, ms, ...rest) => real(work, ms === 60000 ? 1500 : ms, ...rest);");
 
+/** All flows come from one computer within a minute, and some ask for several emails. What is not named here keeps its real number. */
+const LIMITS = "emailsAMinute=1000,emailsAnHour=1000,emailsFromOnePlace=1000,signInsFromOnePlace=1000";
+
 const freePort = () => new Promise((done, fail) => {
   const probe = createServer().on("error", fail).listen(0, "localhost", () => {
     const { port } = probe.address();
@@ -34,7 +37,7 @@ export async function startServer(folder, onStarted) {
   const port = await freePort();
   // No TRIBEO_JUDGE and no key: the real Jev is never asked.
   const { TRIBEO_JUDGE, TYPESAFE_API_KEY, ...rest } = process.env;
-  const env = { ...rest, TRIBEO_MODE: "local", DATABASE_URL: database.url, PORT: `${port}` };
+  const env = { ...rest, TRIBEO_MODE: "local", DATABASE_URL: database.url, PORT: `${port}`, TRIBEO_LIMITS: LIMITS };
 
   /** Everything the program printed, also the emails. */
   let output = "";

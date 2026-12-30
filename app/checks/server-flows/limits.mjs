@@ -46,6 +46,10 @@ export default async (page) => {
     await tap(say("tabs.you"));
     await tap(say("account.title"));
     await write(say("signIn.password"), "falsch");
+    await refuse({ deleteUser: "too_many_attempts", exportMyData: "too_many_exports" });
+    await tap(say("account.save"));
+    await check(`${code}: no more downloads today`, () => says("refusal.too_many_exports"));
+    await refuse({ deleteUser: "too_many_attempts", judgeFeedRequest: "feed_requests_used_up" });
     await tap(say("account.delete"));
     await tap(say("account.deleteForGood"));
     await check(`${code}: deleting, with the way to a new password`, async () => await says("refusal.too_many_attempts") && await says("account.newPassword"));

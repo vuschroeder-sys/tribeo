@@ -16,7 +16,7 @@ export interface DataExport {
     gender: string; yearOfBirth: number; languages: string[]; town: string; radiusKm: number;
     declaredAdultAt: string; registeredAt: string; firstName: string | null;
   };
-  /** The picture itself, as base64. */
+  /** The picture itself, as base64. If there is one that cannot be read, this is null and the notes say so. */
   photo: { type: string; data: string } | null;
   consents: { purpose: string; textVersion: string; givenAt: string; withdrawnAt: string | null }[];
   memberships: { source: string; startsAt: string; endsAt: string | null }[];
@@ -27,8 +27,12 @@ export interface DataExport {
   acceptedEvents: (EventDate & {
     acceptedAt: string;
     guests: { kind: string; ageBand: string | null }[];
-    intents: { intent: string; chosenAt: string; pairingSince: string | null }[];
+    intents: { intent: string; chosenAt: string; pairingSince: string | null; lastLookedAt: string | null; nextLookAt: string | null }[];
+    /** null: never joined it. leftAt null: is in it. */
+    eventChat: { leftAt: string | null } | null;
   })[];
+  /** went null: did not want to say. stars null: gave none. */
+  attendance: (EventDate & { went: boolean | null; answeredAt: string; stars: number | null })[];
   /** Only what the User wrote. */
   messages: (EventDate & { chat: "event" | "pair"; sentAt: string; text: string })[];
   /** Without the name of the other person. An ended Pair has no intent, score or judgments any more. */
@@ -39,8 +43,8 @@ export interface DataExport {
   /** People and Providers the User has blocked. People are named by the Event where they met. */
   blockedPeople: (EventDate & { blockedAt: string })[];
   blockedProviders: { providerName: string; blockedAt: string }[];
-  /** eventTitle null: the Report is about a person. */
-  reportsFiled: { eventTitle: string | null; reason: string; description: string; filedAt: string; resolvedAt: string | null; outcome: string | null }[];
+  /** chat null: about the Event. Otherwise about a person met in that chat of the Event, without the name. */
+  reportsFiled: { eventTitle: string | null; startsAt: string | null; chat: "event" | "pair" | null; reason: string; description: string; filedAt: string; resolvedAt: string | null; outcome: string | null }[];
   notices: { kind: string; eventTitle: string | null; startsAt: string | null; outcome: string | null; createdAt: string }[];
   /** Why an Admin removed a photo. */
   statementsOfReasons: { facts: string; ruleBroken: string; howToContest: string; decidedAt: string }[];
@@ -60,10 +64,17 @@ const LISTS = {
   acceptedEvents: `SELECT e.title AS "eventTitle", o.starts_at AS "startsAt", a.accepted_at AS "acceptedAt",
       coalesce((SELECT json_agg(json_build_object('kind', g.kind, 'ageBand', g.child_age_band) ORDER BY g.id)
                 FROM tribeo.guests g WHERE g.accepted_event_id = a.id), '[]') AS guests,
-      coalesce((SELECT json_agg(json_build_object('intent', i.intent, 'chosenAt', ${iso("i.chosen_at")}, 'pairingSince', ${iso("i.pairing_since")}) ORDER BY i.intent)
-                FROM tribeo.intents i WHERE i.accepted_event_id = a.id), '[]') AS intents
+      coalesce((SELECT json_agg(json_build_object('intent', i.intent, 'chosenAt', ${iso("i.chosen_at")}, 'pairingSince', ${iso("i.pairing_since")},
+                  'lastLookedAt', ${iso("i.looked_at")}, 'nextLookAt', ${iso("i.next_look_at")}) ORDER BY i.intent)
+                FROM tribeo.intents i WHERE i.accepted_event_id = a.id), '[]') AS intents,
+      (SELECT json_build_object('leftAt', ${iso("m.left_at")}) FROM tribeo.chat_members m JOIN tribeo.chats c ON c.id = m.chat_id
+       WHERE m.accepted_event_id = a.id AND c.pair_id IS NULL) AS "eventChat"
     FROM tribeo.accepted_events a JOIN tribeo.occurrences o ON o.id = a.occurrence_id JOIN tribeo.events e ON e.id = o.event_id
     WHERE a.user_id = $1 ORDER BY o.starts_at, o.id`,
+  attendance: `SELECT e.title AS "eventTitle", o.starts_at AS "startsAt", t.went, t.answered_at AS "answeredAt", r.stars
+    FROM tribeo.attendances t JOIN tribeo.occurrences o ON o.id = t.occurrence_id JOIN tribeo.events e ON e.id = o.event_id
+    LEFT JOIN tribeo.ratings r ON r.user_id = t.user_id AND r.occurrence_id = t.occurrence_id
+    WHERE t.user_id = $1 ORDER BY o.starts_at, o.id`,
   messages: `SELECT CASE WHEN c.pair_id IS NULL THEN 'event' ELSE 'pair' END AS chat, e.title AS "eventTitle", o.starts_at AS "startsAt",
       msg.sent_at AS "sentAt", msg.text
     FROM tribeo.messages msg JOIN tribeo.chat_members m ON m.id = msg.member_id JOIN tribeo.accepted_events a ON a.id = m.accepted_event_id
@@ -81,7 +92,7 @@ const LISTS = {
     FROM tribeo.blocks WHERE blocker_id = $1 ORDER BY blocked_at, id`,
   blockedProviders: `SELECT p.name AS "providerName", b.blocked_at AS "blockedAt"
     FROM tribeo.blocked_providers b JOIN tribeo.providers p ON p.id = b.provider_id WHERE b.user_id = $1 ORDER BY b.blocked_at, p.id`,
-  reportsFiled: `SELECT event_title AS "eventTitle", reason, description, filed_at AS "filedAt", resolved_at AS "resolvedAt", outcome
+  reportsFiled: `SELECT coalesce(event_title, chat_event_title) AS "eventTitle", chat_starts_at AS "startsAt", chat_kind AS chat, reason, description, filed_at AS "filedAt", resolved_at AS "resolvedAt", outcome
     FROM tribeo.reports WHERE reporter_login_id = $2 ORDER BY filed_at, id`,
   notices: `SELECT kind, event_title AS "eventTitle", starts_at AS "startsAt", outcome, created_at AS "createdAt"
     FROM tribeo.notices WHERE user_id = $1 ORDER BY created_at, id`,
@@ -125,9 +136,10 @@ export const exportMyData = query({
     }
     const { photoPath: _, interfaceLanguage, loginCreatedAt, ...rest } = found;
     const email = (await services.signIn.emailsOf([loginId])).get(loginId) ?? null;
+    const texts = textsIn(interfaceLanguage);
     // Through JSON once, so that times are text here too.
     return JSON.parse(JSON.stringify({
-      madeAt: now, notes: textsIn(interfaceLanguage).exportNotes, login: { email, interfaceLanguage, createdAt: loginCreatedAt },
+      madeAt: now, notes: [...texts.exportNotes, ...(found.photoPath && !image ? [texts.exportPhotoMissing] : [])], login: { email, interfaceLanguage, createdAt: loginCreatedAt },
       photo: image && { type: image.type, data: Buffer.from(image.bytes).toString("base64") }, ...rest,
     }));
   },

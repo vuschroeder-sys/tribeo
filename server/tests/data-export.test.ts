@@ -55,8 +55,10 @@ test("the file holds everything about the User, and nothing that others wrote or
     likedProviders: [{ providerName: "Bar", likedAt: expect.stringMatching(TIME) }],
     acceptedEvents: [{
       eventTitle: "Quiz", startsAt: STARTS, acceptedAt: now, guests: [{ kind: "child", ageBand: "6-9" }, { kind: "friend", ageBand: null }],
-      intents: ["dating", "get_in_touch"].map((intent) => ({ intent, chosenAt: expect.stringMatching(TIME), pairingSince: now })),
+      intents: ["dating", "get_in_touch"].map((intent) => ({ intent, chosenAt: expect.stringMatching(TIME), pairingSince: now, lastLookedAt: now, nextLookAt: expect.stringMatching(TIME) })),
+      eventChat: { leftAt: null },
     }],
+    attendance: [],
     messages: [
       { chat: "event", eventTitle: "Quiz", startsAt: STARTS, sentAt: now, text: "Hallo zusammen" },
       { chat: "pair", eventTitle: "Quiz", startsAt: STARTS, sentAt: now, text: "Nur für dich" },
@@ -67,7 +69,7 @@ test("the file holds everything about the User, and nothing that others wrote or
     }],
     blockedPeople: [{ eventTitle: "Quiz", startsAt: STARTS, blockedAt: now }],
     blockedProviders: [{ providerName: "Loud Club", blockedAt: now }],
-    reportsFiled: [{ eventTitle: "Quiz", reason: "misleading", description: "No quiz", filedAt: now, resolvedAt: null, outcome: null }],
+    reportsFiled: [{ eventTitle: "Quiz", startsAt: null, chat: null, reason: "misleading", description: "No quiz", filedAt: now, resolvedAt: null, outcome: null }],
     notices: [], statementsOfReasons: [],
   });
   const text = JSON.stringify({ ...file, photo: null }); // three letters can turn up in a picture by chance
@@ -96,7 +98,7 @@ test("whoever is blocked or reported gets the very same file as before", async (
 
 test("somebody who has just registered gets a file too, in the language of the Login", async () => {
   const token = await tribeo.user();
-  const empty = { photo: null, pairingProfile: null, datingSection: null, consents: [], messages: [], pairs: [], acceptedEvents: [], profile: { firstName: null } };
+  const empty = { photo: null, pairingProfile: null, datingSection: null, consents: [], messages: [], pairs: [], attendance: [], acceptedEvents: [], profile: { firstName: null } };
   expect(await mine(token)).toMatchObject({ notes: en.exportNotes, ...empty });
   await run("setInterfaceLanguage", { interfaceLanguage: "de" }, token);
   expect(await mine(token)).toMatchObject({ notes: de.exportNotes, login: { interfaceLanguage: "de" }, ...empty });
@@ -124,6 +126,27 @@ test("what has happened later is in it: a removed photo with its reason, a withd
   expect(JSON.stringify(file)).not.toContain("Ada"); // the Admin
 });
 
+test("a Report about a person names the Event and the chat; who has left the Event Chat finds that too", async () => {
+  const { occurrenceId } = await tribeo.event({ title: "Quiz" });
+  const kim = await seeker(occurrenceId, "Kim", { pairingOn: false });
+  await seeker(occurrenceId, "Bo", { pairingOn: false });
+  const { chatId } = (await kim.meeting()).eventChat!;
+  const { members } = await run("getChatMembers", { chatId }, kim.token);
+  await run("reportUser", { chatId, personId: members[0]!.id, reason: "spam", description: "x", ...FAITH }, kim.token);
+  await run("leaveEventChat", { occurrenceId }, kim.token);
+  const file = await mine(kim.token);
+  expect(file).toMatchObject({ reportsFiled: [{ eventTitle: "Quiz", startsAt: STARTS, chat: "event" }], acceptedEvents: [{ eventChat: { leftAt: expect.stringMatching(TIME) } }] });
+  expect(JSON.stringify({ ...file, photo: null })).not.toContain("Bo");
+});
+
+test("a photo that cannot be read is named in the notes instead of being left out silently", async () => {
+  const token = await tribeo.user();
+  await run("saveCard", { firstName: "Kim", photo }, token);
+  const read = vi.spyOn(tribeo.services.photos, "read").mockResolvedValue(null);
+  expect(await mine(token)).toMatchObject({ photo: null, notes: [...en.exportNotes, en.exportPhotoMissing] });
+  read.mockRestore();
+});
+
 test("the password is asked for, and a photo replaced at that moment is the new one", async () => {
   const token = await tribeo.user();
   await expect(run("exportMyData", { password: "not the password" }, token)).rejects.toMatchObject({ code: "not_allowed", reason: "wrong_password" });
@@ -139,18 +162,35 @@ test("the password is asked for, and a photo replaced at that moment is the new 
 });
 
 /** Tables that are about a User or a Login and are not in the file, with the reason. */
-const LEFT_OUT: Record<string, string> = {
+const TABLES_LEFT_OUT: Record<string, string> = {
   admins: "an Admin has no User account", providers: "the Provider account, which the app does not show",
   kept_apart: "that one of two reported the other", withheld_from_users: "Blocks of others",
+  withheld_from_members: "Blocks of others", withheld_messages: "Blocks of others",
 };
-test("every table about a User is in the file or left out for a reason", async () => {
-  const { rows } = await tribeo.pool.query(
-    `SELECT DISTINCT table_name AS name FROM information_schema.columns
-     WHERE table_schema = 'tribeo' AND column_name ~ '(^|_)(user|login|accepted_event|member|blocker|blocked)_id$|^user_[ab]$'`);
+/** The same for single columns. Ids and links between tables are left out everywhere: they mean nothing outside. */
+const COLUMNS_LEFT_OUT: Record<string, string> = {
+  "pairing_profiles.version": "a counter for the judge", "pair_members.is_open": "the same as endedAt of the Pair",
+  "messages.position": "counts all messages on Tribeo",
+  "pair_judgments.user_version": "a counter for the judge", "pair_judgments.candidate_version": "a counter for the judge",
+  "pair_judgments.suits_intent": "one direction is about the other person; the notes say so", "pair_judgments.nothing_ruled_out": "the same",
+  "reports.admin_name": "an Admin's own Report", "reports.resolved_by": "the name of an Admin",
+  "reports.event_as_reported": "the Provider's texts", "reports.kept_image_path": "the Provider's picture",
+  "statements.kind": "always about the photo here", "statements.email": "in the file as the address of the Login", "statements.ground": "empty for a photo",
+  "statements.event_title": "empty for a photo", "statements.starts_at": "empty for a photo", "statements.decided_by": "the name of an Admin",
+};
+test("every column of every table about a User is in the file or left out for a reason", async () => {
+  const { rows } = await tribeo.pool.query<{ table: string; column: string }>(
+    `SELECT table_name AS table, column_name AS column FROM information_schema.columns
+     WHERE table_schema = 'tribeo' AND (table_name IN ('users', 'logins', 'pairs', 'messages') OR table_name IN (
+       SELECT table_name FROM information_schema.columns
+       WHERE table_schema = 'tribeo' AND column_name ~ '(^|_)(user|login|accepted_event|member|blocker|blocked)_id$|^user_[ab]$'))`);
   const { readFileSync } = await import("node:fs");
-  const [source, profiles] = ["data-export", "pairing-profile"].map((name) => readFileSync(new URL(`../src/modules/${name}.ts`, import.meta.url), "utf8"));
-  const others = { ...LEFT_OUT, withheld_from_members: "Blocks of others", withheld_messages: "Blocks of others" };
-  const missing = rows.map(({ name }) => name as string).filter((name) => !(name in others) && !(source + profiles!).includes(`tribeo.${name} `));
-  expect(rows.length).toBeGreaterThan(15);
+  const source = ["data-export", "pairing-profile"].map((name) => readFileSync(new URL(`../src/modules/${name}.ts`, import.meta.url), "utf8")).join();
+  // The statements that read this table: a column of the same name elsewhere does not count.
+  const statements = source.split("`");
+  const isRead = (table: string, column: string) =>
+    statements.some((sql) => new RegExp(`tribeo\\.${table}\\b`).test(sql) && new RegExp(`\\b${column}\\b`).test(sql)) || new RegExp(`"\\w+\\.${column}"`).test(source);
+  const missing = rows.filter(({ table, column }) => !(table in TABLES_LEFT_OUT) && !/^id$|_id$/.test(column) && !(`${table}.${column}` in COLUMNS_LEFT_OUT) && !isRead(table, column));
+  expect(new Set(rows.map(({ table }) => table)).size).toBeGreaterThan(15);
   expect(missing).toEqual([]);
 });

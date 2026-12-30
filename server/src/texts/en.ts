@@ -36,9 +36,11 @@ We keep this statement and your email address for ${months} months.`,
   exportNotes: [
     "This file contains what Tribeo has stored about you as a User.",
     "Not contained, because it concerns other people: what others wrote in chats, Reports others may have filed about you, and Blocks others may have set. If you want to know about these, write to the contact address in the terms.",
-    "To find a Pair, Tribeo compares people who are going to the same Event. The file names these comparisons only for your Pairs. Others are not contained, because they could tell something about the other person. Tribeo deletes them with the chats of the Event.",
+    "To find a Pair, Tribeo compares people who are going to the same Event. The file names these comparisons only for your Pairs. Others are not contained, because they could tell something about the other person. Tribeo deletes them with the chats of the Event. Of the comparisons for your Pairs you see only the overall score, not the two values it was made from.",
+    "Names of other people are left out, also where you have met, blocked or reported somebody. You see the Event instead.",
     "A Provider account with the same email address is not contained.",
   ],
+  exportPhotoMissing: "You have a photo, but it could not be read just now, so it is missing here. Please try again later.",
   /** The pages behind the links in the emails, where a password is chosen. */
   passwordPage: {
     choose: "Choose a password (at least 8 characters)",

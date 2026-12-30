@@ -84,6 +84,7 @@
     "too_many_uploads": "Gerade werden zu viele Fotos gesendet. Bitte versuch es gleich noch einmal.",
     "too_many_attempts": "Zu viele falsche Passwörter. Warte 15 Minuten oder wähle ein neues Passwort, dann geht es sofort weiter.",
     "too_many_emails": "Für diese Adresse wurde gerade schon ein Link angefordert. Sieh auch im Spam-Ordner nach oder versuch es später noch einmal.",
+    "too_many_exports": "Du hast deine Daten schon mehrmals heruntergeladen. Bitte versuch es morgen noch einmal.",
     "too_many_requests": "Das waren zu viele Versuche. Bitte warte ein paar Minuten.",
     "feed_requests_used_up": "Du hast in den letzten 24 Stunden so oft in eigenen Worten gesucht, wie es geht. Darum siehst du alle Events. Bitte versuch es später noch einmal.",
     "already_answered": "Das hast du schon beantwortet.",

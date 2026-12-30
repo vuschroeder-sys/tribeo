@@ -125,7 +125,6 @@ export const demoApi: Api = {
   ...meeting.api,
   canMeet: true,
   canBlock: true,
-  canRate: true,
   isStandIn: true,
   examplesThatFit({ texts, from, to, categories }) {
     const { cards } = toJudge(from, to, categories);

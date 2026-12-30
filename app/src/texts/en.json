@@ -84,6 +84,7 @@
     "too_many_uploads": "Too many photos are being sent at the moment. Please try again shortly.",
     "too_many_attempts": "Too many wrong passwords. Wait 15 minutes, or choose a new password to continue at once.",
     "too_many_emails": "A link was already requested for this address. Please look in your spam folder too, or try again later.",
+    "too_many_exports": "You have downloaded your data several times already. Please try again tomorrow.",
     "too_many_requests": "Too many tries. Please wait a few minutes.",
     "feed_requests_used_up": "You have reached the limit for searching in your own words within 24 hours, so you see all Events. Please try again later.",
     "already_answered": "You have answered this already.",

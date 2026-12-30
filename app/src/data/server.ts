@@ -5,15 +5,12 @@ import type { ChatSummary, Meeting, MeetingProfile, Message, PairState, Person }
 
 // Talks to the core in server/, over the entry point in server/src/http.ts.
 
-/** The server gives an address, the app's Image wants a source. The rating is not in every server yet. */
-type ServerCard = Omit<EventCard, "image" | "provider"> & {
-  image: { url: string; alt: string } | null;
-  provider: Omit<EventCard["provider"], "rating"> & Partial<Pick<EventCard["provider"], "rating">>;
-};
+/** The server gives an address, the app's Image wants a source. */
+type ServerCard = Omit<EventCard, "image"> & { image: { url: string; alt: string } | null };
 type ServerFeed = Omit<CategoryFeed, "events"> & { events: ServerCard[] };
 
-const toCard = <C extends ServerCard>({ image, provider, ...card }: C) => ({
-  ...card, provider: { ...provider, rating: provider.rating ?? null }, image: image && { source: { uri: image.url }, alt: image.alt },
+const toCard = <C extends ServerCard>({ image, ...card }: C) => ({
+  ...card, image: image && { source: { uri: image.url }, alt: image.alt },
 });
 const toFeeds = (feeds: ServerFeed[]): CategoryFeed[] => feeds.map((feed) => ({ ...feed, events: feed.events.map(toCard) }));
 
@@ -160,8 +157,6 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
   const api: Api = {
     canMeet: true,
     canBlock: true,
-    // The server does not have these two yet.
-    canRate: false,
     getOpenQuestions: (input) => query("getOpenQuestions", input),
     answerAttendance: command("answerAttendance"),
     getEndedPairs: (input) => query("getEndedPairs", input),

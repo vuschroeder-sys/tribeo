@@ -74,11 +74,18 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - With a User account goes everything about the person. What they wrote in Event Chats stays without a name until those are deleted. An open Pair ends at once, and Tribeo looks for a new one for the other person. Open Reports about them are closed, and whoever filed them reads that the person has left (`reported_person_left`). An Admin's Report stays open while there is a Provider account, because it may be about that.
 - The address is free again when the clock has come round, after a minute at most. Whoever registers before that gets the email that they already have a Login.
 
+## Attendance and ratings
+
+- `getOpenQuestions` gives the dates to ask about: from the day after (German time), but not before the end, for 30 days. `answerAttendance` ends the question for good, also with `null` for "not now".
+- Stars come with a yes. Each person rates an Event once, however many of its dates they went to; later questions say `canRate: false`. This rule is the index `ratings_one_per_event` and `HAS_RATED` in `src/modules/attendance.ts`. Nobody rates their own Event.
+- The Provider Rating is a sum and a count of its own, so it stays when a User or an Event is deleted. It is shown from 3 ratings on (`MIN_RATINGS`).
+- Whoever watches the average closely can still work out the stars of a single new rating, though not who gave them.
+
 ## Data Export
 
 - `exportMyData` asks for the password again and returns everything about the User as one JSON object, with the photo inside. The app saves it as a file.
 - Left out is what concerns other people: Reports about the User, what others wrote, their Blocks, and names of people met. Every file says so with the same words, so nobody learns from theirs whether there is any.
-- A new table with something about a User must go into `src/modules/data-export.ts`, or into the list of exceptions in `tests/data-export.test.ts` with the reason. That test fails until one of the two is done.
+- A new table with something about a User must go into `src/modules/data-export.ts`, or into the list of exceptions in `tests/data-export.test.ts` with the reason. The same goes for a new column. That test fails until one of the two is done.
 
 ## Forgotten passwords
 
@@ -143,7 +150,8 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - An address of a User's photo works for anyone who has it, for up to 30 minutes and only while both people are in the chat. Keep these addresses out of request logs.
 - Every copy of the server must get the same `photoSecret`. Without one, each start makes its own, and addresses made by another copy do not work.
 - On Cloud Run the server sleeps when unused, so nothing would delete old chats or find Pairs. Something outside, such as Cloud Scheduler, must start the jobs listed in `src/main.ts` every minute, through an entrance of its own that nobody else can use.
-- There is no limit on messages per User, on acceptances per User, or on uploads per Login over time.
+- There is no limit on messages per User, on acceptances per User, or on uploads per Login over time. With 20,000 long messages a single Data Export is 43 MB and takes almost 400 MB of memory, so a few at once could stop a small server: limit the messages, or allow one export at a time per Login.
+- The sign-in service will hold data of its own, such as the last sign-in and perhaps internet addresses. The Data Export does not contain them: find out what Supabase keeps, and name it in the notes or the privacy notice.
 - A Provider with a second Login could still accept their own Event and see who is in the chat.
 - Pairing asks the judge about the same two people at most once a day and Event, but there is no limit on what that may cost altogether.
 - Someone who opens small slow uploads again and again can still take the five places for large ones. A limit per Login over time must end that.

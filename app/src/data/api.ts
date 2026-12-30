@@ -146,8 +146,6 @@ export interface MyProfile {
 export interface Api extends MeetingApi {
   /** Whether Event Chat and Pairing are there. */
   canMeet: boolean;
-  /** Whether Users are asked if they went, and for stars. */
-  canRate: boolean;
   /** Whether people and Providers can be blocked. */
   canBlock: boolean;
   /** It is known from the start that no real AI answers a Feed Request. The server says so only with its answer. */

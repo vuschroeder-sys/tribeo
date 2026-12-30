@@ -18,7 +18,7 @@ export function AttendanceQuestion() {
   /** Not asked about before the next visit. */
   const [closed, setClosed] = useState<string[]>([]);
   const [answered, setAnswered] = useState<string[]>([]);
-  const { data } = useQuery(async (api) => (api.canRate ? api.getOpenQuestions({}) : null), [visit]);
+  const { data } = useQuery((api) => api.getOpenQuestions({}), [visit]);
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
@@ -58,7 +58,8 @@ function Question({ question: { occurrenceId, eventTitle, startsAt, providerName
   const about = <T as="strong">{eventTitle}, {dayOfMoment(startsAt)}</T>;
   const alert = !!problem && <T as="strong" accessibilityRole="alert">{problem}</T>;
 
-  if (!wasThere) {
+  // canRate can end while the sheet is open: with stars given to another date of the Event.
+  if (!wasThere || !canRate) {
     return (
       <Sheet title={t("attendance.ask")} onClose={onClose}>
         {about}

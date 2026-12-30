@@ -5,7 +5,7 @@ import { command, query } from "../core/operation.ts";
 import type { Services } from "../core/services.ts";
 import { INTERFACE_LANGUAGES, type InterfaceLanguage, textsIn } from "../texts/index.ts";
 import { eraseLogin, eraseProvider, eraseUser } from "./deletion.ts";
-import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_KM, text } from "./values.ts";
+import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_KM, text, RATING, type Rating } from "./values.ts";
 
 /**
  * Starts a Login and sends the confirmation link; calling it again sends a further link. The answer is
@@ -171,8 +171,7 @@ export interface MyProvider extends z.output<typeof ProviderDetails> {
   providerId: string;
   /** How many Users like the Provider. Never who. */
   likeCount: number;
-  /** The Provider Rating. Always null until Users can rate. */
-  rating: { average: number; count: number } | null;
+  rating: Rating;
 }
 /** The Provider account of the signed-in Login. null: it has none, so the page offers to register. */
 export const getMyProvider = query({
@@ -181,11 +180,11 @@ export const getMyProvider = query({
   run: ({ transaction, loginId }): Promise<MyProvider | null> => transaction(async (db) => {
     const { rows: [provider] } = await db.query(
       `SELECT id AS "providerId", name, address, category, contact_email AS "contactEmail", contact_phone AS "contactPhone", website,
-              (SELECT count(*)::int FROM tribeo.liked_providers lp WHERE lp.provider_id = p.id) AS "likeCount"
+              (SELECT count(*)::int FROM tribeo.liked_providers lp WHERE lp.provider_id = p.id) AS "likeCount", ${RATING} AS rating
        FROM tribeo.providers p WHERE login_id = $1`,
       [loginId],
     );
-    return provider ? { ...provider, rating: null } : null;
+    return provider ?? null;
   }),
 });
 

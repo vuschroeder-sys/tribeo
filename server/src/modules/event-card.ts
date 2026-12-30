@@ -1,7 +1,7 @@
 import type { ClientBase } from "pg";
 import type { ImageStorage } from "../core/services.ts";
 import { distanceKm } from "./distance.ts";
-import { type CATEGORIES, TIME_ZONE } from "./values.ts";
+import { type CATEGORIES, RATING, type Rating, TIME_ZONE } from "./values.ts";
 
 /**
  * One Occurrence of an Event as a User sees it. Which gender the Event is open to and how many
@@ -37,7 +37,7 @@ export interface EventCard {
   isCancelled: boolean;
   likedByMe: boolean;
   acceptedByMe: boolean;
-  provider: { id: string; name: string; likeCount: number; likedByMe: boolean };
+  provider: { id: string; name: string; likeCount: number; likedByMe: boolean; rating: Rating };
   /** null: the Provider added none. */
   image: { url: string; alt: string } | null;
 }
@@ -104,7 +104,7 @@ export async function readCards(
             ${IS_FULL} AS "isFull", o.cancelled_at IS NOT NULL AS "isCancelled",
             ${EVENT_LIKED} AS "likedByMe", ${ACCEPTED} AS "acceptedByMe",
             json_build_object(
-              'id', p.id, 'name', p.name, 'likedByMe', ${PROVIDER_LIKED},
+              'id', p.id, 'name', p.name, 'likedByMe', ${PROVIDER_LIKED}, 'rating', ${RATING},
               'likeCount', (SELECT count(*) FROM tribeo.liked_providers lp WHERE lp.provider_id = p.id)
             ) AS provider, e.image_path AS "imagePath", e.image_alt AS "imageAlt"
      ${FROM}

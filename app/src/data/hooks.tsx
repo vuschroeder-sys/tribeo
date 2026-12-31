@@ -39,30 +39,38 @@ export function useStore(): Store {
 
 /**
  * Reads from the server, and again after every change. Old data stays until the new data is there.
- * `everySeconds`: for what others change too. Asks again and again while the app is in front, unless the server tells news itself.
+ * `everySeconds`: for what others change too. Asks again and again while the app is in front, and at once when it comes
+ * back to the front, unless the server tells news itself.
  */
 export function useQuery<T>(query: (api: Api) => Promise<T>, dependencies: unknown[], { everySeconds }: { everySeconds?: number } = {}): { data: T | null; error: string | null } {
   const { version } = useStore();
   const [state, setState] = useState<{ data: T | null; error: unknown }>({ data: null, error: null });
   useEffect(() => {
     let current = true;
-    const ask = () => query(api).then(
-      (data) => current && setState({ data, error: null }),
-      (error) => current && setState((old) => ({ data: old.data, error })),
-    );
     let timer: ReturnType<typeof setTimeout> | undefined;
-    // The next question waits for the last answer, so answers cannot overtake each other.
-    const askAgainLater = () => {
-      if (!everySeconds || api.onNews || !current) return;
-      timer = setTimeout(async () => {
-        if (AppState.currentState === "active") await ask();
-        askAgainLater();
-      }, everySeconds * 1000);
+    const repeats = !!everySeconds && !api.onNews;
+    /** The newest question. Only its answer counts, so answers cannot overtake each other. */
+    let newest = 0;
+    const ask = async () => {
+      const mine = ++newest;
+      clearTimeout(timer);
+      const isAwaited = () => current && mine === newest;
+      await query(api).then(
+        (data) => isAwaited() && setState({ data, error: null }),
+        (error) => isAwaited() && setState((old) => ({ data: old.data, error })),
+      );
+      if (isAwaited()) askAgainLater();
     };
-    ask().then(askAgainLater);
+    const askAgainLater = () => {
+      if (repeats) timer = setTimeout(() => (AppState.currentState === "active" ? ask() : askAgainLater()), everySeconds * 1000);
+    };
+    ask();
+    // Whoever comes back to the app sees at once what has arrived, even if a question from before is still stuck.
+    const listener = repeats ? AppState.addEventListener("change", (state) => state === "active" && ask()) : null;
     return () => {
       current = false;
       clearTimeout(timer);
+      listener?.remove();
     };
   }, [version, ...dependencies]);
   return { data: state.data, error: state.error ? messageOf(state.error) : null };

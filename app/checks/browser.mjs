@@ -219,9 +219,23 @@ async function createPage({ socket, url, report, pictures, language }) {
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `(${inPage})()` });
   await setLanguages(language);
   await size(400, 862);
+  // Otherwise Chrome hides the page when the computer's display goes off, and a hidden app does not ask for news.
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+  let otherTab = null;
   await open();
 
   return {
+    /** Puts another tab in front of the app, as if the User had gone elsewhere. */
+    leave: async () => {
+      await send("Emulation.setFocusEmulationEnabled", { enabled: false });
+      otherTab = (await send("Target.createTarget", { url: "about:blank" })).targetId;
+      await until(() => evaluate(() => document.visibilityState === "hidden"));
+    },
+    comeBack: async () => {
+      await send("Target.closeTarget", { targetId: otherTab });
+      await send("Emulation.setFocusEmulationEnabled", { enabled: true });
+      await until(() => evaluate(() => document.visibilityState === "visible"));
+    },
     problems, requests, url, say, setLanguages, evaluate, until, check, text, has, hasButton, tap, write, written, pressEnter, open, size, sleep,
     events: () => evaluate(() => window.checks.events()),
     titles: () => evaluate(() => window.checks.events().map(({ title }) => title)),

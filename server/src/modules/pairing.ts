@@ -58,6 +58,8 @@ export const runPairingCycles = command({
       `SELECT DISTINCT a.occurrence_id AS id ${LOOKING} AND i.next_look_at <= $1`, [context.now]));
     let newPairs = 0;
     for (const { id } of rows) {
+      // Whoever is looking stays due, so it goes on by itself the next day.
+      if (!(await context.aiMayWork("pairing"))) break;
       try {
         newPairs += await runAlone(context, id);
       } catch (error) {

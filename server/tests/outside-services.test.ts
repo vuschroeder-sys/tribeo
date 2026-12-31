@@ -3,7 +3,7 @@ import { createCore } from "../src/core/core.ts";
 import type { Services } from "../src/core/services.ts";
 import { operations } from "../src/operations.ts";
 import { JPEG } from "./images.ts";
-import { JANUARY, PASSWORD, QUIZ, startTribeo, STATEMENT } from "./tribeo.ts";
+import { JANUARY, PASSWORD, QUIZ, startTribeo, STATEMENT, UNLIMITED } from "./tribeo.ts";
 
 let tribeo: Awaited<ReturnType<typeof startTribeo>>;
 beforeAll(async () => void (tribeo = await startTribeo()));
@@ -33,7 +33,7 @@ test("no database connection is held while an outside service works", async () =
   const { pool, clock } = tribeo;
   const inUse: [string, number][] = [];
   const core = createCore({
-    operations, pool, publicUrl: "http://test", now: () => clock.now,
+    operations, pool, publicUrl: "http://test", now: () => clock.now, limits: UNLIMITED,
     services: watched((name) => inUse.push([name, pool.totalCount - pool.idleCount])),
   });
   const email = tribeo.newAddress();

@@ -140,10 +140,15 @@ const MAX_TRIES = 4;
  * Length is counted in tokens, and some scripts and emoji need several for one character, so the
  * limits for a single Event do not rule it out.
  */
-async function judge({ services, recordAiCall }: Context<"user">, feedRequest: string, cards: Map<string, EventCard>) {
+async function judge({ services, recordAiCall, aiMayWork, counter, userId }: Context<"user">, feedRequest: string, cards: Map<string, EventCard>) {
   // Only the named fields go to the judge: no ids, no Provider, no place.
   let texts = [...cards].map(([id, { title, description, whoIsItFor, language, startsAt }]) =>
     [id, { title, description, whoIsItFor, language, startsAt: new Date(startsAt) }] as const);
+  const unavailable = () => new CoreError("unavailable", "judge_unavailable", "Your words could not be compared with the Events just now.");
+  if (texts.length) { // without any, nobody is asked
+    if (!(await aiMayWork("feed_request"))) throw unavailable();
+    await counter.use("feedRequests", userId);
+  }
   for (let tries = 1; ; tries++) {
     try {
       const { ranked, provenance } = await matchFeedRequest(services.judge, feedRequest, new Map(texts));
@@ -154,7 +159,8 @@ async function judge({ services, recordAiCall }: Context<"user">, feedRequest: s
       await recordAiCall("feed_request", error);
       if (error.reason !== "too_long" || texts.length === 1 || tries === MAX_TRIES) {
         console.error("A Feed Request could not be judged:", error.reason);
-        throw new CoreError("unavailable", "judge_unavailable", "Your words could not be compared with the Events just now.");
+        await counter.giveBack("feedRequests", userId);
+        throw unavailable();
       }
       texts = texts.slice(0, Math.ceil(texts.length / 2));
     }

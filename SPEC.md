@@ -249,7 +249,7 @@ The stack was decided on 2026-12-22 and is in the section Stack below (ADR 0006)
 ### Attendance and Ratings
 
 - The day after an Accepted Occurrence, the User is asked once whether they went. The answer is stored as Attendance (yes or no). No location check, no Provider confirmation.
-- A rating of an Event is accepted only from a User with Attendance for it, offered immediately after a "yes". Provider Rating is the aggregate of Event ratings across the Provider's Events and is public. A rating is 1 to 5 whole stars without text and cannot be changed. The question is asked from the day after the Occurrence for 30 days and never again once answered or put off. The Provider Rating is shown from 3 ratings on, so that a Provider cannot guess who gave which stars. Whether a regular of a Recurring Event rates it once or per date is open.
+- A rating of an Event is accepted only from a User with Attendance for it, offered immediately after a "yes". Provider Rating is the aggregate of Event ratings across the Provider's Events and is public. A rating is 1 to 5 whole stars without text and cannot be changed. The question is asked from the day after the Occurrence for 30 days and never again once answered or put off. The Provider Rating is shown from 3 ratings on, so that a Provider cannot guess who gave which stars. After that it changes only with every third new rating, for the same reason; until then neither the average nor the count moves, for anybody. A User rates a Recurring Event once, not per date (built this way, not yet confirmed by the user of this project).
 
 ### Moderation
 

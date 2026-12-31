@@ -7,7 +7,7 @@ import type { Image } from "./core/services.ts";
 import type { operations } from "./operations.ts";
 
 const STATUS: Record<ErrorCode, number> = {
-  invalid_input: 400, not_signed_in: 401, not_allowed: 403, not_found: 404, conflict: 409, unavailable: 503,
+  invalid_input: 400, not_signed_in: 401, not_allowed: 403, not_found: 404, conflict: 409, too_many: 429, unavailable: 503,
 };
 const MAX_BODY_BYTES = 100_000;
 /** Requests above the usual size that may be in memory at once. */
@@ -98,7 +98,8 @@ async function answer(server: Server, request: IncomingMessage, response: Server
   if (request.method !== "POST" || !isKnown) {
     throw new CoreError("not_found", "unknown_operation", "There is no such command or query.");
   }
-  send(response, 200, await core.run(name as keyof typeof operations, parseJson(body) as never, accessToken));
+  // The address of the connection. Behind a proxy it is the proxy's: see "Before real Users" in the README.
+  send(response, 200, await core.run(name as keyof typeof operations, parseJson(body) as never, accessToken, { address: request.socket.remoteAddress }));
 }
 
 /** A large input is kept only for someone who may send it, one per Login and few altogether. */

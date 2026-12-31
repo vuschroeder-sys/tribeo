@@ -2,6 +2,12 @@ import { type Api, ApiError } from "./api.ts";
 
 const WRONG = "Email address or password is wrong.";
 const CHECK_TEXTS = "The server did not accept this. Please check that no text is missing or too long.";
+/** The same words as in the app and the Provider Dashboard. */
+const LIMITS: Record<string, string> = {
+  too_many_attempts: "Too many wrong passwords. Wait 15 minutes, or choose a new password to continue at once.",
+  too_many_emails: "A link was already requested for this address. Please look in your spam folder too, or try again later.",
+  too_many_requests: "Too many tries. Please wait a few minutes.",
+};
 
 /**
  * Asks the real server (server/src/http.ts). The access token stays in the memory of this page, so a reload
@@ -26,7 +32,7 @@ export function createServerApi(address: string, send: typeof fetch = (...input)
     // These two messages are written for programmers.
     if (reason === "invalid_input") throw new ApiError(reason, kind === "commands" ? CHECK_TEXTS : "This does not exist, or not any more.");
     if (reason === "internal") throw new ApiError(reason, "Something went wrong. Please try again.");
-    throw new ApiError(reason, message);
+    throw new ApiError(reason, LIMITS[reason] ?? message);
   };
   const query = (name: string) => (input: unknown) => call("queries", name, input);
   const command = (name: string) => (input: unknown) => call("commands", name, input);

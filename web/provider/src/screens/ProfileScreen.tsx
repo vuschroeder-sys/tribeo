@@ -33,6 +33,7 @@ export function ProfileScreen() {
   const closeDialog = () => { setDeleting(false); setPassword(""); setPasswordProblem(undefined); };
   const remove = async () => {
     if (!password) return refusePassword(message("problem.passwordMissing"));
+    setPasswordProblem(undefined);
     // Reading the data again afterwards is refused, since nobody is signed in any more.
     let isDone = false;
     const problem = await run(async (api) => { await api.deleteProvider({ password }); isDone = true; });

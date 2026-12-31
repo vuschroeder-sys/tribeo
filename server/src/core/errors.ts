@@ -1,4 +1,6 @@
 export type ErrorCode = "invalid_input" | "not_signed_in" | "not_allowed" | "not_found" | "conflict"
+  /** A limit is reached; see limits.ts. */
+  | "too_many"
   /** Something outside Tribeo does not answer. Trying again later may work. */
   | "unavailable";
 

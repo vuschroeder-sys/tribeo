@@ -79,7 +79,17 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - `getOpenQuestions` gives the dates to ask about: from the day after (German time), but not before the end, for 30 days. `answerAttendance` ends the question for good, also with `null` for "not now".
 - Stars come with a yes. Each person rates an Event once, however many of its dates they went to; later questions say `canRate: false`. This rule is the index `ratings_one_per_event` and `HAS_RATED` in `src/modules/attendance.ts`. Nobody rates their own Event.
 - The Provider Rating is a sum and a count of its own, so it stays when a User or an Event is deleted. It is shown from 3 ratings on (`MIN_RATINGS`).
-- Whoever watches the average closely can still work out the stars of a single new rating, though not who gave them.
+- Whoever watches the average closely can still work out the stars of a single new rating. When an Event had only one or two guests, the Provider then knows who gave them.
+- Somebody who deletes the User account and registers again can rate a recurring Event again at a later date. A Provider who does the same starts without a rating, and without Events and likes.
+
+## Limits
+
+- All numbers are in `src/core/limits.ts`: wrong passwords, emails and requests per address, Feed Requests, Data Exports, address lookups. Whoever reaches one gets status 429, the code `too_many` and a `reason` of its own.
+- They are counted in the database, so several copies of the server count together. Unknown email addresses count like known ones, so a limit tells nobody who is registered.
+- For up to a day the server knows how many Feed Requests an account has made, under a hash of its id. It keeps neither their words nor what was found.
+- What the AI may cost in a day is in `tribeo.settings`, in dollars, for Feed Requests and Pairing each. At the ceiling, a Feed Request is answered as if the AI could not be reached, and Pairing goes on the next day. One Pairing cycle that is already running finishes, so the ceiling can be passed by the cost of one Event.
+- For checks on this computer, `TRIBEO_LIMITS="emailsAMinute=1000,emailsAnHour=1000,emailsFromOnePlace=1000,signInsFromOnePlace=1000" npm run dev` raises single limits. The others keep their real numbers.
+- At half of it and at the end the server writes a line with `WARNING` to its log.
 
 ## Data Export
 
@@ -132,6 +142,8 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 
 ## Before real Users
 
+- Limits per internet address use the address of the connection. On Cloud Run that is Google's proxy, so everybody would share one limit: take the address the proxy reports instead, and never one that the client can write itself.
+- Send lines with `WARNING` in the server's log to a person, for example with an alert in Google Cloud. Nobody sees them otherwise.
 - A Search sends every fitting date of every Event. Over a year, in all categories and with 200 weekly Events, that was 2.6 MB, too heavy for a phone. Send about 20 dates per Event with the number of further ones, and all of them on the page of the Event.
 - Registering a confirmed address answers a little faster than an unknown one, because it skips the database. Measure with the real sign-in service whether that can be noticed from outside.
 - Admins sign in with a password alone. `SPEC.md` requires a second factor, a code from an authenticator app. No Admin may exist outside this computer before that works: until then, whoever can read an Admin's mailbox can also set a new password and take over.
@@ -144,22 +156,18 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Emails go out after the answer, so neither their duration nor a failure shows who is registered. But they wait only in memory, and each is given up after 10 seconds. Use a queue that survives a restart and does not depend on the finished request: on Cloud Run with request-based billing, access to the processor is ["disabled or severely limited"](https://cloud.google.com/run/docs/tips/general) once a request is answered, so emails could be delayed or lost.
 - Starting a Login takes slightly different work for known and unknown addresses. Do that after the answer as well.
 - The tokens for confirming and for a new password are in the web address, so request logs could contain working links. Keep it out of them.
-- There is no limit yet on emails per address and per sender, confirmation and new passwords alike, nor on sign-in attempts or on wrong passwords when one is asked for again.
-- There is no limit on Feed Requests per User either. Each one costs money.
 - Event images can be opened by anyone who knows their long random address. That is fine because every User may see them. Users' photos must stay in a storage only the core can read.
 - An address of a User's photo works for anyone who has it, for up to 30 minutes and only while both people are in the chat. Keep these addresses out of request logs.
 - Every copy of the server must get the same `photoSecret`. Without one, each start makes its own, and addresses made by another copy do not work.
 - On Cloud Run the server sleeps when unused, so nothing would delete old chats or find Pairs. Something outside, such as Cloud Scheduler, must start the jobs listed in `src/main.ts` every minute, through an entrance of its own that nobody else can use.
-- There is no limit on messages per User, on acceptances per User, or on uploads per Login over time. With 20,000 long messages a single Data Export is 43 MB and takes almost 400 MB of memory, so a few at once could stop a small server: limit the messages, or allow one export at a time per Login.
+- There is no limit on messages per User, on acceptances per User, or on uploads per Login over time. With 20,000 long messages a Data Export is 43 MB and takes almost 400 MB of memory for a moment, so choose the memory of the server accordingly. It makes one at a time.
 - The sign-in service will hold data of its own, such as the last sign-in and perhaps internet addresses. The Data Export does not contain them: find out what Supabase keeps, and name it in the notes or the privacy notice.
 - A Provider with a second Login could still accept their own Event and see who is in the chat.
-- Pairing asks the judge about the same two people at most once a day and Event, but there is no limit on what that may cost altogether.
 - Someone who opens small slow uploads again and again can still take the five places for large ones. A limit per Login over time must end that.
 - The questions put to the judge for Pairing are a proposal and have not been tried on Jev. The privacy notice must name the Pairing Profile as something it reads.
 - Memberships from the launch phase have no end. Before a price is switched on, they need one.
 - Tribeo's own programs show messages to nobody but the members of a chat, but whoever can read the database can read them. Give that access to as few people as possible, and to no Admin.
 - The database's own log must not contain messages. PostgreSQL writes a refused row in full, and with [`log_min_duration_statement`](https://www.postgresql.org/docs/current/runtime-config-logging.html) slow commands with their values. Set `log_error_verbosity = terse` and `log_parameter_max_length = 0`, and check that Supabase allows both; the first is the one that matters most. Backups contain the messages of the chats that existed at that time.
-- There is no limit on calls to the geocoder: publishing makes one, correcting a long series up to 110. Set one before a geocoder is used that costs money.
 - A long list of changed dates keeps one of the five upload places while the geocoder looks up its addresses. Before a real, slower geocoder is used, give the place back once such a request has been read, or limit the calls.
 - A picture that was reported is kept for Admins until six months after the Report is resolved. Some kinds of illegal pictures may not be kept at all: the lawyer has to say which, and what to do with them instead.
 - Images and photos that nothing uses can be left over, when the server stops in the middle of saving or the database does not answer. Delete them regularly.
@@ -170,6 +178,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - Supabase's public sign-up must be switched off, so that nobody can use it past the core.
 - The Supabase steps in `src/core/services.ts` have not been tried against a real project.
 - With Supabase, each new confirmation link ends the one before ([source](https://github.com/supabase/auth/blob/master/internal/models/one_time_token.go), `CreateOneTimeToken`), unlike in the local stand-in. A stranger who keeps registering an address could keep its owner from confirming it, so limit how often an address gets a new link.
+- `signInWithPassword` needs the email address, so `isPassword` has to look it up from the Login first.
 - To check when Supabase is connected: whether `generateLink` with the type "recovery" also gives a link to an address that is not confirmed yet (`startReset` promises none), whether each reset link ends the one before, too, whether `signOut` with the scope "global" also ends access tokens at once, and whether signing in with the old password at the moment of the reset leaves a session.
 - Supabase limits sign-ins only [per internet address](https://supabase.com/docs/guides/auth/rate-limits), and without a setting it sees only the address of this server, so all Users would share one limit. Switch on [forwarding](https://supabase.com/docs/guides/auth/rate-limits/ip-forwarding) and pass on the person's address as the proxy in front of the server reports it, never as the client claims it.
 - With Supabase, confirming and setting the password are two calls. If the second fails, the Login has a password nobody knows, until they ask for a new one with `requestPasswordReset`.

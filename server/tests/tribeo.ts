@@ -4,12 +4,16 @@ import pg from "pg";
 import { inject } from "vitest";
 import { migrate } from "../scripts/postgres.ts";
 import { createCore } from "../src/core/core.ts";
+import { LIMITS, type Limits } from "../src/core/limits.ts";
 import { createLocalServices } from "../src/local/services.ts";
 import { type Api, operations } from "../src/operations.ts";
 
 export const PASSWORD = "correct horse battery";
 /** The core's clock in tests. A Friday. */
 export const NOW = new Date("2027-01-01T09:00:00Z");
+
+/** Tests do many things at one moment. limits.test.ts uses the real numbers. */
+export const UNLIMITED = Object.fromEntries(Object.entries(LIMITS).map(([name, limit]) => [name, { ...limit, most: 1_000_000 }])) as unknown as Limits;
 
 export async function startTribeo() {
   const name = `test_${crypto.randomUUID().replaceAll("-", "")}`;
@@ -25,7 +29,7 @@ export async function startTribeo() {
   const local = await createLocalServices(databaseUrl, "http://test", (email) => emails.push(email));
   const pool = new pg.Pool({ connectionString: databaseUrl });
   const clock = { now: NOW };
-  const core = createCore({ operations, pool, services: local.services, publicUrl: "http://test", now: () => clock.now });
+  const core = createCore({ operations, pool, services: local.services, publicUrl: "http://test", now: () => clock.now, limits: UNLIMITED });
 
   await pool.query(`INSERT INTO tribeo.towns (name, region, latitude, longitude, population) VALUES
     ('Hamburg', 'Hamburg', 53.55, 10.0, 1900000), ('Norderstedt', 'Schleswig-Holstein', 53.70, 9.99, 80000),

@@ -79,7 +79,7 @@ const ALLOWED = new Set(["Europe/Berlin", "Enter", "Bearer ", "Brückstadt", "Be
 /** Reasons only Providers and Admins get, or that only a fault in the app could cause. */
 const NOT_FOR_USERS = new Set([
   "provider_account_required", "admin_required", "login_not_found", "already_resolved", "report_not_found", "occurrence_not_found", "in_the_past", "too_far_ahead", "too_long",
-  "capacity_below_taken", "image_missing", "moves_changed", "not_upcoming", "address_not_found", "image_not_found", "photo_changed", "unknown_operation", "invalid_json",
+  "capacity_below_taken", "image_missing", "moves_changed", "not_upcoming", "address_not_found", "image_not_found", "photo_changed", "unknown_operation", "invalid_json", "address_lookups_used_up",
 ]);
 
 /** Needs no browser. Returns one line for everything that is wrong, by the name of the check. */
@@ -103,7 +103,7 @@ export function checkTexts() {
 
   const server = join(app, "../server/src");
   const reasons = !existsSync(server) ? [] : readdirSync(server, { recursive: true }).filter((name) => name.endsWith(".ts"))
-    .flatMap((name) => [...readFileSync(join(server, name), "utf8").matchAll(/(?:new CoreError\(\s*"\w+",\s*|missing\()"(\w+)"/g)].map(([, reason]) => reason));
+    .flatMap((name) => [...readFileSync(join(server, name), "utf8").matchAll(/(?:new CoreError\(\s*"\w+",\s*|missing\(|\breason: )"(\w+)"/g)].map(([, reason]) => reason));
   const unnamed = [...new Set(reasons)].filter((reason) => !NOT_FOR_USERS.has(reason) && !texts.en.has(`refusal.${reason}`));
 
   return [

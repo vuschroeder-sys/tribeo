@@ -389,8 +389,9 @@ const eventNotFound = () => new CoreError("not_found", "event_not_found", "This 
 
 interface Place { address: string | null; townName: string; latitude: number; longitude: number }
 
-async function findPlace({ transaction, services }: Context<"provider">, location: Change["location"]): Promise<Place> {
+async function findPlace({ transaction, services, counter, providerId }: Context<"provider">, location: Change["location"]): Promise<Place> {
   if ("address" in location) {
+    await counter.use("addressLookups", providerId);
     const found = await services.geocoder.geocode(location.address);
     if (!found) throw new CoreError("not_found", "address_not_found", "This address was not found.");
     return { address: location.address, ...found };

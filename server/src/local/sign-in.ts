@@ -110,7 +110,7 @@ export class LocalSignIn implements SignInService {
        SELECT login_id FROM changed`,
       [digest(resetToken), await hashPassword(password)],
     );
-    return rows.length === 1;
+    return (rows[0]?.login_id as string | undefined) ?? null;
   }
 
   async signIn(email: string, password: string): Promise<Session | null> {

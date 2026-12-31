@@ -35,11 +35,11 @@ export interface SignInService {
    */
   startReset(email: string): Promise<{ loginId: string; resetToken: string } | null>;
   /**
-   * Sets a new password and ends all sessions and all other reset links of the Login. False when the token is
-   * unknown, expired or used. With Supabase verifyOtp({ type: "recovery", token_hash }), then
+   * Sets a new password and ends all sessions and all other reset links of the Login. Returns the Login, or null
+   * when the token is unknown, expired or used. With Supabase verifyOtp({ type: "recovery", token_hash }), then
    * admin.updateUserById({ password }) and admin.signOut with the scope "global".
    */
-  reset(resetToken: string, password: string): Promise<boolean>;
+  reset(resetToken: string, password: string): Promise<string | null>;
   /** Null when the address is unknown or not confirmed, or the password is wrong. Never says which. */
   signIn(email: string, password: string): Promise<Session | null>;
   /**

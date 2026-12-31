@@ -1,6 +1,7 @@
 // Everything Tribeo holds about one User, as one file.
 import type { ClientBase } from "pg";
 import { query } from "../core/operation.ts";
+import { withTimeLimit } from "../core/time-limit.ts";
 import { type InterfaceLanguage, textsIn } from "../texts/index.ts";
 import { PasswordAgain, requirePassword } from "./accounts.ts";
 import { type DatingSection, type PairingProfile, readDatingSection, readPairingProfile } from "./pairing-profile.ts";
@@ -117,6 +118,16 @@ async function readAll(db: ClientBase, userId: string, loginId: string) {
   };
 }
 
+/** How long one may keep the others waiting. */
+const LONGEST_MS = 30_000;
+let before: Promise<unknown> = Promise.resolve();
+/** Someone with very many messages needs hundreds of megabytes for a moment, so this server makes one file at a time. */
+function oneAfterAnother<T>(make: () => Promise<T>): Promise<T> {
+  const mine = before.then(() => withTimeLimit(make, LONGEST_MS));
+  before = mine.catch(() => {});
+  return mine;
+}
+
 /**
  * The Data Export. The app saves the answer as a file. What concerns other people is left out: Reports about the User,
  * what others wrote, and Blocks of others with the messages withheld through them. The notes say so in every file alike,
@@ -125,22 +136,26 @@ async function readAll(db: ClientBase, userId: string, loginId: string) {
 export const exportMyData = query({
   access: "user",
   input: PasswordAgain,
-  async run({ transaction, services, userId, loginId, now }, { password }): Promise<DataExport> {
-    await requirePassword(services, loginId, password);
-    const read = () => transaction((db) => readAll(db, userId, loginId));
-    let found = await read();
-    let image = found.photoPath ? await services.photos.read(found.photoPath) : null;
-    if (found.photoPath && !image) { // replaced in between
-      found = await read();
-      image = found.photoPath ? await services.photos.read(found.photoPath) : null;
-    }
-    const { photoPath: _, interfaceLanguage, loginCreatedAt, ...rest } = found;
-    const email = (await services.signIn.emailsOf([loginId])).get(loginId) ?? null;
-    const texts = textsIn(interfaceLanguage);
-    // Through JSON once, so that times are text here too.
-    return JSON.parse(JSON.stringify({
-      madeAt: now, notes: [...texts.exportNotes, ...(found.photoPath && !image ? [texts.exportPhotoMissing] : [])], login: { email, interfaceLanguage, createdAt: loginCreatedAt },
-      photo: image && { type: image.type, data: Buffer.from(image.bytes).toString("base64") }, ...rest,
-    }));
+  async run(context, { password }): Promise<DataExport> {
+    const { transaction, services, userId, loginId, now, counter } = context;
+    await requirePassword(context, password);
+    await counter.use("dataExports", userId);
+    return oneAfterAnother(async () => {
+      const read = () => transaction((db) => readAll(db, userId, loginId));
+      let found = await read();
+      let image = found.photoPath ? await services.photos.read(found.photoPath) : null;
+      if (found.photoPath && !image) { // replaced in between
+        found = await read();
+        image = found.photoPath ? await services.photos.read(found.photoPath) : null;
+      }
+      const { photoPath: _, interfaceLanguage, loginCreatedAt, ...rest } = found;
+      const email = (await services.signIn.emailsOf([loginId])).get(loginId) ?? null;
+      const texts = textsIn(interfaceLanguage);
+      // Through JSON once, so that times are text here too.
+      return JSON.parse(JSON.stringify({
+        madeAt: now, notes: [...texts.exportNotes, ...(found.photoPath && !image ? [texts.exportPhotoMissing] : [])], login: { email, interfaceLanguage, createdAt: loginCreatedAt },
+        photo: image && { type: image.type, data: Buffer.from(image.bytes).toString("base64") }, ...rest,
+      }));
+    });
   },
 });

@@ -57,6 +57,30 @@ test("an Event through the night is asked about once it is over", async () => {
   expect(await asked(ann)).toHaveLength(1);
 });
 
+test("an Event just after midnight belongs to its day in Germany", async () => {
+  const { occurrenceId } = await tribeo.event({ startsAt: "2027-01-10T23:30:00Z", endsAt: "2027-01-11T01:00:00Z" }); // 00:30 to 02:00 on the 11th
+  const [ann] = await guests(occurrenceId, 1) as [string];
+  at("2027-01-11T22:59:59Z");
+  expect(await asked(ann)).toEqual([]);
+  at("2027-01-11T23:00:00Z");
+  expect(await asked(ann)).toHaveLength(1);
+});
+
+test("a rating while the Provider is being deleted waits its turn instead of getting stuck", async () => {
+  const bar = await tribeo.provider("Bar");
+  const { occurrenceId } = await tribeo.event({}, bar);
+  const [ann] = await guests(occurrenceId, 1) as [string];
+  at(NEXT_DAY);
+  // The deletion pauses once it holds the Provider's row and before it deletes the dates.
+  await tribeo.pool.query(`CREATE FUNCTION tribeo.pause() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.4); RETURN OLD; END $$`);
+  await tribeo.pool.query("CREATE TRIGGER a_pause AFTER DELETE ON tribeo.providers FOR EACH ROW EXECUTE FUNCTION tribeo.pause()");
+  const gone = run("deleteProvider", { password: PASSWORD }, bar.token);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  const rated = answer(ann, occurrenceId, true, 5).then(() => "saved", (error) => error.reason ?? error.message);
+  expect(await gone).toEqual({});
+  expect(await rated).toBe("not_accepted");
+});
+
 test("nobody is asked about a date that was cancelled, deleted or given up", async () => {
   const bar = await tribeo.provider("Bar");
   const [cancelled, deleted, left] = [await tribeo.event({}, bar), await tribeo.event({}, bar), await tribeo.event({}, bar)];

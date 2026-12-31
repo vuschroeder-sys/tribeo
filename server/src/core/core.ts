@@ -3,6 +3,7 @@ import type { ClientBase, Pool } from "pg";
 import { z } from "zod";
 import { JudgeError, type Provenance } from "../matching/judge.ts";
 import { CoreError, describeError } from "./errors.ts";
+import { Counter, inDollars, LIMITS, type Limits, placeOf } from "./limits.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { ACCESS, type Access, type Context, type Operation } from "./operation.ts";
 import { PhotoLinks } from "./photo-links.ts";
@@ -13,9 +14,11 @@ type Operations = Record<string, Operation<any, any, any>>;
 export type InputOf<O> = O extends Operation<any, infer I, any> ? z.input<I> : never;
 export type OutputOf<O> = O extends Operation<any, any, infer R> ? R : never;
 
+/** Where a request came from: the internet address of the person, not of a proxy. */
+export interface From { address: string | undefined }
 export interface Core<Ops extends Operations> {
   operations: Ops;
-  run<N extends keyof Ops & string>(name: N, input: InputOf<Ops[N]>, accessToken?: string): Promise<OutputOf<Ops[N]>>;
+  run<N extends keyof Ops & string>(name: N, input: InputOf<Ops[N]>, accessToken?: string, from?: From): Promise<OutputOf<Ops[N]>>;
   /** Runs what is declared for the "schedule". Only for the program itself: never pass on a name from outside. */
   runScheduled<N extends keyof Ops & string>(name: N): Promise<OutputOf<Ops[N]>>;
   /** Whose access token it is, if they may use this command or query. For deciding before a large input is read. */
@@ -35,10 +38,14 @@ export function createCore<Ops extends Operations>(options: {
   emailTimeoutMs?: number;
   /** Signs the addresses of photos. Copies of the server that work side by side need the same one. */
   photoSecret?: Uint8Array;
+  /** Other numbers, for tests. */
+  limits?: Limits;
 }): Core<Ops> {
   const {
     operations, pool, services, publicUrl, now = () => new Date(), emailTimeoutMs = 10_000, photoSecret = randomBytes(32),
+    limits = LIMITS,
   } = options;
+  const counter = new Counter(pool, limits, now);
   const photoLinks = new PhotoLinks(photoSecret, publicUrl);
   for (const [name, operation] of Object.entries(operations)) {
     if (!ACCESS.includes(operation.access)) throw new Error(`"${name}" does not declare who may use it.`);
@@ -68,9 +75,9 @@ export function createCore<Ops extends Operations>(options: {
       await check(pool);
       return { loginId };
     },
-    async run(name, input, accessToken) {
+    async run(name, input, accessToken, from) {
       // Access comes first: someone without permission learns nothing about the input either.
-      return perform(await accessTo(name, accessToken), input);
+      return perform(await accessTo(name, accessToken), input, from);
     },
     async runScheduled(name) {
       const operation = operations[name];
@@ -79,13 +86,14 @@ export function createCore<Ops extends Operations>(options: {
     },
   };
 
-  async function perform({ operation, check }: Pick<Awaited<ReturnType<typeof accessTo>>, "operation" | "check">, input: unknown) {
+  async function perform({ operation, check }: Pick<Awaited<ReturnType<typeof accessTo>>, "operation" | "check">, input: unknown, from?: From) {
     const caller = await check(pool);
     const parsed = parse(operation.input, input);
 
     const emails: EmailToCome[] = [];
     const context = {
-      ...caller, now: now(), timeNow: now, services, publicUrl, photoLinks, recordAiCall,
+      ...caller, now: now(), timeNow: now, services, publicUrl, photoLinks, recordAiCall, aiMayWork, counter,
+      place: from?.address ? placeOf(from.address) : null,
       sendEmail: (email: EmailToCome) => emails.push(email),
       transaction: <T>(action: (db: ClientBase) => Promise<T>) =>
         // A query sees one moment of the database, however often it reads: what is deleted meanwhile leaves no gap in a page.
@@ -128,6 +136,28 @@ export function createCore<Ops extends Operations>(options: {
     }
   }
 
+  async function aiMayWork(purpose: "feed_request" | "pairing") {
+    const { rows: [today] } = await pool.query<{ ceiling: string; tokens: string | null }>(
+      `SELECT ${purpose}_dollars_per_day AS ceiling, (SELECT input_tokens FROM tribeo.ai_days WHERE day = ${AI_DAY} AND purpose = $2) AS tokens
+       FROM tribeo.settings`, [now(), purpose]);
+    return inDollars(Number(today!.tokens)) < Number(today!.ceiling);
+  }
+
+  /** Tells us when half of a day's money for the AI is spent, and when all of it is. */
+  async function addToAiDay(purpose: string, tokens: number) {
+    const { rows: [today] } = await pool.query<{ total: string; ceiling: string }>(
+      `INSERT INTO tribeo.ai_days AS d (day, purpose, input_tokens) VALUES (${AI_DAY}, $2, $3)
+       ON CONFLICT (day, purpose) DO UPDATE SET input_tokens = d.input_tokens + excluded.input_tokens
+       RETURNING input_tokens AS total, (SELECT ${purpose === "pairing" ? "pairing" : "feed_request"}_dollars_per_day FROM tribeo.settings) AS ceiling`,
+      [now(), purpose, tokens]);
+    const [total, ceiling] = [Number(today!.total), Number(today!.ceiling)];
+    for (const [share, words] of [[1, "all"], [0.5, "half"]] as const) {
+      if (inDollars(total) < ceiling * share || inDollars(total - tokens) >= ceiling * share) continue;
+      console.error(`WARNING: ${words} of the $${ceiling} a day for the AI is spent (${purpose}).`);
+      break;
+    }
+  }
+
   async function recordAiCall(purpose: string, result: Provenance | JudgeError) {
     const failure = result instanceof JudgeError ? result.reason : null;
     const call = result instanceof JudgeError ? result.call : result;
@@ -136,12 +166,16 @@ export function createCore<Ops extends Operations>(options: {
         "INSERT INTO tribeo.ai_calls (purpose, model, input_tokens, called_at, failure) VALUES ($1, $2, $3, $4, $5)",
         [purpose, call?.model ?? null, call?.inputTokens ?? null, call?.judgedAt ?? now(), failure],
       );
+      if (call?.inputTokens) await addToAiDay(purpose, call.inputTokens);
     } catch (error) {
       // The answer is there and paid for: a gap in the cost list is no reason to withhold it.
       console.error("An AI call could not be recorded:", describeError(error));
     }
   }
 }
+
+/** SQL: the day an AI call at time $1 counts for. */
+const AI_DAY = "($1::timestamptz AT TIME ZONE 'Europe/Berlin')::date";
 
 type Queryable = Pick<ClientBase, "query">;
 

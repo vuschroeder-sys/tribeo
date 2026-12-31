@@ -1,6 +1,7 @@
 import type { ClientBase } from "pg";
 import type { z } from "zod";
 import type { JudgeError, Provenance } from "../matching/judge.ts";
+import type { Counter } from "./limits.ts";
 import type { PhotoLinks } from "./photo-links.ts";
 import type { EmailToCome, Services } from "./services.ts";
 
@@ -45,6 +46,12 @@ export type Context<A extends Access> = Caller[A] & {
    * failure, never the text or who asked. Queries may use it too.
    */
   recordAiCall(purpose: "feed_request" | "pairing", result: Provenance | JudgeError): Promise<void>;
+  /** Has the AI not yet reached what it may cost today for this? Ask before calling it. */
+  aiMayWork(purpose: "feed_request" | "pairing"): Promise<boolean>;
+  /** Refuses what somebody does too often; see limits.ts. Counts at once, whatever becomes of the operation. */
+  counter: Counter;
+  /** The internet address the request came from, shortened to one connection. null: not from outside. */
+  place: string | null;
   /** Makes and checks the addresses of Users' photos. Make one only for someone who may see the photo. */
   photoLinks: PhotoLinks;
   /** Where the links in emails lead to. */

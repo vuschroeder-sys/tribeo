@@ -1,8 +1,8 @@
 import type { ClientBase } from "pg";
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
-import { command, query } from "../core/operation.ts";
-import type { Services } from "../core/services.ts";
+import type { Counter } from "../core/limits.ts";
+import { command, type Context, query } from "../core/operation.ts";
 import { INTERFACE_LANGUAGES, type InterfaceLanguage, textsIn } from "../texts/index.ts";
 import { eraseLogin, eraseProvider, eraseUser } from "./deletion.ts";
 import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_KM, text, RATING, type Rating } from "./values.ts";
@@ -16,7 +16,8 @@ import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_
 export const registerLogin = command({
   access: "anyone",
   input: z.strictObject({ email, interfaceLanguage: z.enum(INTERFACE_LANGUAGES).default("en") }),
-  async run({ transaction, services, publicUrl, sendEmail }, { interfaceLanguage, ...input }): Promise<{}> {
+  async run({ transaction, services, publicUrl, sendEmail, counter, place }, { interfaceLanguage, ...input }): Promise<{}> {
+    await countEmail(counter, input.email, place);
     const started = await services.signIn.signUp(input.email);
     const texts = textsIn(interfaceLanguage);
     if (started === "taken") {
@@ -53,7 +54,8 @@ export const confirmEmail = command({
 export const requestPasswordReset = command({
   access: "anyone",
   input: z.strictObject({ email }),
-  async run({ transaction, services, publicUrl, sendEmail }, input): Promise<{}> {
+  async run({ transaction, services, publicUrl, sendEmail, counter, place }, input): Promise<{}> {
+    await countEmail(counter, input.email, place);
     sendEmail(async () => {
       const started = await services.signIn.startReset(input.email);
       if (!started) return null;
@@ -71,10 +73,14 @@ export const requestPasswordReset = command({
 export const resetPassword = command({
   access: "anyone",
   input: z.strictObject({ token: z.string().min(1).max(500), password: z.string().min(8).max(200) }),
-  async run({ services }, { token, password }): Promise<{}> {
-    if (!(await services.signIn.reset(token, password))) {
+  async run({ services, counter }, { token, password }): Promise<{}> {
+    const loginId = await services.signIn.reset(token, password);
+    if (!loginId) {
       throw new CoreError("not_found", "link_not_valid", "This link is no longer valid. Please ask for a new one.");
     }
+    // Whoever was locked out by wrong attempts can sign in at once.
+    const address = (await services.signIn.emailsOf([loginId])).get(loginId);
+    if (address) await counter.startOver("wrongPasswords", address);
     return {};
   },
 });
@@ -82,7 +88,10 @@ export const resetPassword = command({
 export const signIn = command({
   access: "anyone",
   input: z.strictObject({ email, password: z.string().min(1).max(200) }),
-  async run({ transaction, services }, input): Promise<{ accessToken: string; expiresAt: string; interfaceLanguage: InterfaceLanguage }> {
+  async run({ transaction, services, counter, place }, input): Promise<{ accessToken: string; expiresAt: string; interfaceLanguage: InterfaceLanguage }> {
+    if (place) await counter.use("signInsFromOnePlace", place);
+    // Before the password is looked at, so that many at once do not get past.
+    await counter.use("wrongPasswords", input.email);
     const session = await services.signIn.signIn(input.email, input.password);
     const known = session && await transaction(async (db) =>
       (await db.query<{ language: InterfaceLanguage }>("SELECT interface_language AS language FROM tribeo.logins WHERE id = $1", [session.loginId])).rows[0]);
@@ -91,6 +100,7 @@ export const signIn = command({
       throw new CoreError("not_signed_in", "wrong_credentials",
         "Email address or password is wrong, or the address is not confirmed yet.");
     }
+    await counter.startOver("wrongPasswords", input.email);
     return { accessToken: session.accessToken, expiresAt: session.expiresAt.toISOString(), interfaceLanguage: known.language };
   },
 });
@@ -200,12 +210,23 @@ export const updateProvider = command({
   }),
 });
 
+/** Before an email with a link goes to an address that anybody can type in. */
+async function countEmail(counter: Counter, address: string, place: string | null) {
+  if (place) await counter.use("emailsFromOnePlace", place);
+  await counter.use("emailsAMinute", address);
+  await counter.use("emailsAnHour", address);
+}
+
 /** Asked for again before what cannot be undone or shows everything at once, because anybody holding an unlocked phone could do it otherwise. */
 export const PasswordAgain = z.strictObject({ password: z.string().min(1).max(200) });
-export async function requirePassword({ signIn }: Pick<Services, "signIn">, loginId: string, password: string) {
+export async function requirePassword({ services: { signIn }, counter, loginId }: Pick<Context<"login">, "services" | "counter" | "loginId">, password: string) {
+  // The same count as at sign-in. A Login the sign-in service no longer knows has no right password either.
+  const address = (await signIn.emailsOf([loginId])).get(loginId) ?? loginId;
+  await counter.use("wrongPasswords", address);
   if (!(await signIn.isPassword(loginId, password))) {
     throw new CoreError("not_allowed", "wrong_password", "This is not the password of your Login.");
   }
+  await counter.startOver("wrongPasswords", address);
 }
 
 /**
@@ -216,8 +237,9 @@ export const deleteProvider = command({
   access: "provider",
   alone: true,
   input: PasswordAgain,
-  async run({ transaction, services, loginId, now }, { password }): Promise<{}> {
-    await requirePassword(services, loginId, password);
+  async run(context, { password }): Promise<{}> {
+    const { transaction, loginId, now } = context;
+    await requirePassword(context, password);
     return transaction(async (db) => {
       // Waits for whatever else this Login is doing.
       await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR UPDATE", [loginId]);
@@ -233,8 +255,9 @@ export const deleteUser = command({
   access: "user",
   alone: true,
   input: PasswordAgain,
-  async run({ transaction, services, loginId, now }, { password }): Promise<{}> {
-    await requirePassword(services, loginId, password);
+  async run(context, { password }): Promise<{}> {
+    const { transaction, loginId, now } = context;
+    await requirePassword(context, password);
     return transaction(async (db) => {
       await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR UPDATE", [loginId]); // waits for whatever else this Login is doing
       await eraseUser(db, loginId, now);

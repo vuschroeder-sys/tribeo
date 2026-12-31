@@ -206,19 +206,23 @@ test("of more than 50 Events those of Liked Providers and then the soonest are j
   expect(feeds[0]!.events).toHaveLength(50);
 });
 
-test("only the model, the time and the tokens are kept, never the text, the verdicts or the User", async () => {
+test("only the model, the time, the tokens and how many are kept, never the text, the verdicts or the User", async () => {
   const log = (["log", "warn", "error"] as const).map((level) => vi.spyOn(console, level).mockImplementation(() => {}));
   await tribeo.event();
   const token = await tribeo.user();
   const contents = async () => {
     const { rows } = await tribeo.pool.query(
       `SELECT table_schema || '.' || table_name AS name FROM information_schema.tables
-       WHERE table_schema IN ('tribeo', 'local_stand_in') AND table_name <> 'ai_calls' ORDER BY 1`);
+       WHERE table_schema IN ('tribeo', 'local_stand_in') AND table_name NOT IN ('ai_calls', 'ai_days', 'limit_uses') ORDER BY 1`);
     return JSON.stringify(await Promise.all(rows.map(async ({ name }) => (await tribeo.pool.query(`SELECT * FROM ${name}`)).rows)));
   };
   const before = await contents();
   await withJudge().core.run("judgeFeedRequest", REQUEST, token);
   expect(await contents()).toBe(before);
+  // How many there were lately, under a hash of the account, and what they cost altogether that day.
+  expect((await tribeo.pool.query("SELECT * FROM tribeo.limit_uses WHERE name = 'feedRequests'")).rows)
+    .toEqual([{ name: "feedRequests", who: expect.stringMatching(/^[0-9a-f]{64}$/), uses: 1, ends_at: expect.any(Date) }]);
+  expect((await tribeo.pool.query("SELECT purpose, input_tokens FROM tribeo.ai_days")).rows).toEqual([{ purpose: "feed_request", input_tokens: "1234" }]);
   expect((await tribeo.pool.query("SELECT * FROM tribeo.ai_calls")).rows).toEqual([
     { id: "1", purpose: "feed_request", model: "test-1", input_tokens: 1234, called_at: JUDGED_AT, failure: null },
   ]);

@@ -63,10 +63,12 @@ test("a User deletes the account: nothing about the person is left anywhere, the
 
 test("the password is asked for again, and a wrong one changes nothing", async () => {
   const { kim, provider } = await full();
-  const before = JSON.stringify([...await everything()]);
+  // Only the attempts themselves are counted.
+  const everythingElse = async () => JSON.stringify([...await everything()].filter(([name]) => name !== "tribeo.limit_uses"));
+  const before = await everythingElse();
   await expect(leave(kim.token, "not the password")).rejects.toMatchObject({ code: "not_allowed", reason: "wrong_password" });
   await expect(run("deleteProvider", { password: "not the password" }, provider.token)).rejects.toMatchObject({ reason: "wrong_password" });
-  expect(JSON.stringify([...await everything()])).toBe(before); // nor does asking leave a session behind
+  expect(await everythingElse()).toBe(before); // nor does asking leave a session behind
   await expect(tribeo.core.run("deleteUser", {} as never, kim.token)).rejects.toMatchObject({ code: "invalid_input" });
   // Somebody else's password is a wrong one too.
   const bo = tribeo.newAddress();

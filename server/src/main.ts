@@ -5,6 +5,7 @@ import { createCore } from "./core/core.ts";
 import { describeError } from "./core/errors.ts";
 import { createHttpServer } from "./http.ts";
 import { DEVELOPMENT_DATABASE_URL } from "./local/development-database.ts";
+import { localLimits } from "./local/limits.ts";
 import { createLocalServices, printEmail } from "./local/services.ts";
 import { operations } from "./operations.ts";
 
@@ -16,7 +17,7 @@ const pool = new pg.Pool({ connectionString: databaseUrl });
 // A connection lost while idle must not take the server down; the next request opens a new one.
 pool.on("error", (error) => console.error("Database connection lost:", error.message));
 
-const core = createCore({ operations, pool, services: local.services, publicUrl });
+const core = createCore({ operations, pool, services: local.services, publicUrl, limits: localLimits(process.env.TRIBEO_LIMITS, databaseUrl) });
 // "localhost" only: other devices in the network cannot reach it.
 const server = createHttpServer(core, local.images).listen(port, "localhost", () => {
   console.log(`Tribeo server ready: ${publicUrl}\nEmails are printed here. Feed Requests are judged by ${

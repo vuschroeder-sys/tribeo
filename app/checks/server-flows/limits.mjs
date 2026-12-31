@@ -2,7 +2,7 @@ import { GOING_OUT } from "../categories.mjs";
 import { sayIn } from "../texts.mjs";
 import { lookAt } from "../tour.mjs";
 
-// The refusals are made up in the page: reaching the real limits would lock out the other flows.
+// The refusals are made up in the page, so that every one can be looked at quickly. limits-reached.mjs reaches real ones.
 export const edits = [["response = await fetch(`${serverUrl}/${kind}/${name}`",
   'response = window.refused?.[name] ? new Response(JSON.stringify({ error: { code: "too_many", reason: window.refused[name] } }), { status: 429 }) : await fetch(`${serverUrl}/${kind}/${name}`']];
 

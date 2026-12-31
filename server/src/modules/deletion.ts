@@ -183,6 +183,7 @@ export const deleteOldRecords = command({
   access: "schedule",
   input: z.strictObject({}),
   run: ({ transaction, now }): Promise<{}> => transaction(async (db) => {
+    await db.query("DELETE FROM tribeo.limit_uses WHERE ends_at <= $1", [now]);
     await oneAtATime(db);
     const { rows: gone } = await db.query(
       `DELETE FROM tribeo.reports WHERE ${keptUntil("resolved_at")} <= $1 RETURNING kept_image_path AS path`, [now]);

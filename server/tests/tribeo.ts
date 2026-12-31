@@ -13,7 +13,7 @@ export const PASSWORD = "correct horse battery";
 export const NOW = new Date("2027-01-01T09:00:00Z");
 
 /** Tests do many things at one moment. limits.test.ts uses the real numbers. */
-export const UNLIMITED = Object.fromEntries(Object.entries(LIMITS).map(([name, limit]) => [name, { ...limit, most: 1_000_000 }])) as unknown as Limits;
+export const UNLIMITED = Object.fromEntries(Object.entries(LIMITS).map(([name, limit]) => [name, { ...limit, most: 1_000_000_000 }])) as unknown as Limits;
 
 export async function startTribeo() {
   const name = `test_${crypto.randomUUID().replaceAll("-", "")}`;

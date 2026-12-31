@@ -21,9 +21,13 @@ export interface FeedRequest {
   clear: () => void;
 }
 
+/** Reasons to say more than that the AI cannot be reached: 20 in a day, or what the AI may cost for one User. */
+const LIMITS = ["feed_requests_used_up", "ai_budget_used_up"] as const;
+type Limit = (typeof LIMITS)[number];
+
 /** A text on its way to the AI or back from it, for one Search. */
 type Judged = { text: string; search: string } & (
-  { state: "waiting" } | { state: "failed"; isUsedUp: boolean } | { state: "done"; fitting: Fitting; judgedBy: JudgedFeeds["judgedBy"]; moreCandidates: boolean });
+  { state: "waiting" } | { state: "failed"; limit: Limit | undefined } | { state: "done"; fitting: Fitting; judgedBy: JudgedFeeds["judgedBy"]; moreCandidates: boolean });
 
 /**
  * The Feed Request. It lives in memory only, and stays while the User changes dates or categories: once sent,
@@ -52,7 +56,7 @@ export function useFeedRequest({ from, to, categories, isOpen }: {
       const fitting = Object.fromEntries(feeds.map(({ category, events }) => [category, events.map(({ occurrenceId, moreDates = [] }) => [occurrenceId, ...moreDates.map((date) => date.occurrenceId)])]));
       finish({ state: "done", text, search, fitting, judgedBy, moreCandidates });
     } catch (error) {
-      finish({ state: "failed", text, search, isUsedUp: error instanceof ApiError && error.reason === "feed_requests_used_up" });
+      finish({ state: "failed", text, search, limit: LIMITS.find((reason) => error instanceof ApiError && error.reason === reason) });
     }
   };
 
@@ -73,7 +77,7 @@ export function useFeedRequest({ from, to, categories, isOpen }: {
     },
     answer: current?.state === "done" ? current : null,
     isWaiting: isDue || current?.state === "waiting",
-    problem: current?.state === "failed" ? t(current.isUsedUp ? "refusal.feed_requests_used_up" : "request.failed") : null,
+    problem: current?.state === "failed" ? t(current.limit ? `refusal.${current.limit}` : "request.failed") : null,
     send: (text) => {
       const trimmed = text.trim();
       if (!trimmed) return;

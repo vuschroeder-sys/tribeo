@@ -64,6 +64,11 @@ export default async (page) => {
       await tap(say("request.send"));
       await check("no more Feed Requests: said so, and all Events are there", async () => await says("refusal.feed_requests_used_up") && !await says("request.failed") && (await titles()).length > 0);
       await look("limit feed request");
+      await refuse({ judgeFeedRequest: "ai_budget_used_up" });
+      await write(say("request.title"), "Konzert");
+      await tap(say("request.send"));
+      await check("the AI takes a break: said so, and all Events are there", async () => await says("refusal.ai_budget_used_up") && (await titles()).length > 0);
+      await look("limit ai budget");
     }
     await tap(say("tabs.you"));
     await tap(say("you.signOut"));

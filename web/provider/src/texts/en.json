@@ -15,7 +15,7 @@
     "notFoundTitle": "Page not found",
     "notFound": "This page does not exist, or not any more."
   },
-  "menu": { "events": "Events", "rating": "Rating", "decisions": "Decisions", "profile": "Profile" },
+  "menu": { "events": "Events", "decisions": "Decisions", "profile": "Profile" },
   "date": {
     "when": "{{day}}, {{from}} – {{to}}",
     "whenOverDays": "{{day}}, {{from}} – {{lastDay}}, {{to}}",
@@ -200,6 +200,10 @@
     "free": "Posting is free during the launch phase.",
     "deletedEvent": "Tribeo deleted “{{title}}”. <why>Read why</why>",
     "deletedDate": "Tribeo deleted the date {{day}} of “{{title}}”. <why>Read why</why>",
+    "likeYou_one": "<strong>{{count}}</strong> User likes you",
+    "likeYou_other": "<strong>{{count}}</strong> Users like you",
+    "noLikes": "No likes yet",
+    "likesHint": "Everyone can see this number. Whoever likes you finds your Events at the top of their lists, and your upcoming ones among the Events they like.",
     "upcoming": "Coming up",
     "nothing": "Nothing is planned at the moment.",
     "past": "Past and cancelled",
@@ -212,6 +216,7 @@
     "withGuests": "with Guests",
     "ofPlaces": "of {{capacity}}, with Guests",
     "liked": "liked",
+    "allDates": "all dates",
     "firstTitle": "Your first Event",
     "firstLead": "Welcome, {{name}}. Tell people what is happening at your place, and those nearby who are looking for just that will find it.",
     "first1": "<strong>Describe it in five short steps.</strong> You see at once how it looks in the app.",
@@ -220,6 +225,7 @@
   },
   "event": {
     "numbersHint": "These numbers are all we show about Users, never who they are.",
+    "likedOnce": "A User likes the Event once, however many dates it has.",
     "edit": "Edit texts and details",
     "change": "Change time or place",
     "changeAll": "Change time or place of all dates",
@@ -384,18 +390,6 @@
     "moved": "The new time and place are published. Everyone has to accept again.",
     "corrected": "Your changes are saved. Nobody has to accept again."
   },
-  "rating": {
-    "title": "How Users see you",
-    "lead": "Both numbers are public and help people decide whether to come.",
-    "rating": "Provider Rating",
-    "ofStars": "of 5 stars",
-    "average_one": "The average of {{count}} rating",
-    "average_other": "The average of {{count}} ratings",
-    "none": "Not enough ratings yet",
-    "ratingHint": "Only Users who went to one of your Events can rate it. They give stars, no text. The average appears from {{min}} ratings on, and new ratings are added in groups of three, so that nobody can tell who gave which stars.",
-    "likes": "Users who like you",
-    "likesHint": "Your Events come first in their lists, and your upcoming Events appear among the ones they like."
-  },
   "decisions": {
     "title": "Decisions by Tribeo",
     "lead": "When Tribeo deletes one of your Events or a single date, you find the Statement of Reasons here.",
@@ -415,7 +409,7 @@
     "save": "Save",
     "saved": "Your profile is saved.",
     "deleteTitle": "Delete the account",
-    "deleteText": "Your profile, your Events and your Provider Rating disappear. If you also use the Tribeo app, your User account there stays. If not, your Login is deleted too.",
+    "deleteText": "Your profile, your Events and your likes disappear. If you also use the Tribeo app, your User account there stays. If not, your Login is deleted too.",
     "delete": "Delete Provider account",
     "ask": "Delete your Provider account?",
     "forGood": "Delete for good",
@@ -427,7 +421,7 @@
     "cancels_other": "{{count}} upcoming dates will be cancelled.",
     "cancelsAndTells_one": "{{count}} upcoming date will be cancelled, and everyone who accepted is told.",
     "cancelsAndTells_other": "{{count}} upcoming dates will be cancelled, and everyone who accepted is told.",
-    "lost": "Your rating and your likes are lost, also if you register again.",
+    "lost": "Your likes are lost, also if you register again.",
     "deleted": "Your Provider account is deleted."
   },
   "preview": {

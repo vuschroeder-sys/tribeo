@@ -38,7 +38,7 @@ test("a Provider reads and changes the account, and Users see the new name", asy
   await run("likeProvider", { providerId: owner.providerId }, user);
   const details = { name: "Neue Bar", address: "Weg 2", category: "Club", contactEmail: "neu@test.example", contactPhone: "040 1", website: "https://bar.example/" };
   await run("updateProvider", details);
-  expect(await run("getMyProvider", {})).toEqual({ providerId: owner.providerId, ...details, likeCount: 1, rating: null });
+  expect(await run("getMyProvider", {})).toEqual({ providerId: owner.providerId, ...details, likeCount: 1 });
   await tribeo.event({}, owner);
   const { feeds } = await run("search", { from: "2027-01-10", to: "2027-01-10", categories: ["going_out_social"] }, user);
   expect(feeds[0]!.events[0]!.provider.name).toBe("Neue Bar");

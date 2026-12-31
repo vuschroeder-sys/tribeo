@@ -172,7 +172,6 @@ function Content({ event, entry, going, isBlocked, onChange, onOverlay, onOpenCh
           <View style={styles.provider}>
             <View style={{ flex: 1 }}>
               <T as="strong" style={onOrange}>{provider.name}</T>
-              <Rating rating={provider.rating} />
               {isBlocked && isGoing && <T style={onOrange}>{t("refusal.provider_blocked")}</T>}
               <T style={onOrange}>{t("event.likedBy", { count: provider.likeCount })}</T>
             </View>
@@ -272,17 +271,6 @@ const languageOf = ({ language }: EventCard) => (language in LANGUAGES ? t("even
 
 /** Most addresses name the town already. */
 export const placeOf = ({ address, townName }: EventCard) => (!address ? townName : address.includes(townName) ? address : `${address}, ${townName}`);
-
-function Rating({ rating }: Pick<EventCard["provider"], "rating">) {
-  if (!rating) return <T style={onOrange}>{t("event.notRated")}</T>;
-  const shown = { average: number(rating.average, 1), count: rating.count };
-  return (
-    <View accessible accessibilityLabel={t("event.rated", shown)} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-      <Icon name="star" size={17} tint={color.eventInk} weight={2} filled />
-      <Rich text="event.rating" values={shown} style={onOrange} />
-    </View>
-  );
-}
 
 function Heading({ children }: { children: string }) {
   return <View style={styles.heading}><T as="heading" style={onOrange}>{children}</T></View>;

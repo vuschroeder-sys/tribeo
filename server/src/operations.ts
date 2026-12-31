@@ -1,6 +1,5 @@
 import type { InputOf, OutputOf } from "./core/core.ts";
 import * as accounts from "./modules/accounts.ts";
-import * as attendance from "./modules/attendance.ts";
 import * as blocks from "./modules/blocks.ts";
 import { getCalendar } from "./modules/calendar.ts";
 import * as chats from "./modules/chats.ts";
@@ -77,8 +76,6 @@ export const operations = {
   unblockUser: blocks.unblockUser,
   blockProvider: blocks.blockProvider,
   unblockProvider: blocks.unblockProvider,
-  getOpenQuestions: attendance.getOpenQuestions,
-  answerAttendance: attendance.answerAttendance,
   getNotices: reports.getNotices,
   dismissNotice: reports.dismissNotice,
   getStatementsOfReasons: moderation.getStatementsOfReasons,

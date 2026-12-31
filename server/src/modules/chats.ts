@@ -56,6 +56,8 @@ export type PairState =
   | { state: "looking"; endedWith: { firstName: string | null } | null }
   /** Pairing is on, but waits until there is a photo again: an Admin has removed it. */
   | { state: "photo_missing" }
+  /** Pairing is on, but Tribeo does not look until then, because the AI budget of the User is used up. Said only to them. */
+  | { state: "ai_budget_used_up"; until: string; endedWith: { firstName: string | null } | null }
   /** Nobody so far. Tribeo looks again at least once a day. */
   | { state: "nobody_fits" }
   | { state: "paired"; person: Person; intent: Intent; chatId: string; endsAt: string | null };
@@ -137,7 +139,7 @@ export const getEndedPairs = query({
 });
 
 async function readPairState(
-  db: ClientBase, context: UserContext, occurrenceId: string,
+  db: ClientBase, context: UserContext & Pick<Context<"user">, "counter">, occurrenceId: string,
   looking: { pairingSince: Date | null; lookedAt: Date | null }[], isAhead: boolean,
 ): Promise<PairState> {
   const { rows: [row] } = await db.query(
@@ -160,9 +162,11 @@ async function readPairState(
     [context.userId, occurrenceId],
   );
   // An overdue Pair is over already; the clock ends it within a minute.
-  if (!last?.isOverdue && looking.every(({ lookedAt }) => lookedAt)) return { state: "nobody_fits" };
+  const pausedUntil = await context.counter.aiPausedUntil(db, context.userId);
+  if (!pausedUntil && !last?.isOverdue && looking.every(({ lookedAt }) => lookedAt)) return { state: "nobody_fits" };
   const isRecent = last && (last.isOverdue || looking.some(({ pairingSince }) => last.endedAt >= pairingSince!));
-  return { state: "looking", endedWith: isRecent ? { firstName: last.firstName } : null };
+  const endedWith = isRecent ? { firstName: last.firstName as string | null } : null;
+  return pausedUntil ? { state: "ai_budget_used_up", until: pausedUntil.toISOString(), endedWith } : { state: "looking", endedWith };
 }
 
 /**

@@ -51,6 +51,7 @@ export function createCore<Ops extends Operations>(options: {
     operations, pool, services, publicUrl, now = () => new Date(), emailTimeoutMs = 10_000, photoSecret = secretForThisRun(),
     limits = LIMITS,
   } = options;
+  if (photoSecret.length < 32 && process.env.TRIBEO_MODE !== "local") throw new Error("photoSecret must have at least 32 bytes.");
   const counter = new Counter(pool, limits, now, photoSecret);
   const photoLinks = new PhotoLinks(photoSecret, publicUrl);
   for (const [name, operation] of Object.entries(operations)) {

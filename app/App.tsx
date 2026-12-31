@@ -13,7 +13,6 @@ import { useFeedRequest } from "./src/feedRequest";
 import { t } from "./src/i18n";
 import { useLanguage } from "./src/language";
 import { BlockedScreen } from "./src/screens/BlockedScreen";
-import { AttendanceQuestion } from "./src/screens/AttendanceQuestion";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { CategoriesScreen } from "./src/screens/CategoriesScreen";
 import { ChatScreen } from "./src/screens/ChatScreen";
@@ -116,7 +115,6 @@ function Main() {
       <View style={[{ flex: 1 }, (event || chatId || showsBlocked) && { display: "none" }]}>
         <View style={{ flex: 1 }}>{list()}</View>
         <TabBar current={tab} onChange={setTab} />
-        <AttendanceQuestion />
         <Notices closedTo={closedTo} onOpen={setEvent} onOpenBlocked={() => setShowsBlocked(true)} />
       </View>
       {showsBlocked && <BlockedScreen backTo={t("notices.title")} onBack={() => setShowsBlocked(false)} />}

@@ -94,12 +94,6 @@ export const eventsTour = (language) => async (page) => {
   await look("liked");
   await tab("calendar");
   await look("calendar");
-  await tap(say("attendance.demoJump"));
-  await look("were you there", "attendance.dontAsk");
-  await tap(say("attendance.yes"));
-  await tap(say("attendance.stars", { count: 4 }));
-  await look("stars", "attendance.without");
-  await tap(say("attendance.send", { count: 4 }));
   await tap(say("event.open", { title: "Repair-Café" }));
   await look("event");
   await tap(say("event.addGuest", { guest: say("guest.name.child") }));

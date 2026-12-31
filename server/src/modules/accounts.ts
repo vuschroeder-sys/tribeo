@@ -5,7 +5,7 @@ import type { Counter } from "../core/limits.ts";
 import { command, type Context, query } from "../core/operation.ts";
 import { INTERFACE_LANGUAGES, type InterfaceLanguage, textsIn } from "../texts/index.ts";
 import { eraseLogin, eraseProvider, eraseUser } from "./deletion.ts";
-import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_KM, text, RATING, type Rating } from "./values.ts";
+import { DATING_CONSENT_VERSIONS, email, GENDERS, language, optionalText, RADII_KM, text } from "./values.ts";
 
 /**
  * Starts a Login and sends the confirmation link; calling it again sends a further link. The answer is
@@ -189,7 +189,6 @@ export interface MyProvider extends z.output<typeof ProviderDetails> {
   providerId: string;
   /** How many Users like the Provider. Never who. */
   likeCount: number;
-  rating: Rating;
 }
 /** The Provider account of the signed-in Login. null: it has none, so the page offers to register. */
 export const getMyProvider = query({
@@ -198,7 +197,7 @@ export const getMyProvider = query({
   run: ({ transaction, loginId }): Promise<MyProvider | null> => transaction(async (db) => {
     const { rows: [provider] } = await db.query(
       `SELECT id AS "providerId", name, address, category, contact_email AS "contactEmail", contact_phone AS "contactPhone", website,
-              (SELECT count(*)::int FROM tribeo.liked_providers lp WHERE lp.provider_id = p.id) AS "likeCount", ${RATING} AS rating
+              (SELECT count(*)::int FROM tribeo.liked_providers lp WHERE lp.provider_id = p.id) AS "likeCount"
        FROM tribeo.providers p WHERE login_id = $1`,
       [loginId],
     );
@@ -254,7 +253,7 @@ export const deleteProvider = command({
       // Waits for whatever else this Login is doing.
       await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR UPDATE", [loginId]);
       const { rowCount: hasUser } = await db.query("SELECT 1 FROM tribeo.users WHERE login_id = $1", [loginId]);
-      await (hasUser ? eraseProvider : eraseLogin)(db, loginId, now);
+      await (hasUser ? eraseProvider : eraseLogin)(db, loginId, now, context.counter);
       return {};
     });
   },
@@ -270,7 +269,7 @@ export const deleteUser = command({
     await requirePassword(context, password);
     return transaction(async (db) => {
       await db.query("SELECT 1 FROM tribeo.logins WHERE id = $1 FOR UPDATE", [loginId]); // waits for whatever else this Login is doing
-      await eraseUser(db, loginId, now);
+      await eraseUser(db, loginId, now, context.counter);
       return {};
     });
   },

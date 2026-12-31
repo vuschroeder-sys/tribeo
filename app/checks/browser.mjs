@@ -17,7 +17,7 @@ const inPage = () => {
   /** Only the first line: a button may carry a detail below its title. */
   const labelOf = (element) => (element.getAttribute("aria-label") || element.innerText).trim().split("\n")[0];
   window.checks = {
-    buttons: (label) => visible("[role=button],[role=tab],[role=checkbox],[role=radio],button")
+    buttons: (label) => visible("[role=button],[role=tab],[role=checkbox],button")
       .filter((element) => labelOf(element).toLowerCase() === label.toLowerCase()),
     isShown: () => visible("[role=button],button").length > 0,
     /** Without a label: the only field on the screen. */

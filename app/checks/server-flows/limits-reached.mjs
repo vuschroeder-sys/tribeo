@@ -3,10 +3,10 @@ import { dayAs } from "../days.mjs";
 
 const NEW = "ein-anderes-passwort";
 /** The real numbers of the server, see server/src/core/limits.ts. */
-const [WRONG_PASSWORDS, FEED_REQUESTS, EXPORTS] = [10, 40, 5];
+const [WRONG_PASSWORDS, FEED_REQUESTS, EXPORTS] = [10, 20, 5];
 const WORDS = "Offener Brettspielabend";
 
-/** The limits for one person, reached for real. */
+/** The limits for one person, reached for real. Only what is spent on the AI is moved in the database. */
 export default async ({ backend, check, goBack, has, hasButton, search, tap, titles, write }) => {
   const wanda = await backend.person("Wanda", { gender: "female", yearOfBirth: 1986 });
   const times = (count, work) => Promise.all(Array.from({ length: count }, () => work().then(() => true, () => false)));
@@ -43,6 +43,22 @@ export default async ({ backend, check, goBack, has, hasButton, search, tap, tit
   await write("Tell us what you feel like", `${WORDS} heute`);
   await tap("Find what fits");
   await check("the next is refused, and all Events are there", async () => await has(/You have reached the limit for searching in your own words/) && (await titles()).length > 1);
+
+  // What the AI may cost for one User: 1 dollar in 30 days. Nobody else here has used up the Feed Requests, so this is Wanda.
+  const WANDA = "who IN (SELECT who FROM tribeo.limit_uses WHERE name = 'feedRequests' AND uses >= 20)";
+  const NEARLY_A_DOLLAR = 23_809_000; // tokens
+  await backend.sql(`UPDATE tribeo.limit_uses SET uses = $1 WHERE name = 'aiTokens' AND ${WANDA}`, [NEARLY_A_DOLLAR]);
+  await backend.sql(`UPDATE tribeo.limit_uses SET ends_at = now() - interval '1 second' WHERE name = 'feedRequests' AND ${WANDA}`);
+  const askAnew = async () => {
+    await write("Tell us what you feel like", WORDS);
+    await tap("Find what fits");
+  };
+  await askAnew();
+  await check("a new day, and something is left of the dollar", () => has(/Events that fit/));
+  await backend.sql(`UPDATE tribeo.limit_uses SET uses = uses + 1000 WHERE name = 'aiTokens' AND uses >= ${NEARLY_A_DOLLAR}`);
+  await tap("Clear your words");
+  await askAnew();
+  await check("the dollar is used up: the AI takes a break, and all Events are there", async () => await has(/The AI search is taking a break for you/) && (await titles()).length > 1);
 
   // Downloads
   await check("five downloads", (await times(EXPORTS, () => again.query("exportMyData", { password: NEW }))).every(Boolean));

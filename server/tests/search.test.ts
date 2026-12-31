@@ -604,3 +604,24 @@ test("a long series with many Guests is saved with a few commands, not one for e
   const { entries } = await tribeo.core.run("getCalendar", {}, token);
   for (const entry of entries) expect(entry.guests).toEqual(guests);
 });
+
+test("a recurring Event is liked once, however many dates it has", async () => {
+  const provider = await tribeo.provider();
+  const { eventId } = await weekly({}, provider);
+  const dates = await datesOf(provider, eventId);
+  const [ann, bea] = [await tribeo.user(), await tribeo.user()];
+  const likes = async () => (await tribeo.core.run("getMyEvents", {}, provider.token)).events.find((event) => event.eventId === eventId)!.likeCount;
+  expect(dates.length).toBeGreaterThan(3);
+  await Promise.all([1, 2, 3].map(() => tribeo.core.run("likeEvent", { eventId }, ann)));
+  await tribeo.core.run("acceptSeries", { eventId, occurrenceIds: dates.map(({ occurrenceId }) => occurrenceId) }, ann);
+  expect(await likes()).toBe(1);
+  await tribeo.core.run("likeEvent", { eventId }, bea);
+  expect(await likes()).toBe(2);
+  const { events } = await tribeo.core.run("getLikedFeed", {}, ann);
+  expect(events).toMatchObject([{ eventId, likedByMe: true }]);
+  expect(events[0]!.moreDates).toHaveLength(dates.length - 1);
+  // No other date can be liked besides, and one unlike takes it all back.
+  await tribeo.core.run("unlikeEvent", { eventId }, ann);
+  expect(await likes()).toBe(1);
+  expect((await tribeo.core.run("getLikedFeed", {}, ann)).events).toEqual([]);
+});

@@ -2,6 +2,7 @@
 import type { ClientBase } from "pg";
 import { z } from "zod";
 import { describeError } from "../core/errors.ts";
+import type { Counter } from "../core/limits.ts";
 import { oneAtATime } from "../core/one-at-a-time.ts";
 import { command, type Context } from "../core/operation.ts";
 import { withTimeLimit } from "../core/time-limit.ts";
@@ -52,7 +53,7 @@ export async function eraseEvent(db: ClientBase, eventId: string, now: Date) {
  * Deletes a Login with both its accounts and everything they own. What the User wrote in Event Chats
  * stays without a name until those are deleted. The caller holds a lock on the Login.
  */
-export async function eraseLogin(db: ClientBase, loginId: string, now: Date) {
+export async function eraseLogin(db: ClientBase, loginId: string, now: Date, counter: Counter) {
   const { rows: [user] } = await db.query<{ id: string }>("SELECT id FROM tribeo.users WHERE login_id = $1 FOR NO KEY UPDATE", [loginId]);
   await cancelAllOf(db, loginId, now, { userId: user?.id ?? null });
   await db.query(
@@ -63,14 +64,16 @@ export async function eraseLogin(db: ClientBase, loginId: string, now: Date) {
     [loginId],
   );
   if (user) await deleteJudgments(db, user.id);
+  const { rows: [provider] } = await db.query<{ id: string }>("SELECT id FROM tribeo.providers WHERE login_id = $1", [loginId]);
   await db.query("DELETE FROM tribeo.logins WHERE id = $1", [loginId]);
+  await counter.forget(db, [loginId, ...[user, provider].flatMap((account) => account?.id ?? [])]);
 }
 
 /**
  * Somebody deletes their own User account. What they wrote in Event Chats stays without a name; an open Pair ends, so
  * that the other one can be paired anew. Without a Provider account the whole Login goes. The caller holds a lock on it.
  */
-export async function eraseUser(db: ClientBase, loginId: string, now: Date) {
+export async function eraseUser(db: ClientBase, loginId: string, now: Date, counter: Counter) {
   const { rowCount: hasProvider } = await db.query("SELECT 1 FROM tribeo.providers WHERE login_id = $1", [loginId]);
   // Open Reports about the person are closed, and whoever filed them learns why. One by an Admin can be about the
   // Provider, who goes on.
@@ -84,7 +87,7 @@ export async function eraseUser(db: ClientBase, loginId: string, now: Date) {
   // The reason for keeping their address ends with the account.
   await db.query("DELETE FROM tribeo.statements WHERE kind = 'photo' AND login_id = $1", [loginId]);
 
-  if (!hasProvider) return eraseLogin(db, loginId, now);
+  if (!hasProvider) return eraseLogin(db, loginId, now, counter);
   const { rows: [user] } = await db.query<{ id: string }>("SELECT id FROM tribeo.users WHERE login_id = $1 FOR NO KEY UPDATE", [loginId]);
   await cancel(db, [], now, { userId: user!.id });
   await db.query(
@@ -92,12 +95,14 @@ export async function eraseUser(db: ClientBase, loginId: string, now: Date) {
   await deleteJudgments(db, user!.id);
   await db.query("UPDATE tribeo.reports SET reporter_login_id = NULL WHERE reporter_login_id = $1", [loginId]);
   await db.query("DELETE FROM tribeo.users WHERE id = $1", [user!.id]);
+  await counter.forget(db, [user!.id]);
 }
 
 /** Deletes only the Provider account, with all its Events. The caller holds a lock on the Login. */
-export async function eraseProvider(db: ClientBase, loginId: string, now: Date) {
+export async function eraseProvider(db: ClientBase, loginId: string, now: Date, counter: Counter) {
   await cancelAllOf(db, loginId, now);
-  await db.query("DELETE FROM tribeo.providers WHERE login_id = $1", [loginId]);
+  const { rows } = await db.query<{ id: string }>("DELETE FROM tribeo.providers WHERE login_id = $1 RETURNING id", [loginId]);
+  await counter.forget(db, rows.map(({ id }) => id));
 }
 
 /** Before a Provider goes: tells everyone who accepted and notes the pictures. */

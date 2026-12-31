@@ -3,7 +3,7 @@ import { StyleSheet, Switch, View } from "react-native";
 import { useQuery, useStore } from "../data/hooks";
 import { api } from "../data/index";
 import type { Intent, Meeting } from "../data/meeting";
-import { dayAndTime } from "../dateTexts";
+import { dayAndTime, dayOfMoment } from "../dateTexts";
 import { t } from "../i18n";
 import { color } from "../theme";
 import { Button, Chip, Confirm, Portrait, Rich, T } from "../ui";
@@ -117,11 +117,12 @@ function PairCard({ pair, onOpenChat, onAddPhoto }: { pair: Meeting["pair"]; onO
       </View>
     );
   }
+  const isOnBreak = pair.state === "ai_budget_used_up";
   return (
     <View style={styles.card} aria-live="polite">
-      {pair.state === "looking" && !!pair.endedWith && <T style={onOrange}>{pair.endedWith.firstName ? t("meet.hasEnded", { name: pair.endedWith.firstName }) : t("meet.hasEndedNoName")}</T>}
-      <T as="heading" style={onOrange}>{t("meet.noMatch")}</T>
-      <T style={onOrange}>{t("meet.noMatchText")}</T>
+      {(pair.state === "looking" || isOnBreak) && !!pair.endedWith && <T style={onOrange}>{pair.endedWith.firstName ? t("meet.hasEnded", { name: pair.endedWith.firstName }) : t("meet.hasEndedNoName")}</T>}
+      <T as="heading" style={onOrange}>{t(isOnBreak ? "meet.paused" : "meet.noMatch")}</T>
+      <T style={onOrange}>{pair.state === "ai_budget_used_up" ? t("meet.breakText", { day: dayOfMoment(pair.until) }) : t("meet.noMatchText")}</T>
     </View>
   );
 }

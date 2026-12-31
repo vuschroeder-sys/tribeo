@@ -46,7 +46,7 @@ Why a User who has accepted an Event wants to meet others there: Dating or Get i
 _Avoid_: Mode, purpose, goal, Friends, Professional
 
 **Liked Event**:
-An Event a User has marked from a Feed as "I am interested", with no commitment. Kept in the Liked Feed, never in the calendar. Liking is not a step towards accepting; a User may accept straight from a Feed.
+An Event a User has marked from a Feed as "I am interested", with no commitment. A User likes an Event once, a Recurring Event too, however many dates it has. Kept in the Liked Feed, never in the calendar. Liking is not a step towards accepting; a User may accept straight from a Feed.
 _Avoid_: Saved Event, bookmark, favourite, Suggested Activity
 
 **Accepted Event**:
@@ -81,10 +81,6 @@ _Avoid_: Dating preferences
 A non-User of any kind a User brings along to an Event, such as a child, partner or friend. Recorded only as a kind (child, partner, friend, other) and, for a child, an age band, picked by the User when accepting; nothing else about a Guest is kept. Not matched, and counts against Event capacity.
 _Avoid_: Plus-one, companion, invitee
 
-**Attendance**:
-A User's own yes-or-no confirmation, after an Event's date, that they went. Only Users with Attendance can rate an Event.
-_Avoid_: Check-in, participation
-
 **Search**:
 How a User finds Events, and the first thing the User App shows: a date range picked in a calendar and at least one category, in that order. Nothing else is asked, and nothing about a Search is stored once the app is closed, apart from the Events the User liked or accepted. Events are filtered in SQL only, by date range, category, the Search Area, and the User's gender, age and languages. There is no Feed before a Search.
 _Avoid_: Query, filter, browse
@@ -108,12 +104,8 @@ A town typed by the User plus a radius (2, 5, 10, 25 or 50 km) around it, both o
 _Avoid_: Home Area, location, current position, GPS
 
 **Liked Provider**:
-A Provider a User has marked with a like, making all of that Provider's upcoming Events appear in the User's Liked Feed and lifting them to the top of every Category Feed.
+A Provider a User has marked with a like, making all of that Provider's upcoming Events appear in the User's Liked Feed and lifting them to the top of every Category Feed. The number of Users who like a Provider is public; there are no ratings.
 _Avoid_: Follow, subscribe, favourite
-
-**Provider Rating**:
-The public aggregate of Event ratings given by Users with Attendance, in the manner of restaurant ratings: stars only, no text. Kept as an anonymous average for as long as the Provider exists; a User deleting their account removes their own ratings but never changes the aggregate. Shown together with the number of Users who like the Provider as a quality signal.
-_Avoid_: Review score, reputation
 
 **Report**:
 A flag on an Event or another User as suspicious, carrying a reason, a free-text description and the reporter's good-faith declaration, queued for an Admin to check. Nothing happens automatically: a reported Event stays visible until an Admin decides. The reporter is told the outcome. An Admin may also file a Report themselves. Kept for six months after an Admin resolves it.
@@ -148,7 +140,7 @@ The mobile app, the only surface a User has and the only Tribeo surface in the a
 _Avoid_: The app (ambiguous), client
 
 **Provider Dashboard**:
-The website where a Provider works: registers, publishes Events, reads counts and the Provider Rating, reads Statements of Reasons about deleted Events, and deletes the Provider account. Nothing is pushed to a Provider; they open it when they want to.
+The website where a Provider works: registers, publishes Events, reads counts, reads Statements of Reasons about deleted Events, and deletes the Provider account. Nothing is pushed to a Provider; they open it when they want to.
 _Avoid_: Provider app, portal, backend
 
 **Admin Console**:

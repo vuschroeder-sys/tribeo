@@ -64,7 +64,7 @@ export const refusalFor = (reason: string): Message => {
   return message(i18next.exists(key) ? key as ParseKeys : "refusal.unknown");
 };
 
-export const number = (value: number, digits = 0) => new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+export const number = (value: number) => new Intl.NumberFormat(locale()).format(value);
 export const listed = (parts: string[]) => new Intl.ListFormat(locale()).format(parts);
 export const languageName = (code: string) => new Intl.DisplayNames(locale(), { type: "language" }).of(code) ?? code;
 /** `day` such as "2027-01-31". */

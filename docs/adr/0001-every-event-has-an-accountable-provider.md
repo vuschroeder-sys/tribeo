@@ -6,5 +6,5 @@ We therefore decided that Events can only be published by a **Provider**, a sepa
 
 ## Consequences
 
-- Provider quality is enforced by the Event form, the Provider Rating from Users with Attendance, the public follower count, and Admin's power to delete. AI checks at publish time come after v1.
+- Provider quality is enforced by the Event form, the public number of Users who like the Provider (ratings were dropped on 2026-12-31), and Admin's power to delete. AI checks at publish time come after v1.
 - Tribeo's supply is limited to what Providers publish plus what Tribeo generates. Growth in a new place depends on Providers registering there.

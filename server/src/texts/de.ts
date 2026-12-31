@@ -39,6 +39,7 @@ Wir bewahren diese Begründung und deine E-Mail-Adresse ${months} Monate lang au
     "Nicht enthalten ist, was andere Menschen betrifft: was andere in Chats geschrieben haben, Meldungen, die andere vielleicht über dich gemacht haben, und Blockierungen, die andere vielleicht gesetzt haben. Wenn du dazu etwas wissen möchtest, schreib an die Kontaktadresse in den Nutzungsbedingungen.",
     "Um ein Match zu finden, vergleicht Tribeo Menschen, die zum selben Event gehen. Die Datei nennt diese Vergleiche nur für deine Matches. Andere sind nicht enthalten, weil sie etwas über die andere Person verraten könnten. Tribeo löscht sie zusammen mit den Chats des Events. Bei den Vergleichen für deine Matches siehst du nur den Gesamtwert, nicht die zwei Werte, aus denen er entsteht.",
     "Namen anderer Menschen fehlen, auch wenn du jemanden getroffen, blockiert oder gemeldet hast. Stattdessen steht dort das Event.",
+    "Damit die KI nicht zu viel kostet, zählt Tribeo bis zu 24 Stunden lang deine Suchen mit eigenen Worten und rechnet bis zu 30 Tage lang zusammen, was die KI für dich gekostet hat. Beides ist unter einem Kürzel gespeichert, das nur der Server deinem Konto zuordnen kann, und steht nicht in dieser Datei.",
     "Ein Veranstalter-Konto mit derselben E-Mail-Adresse ist nicht enthalten.",
   ],
   exportPhotoMissing: "Du hast ein Foto, aber es ließ sich gerade nicht lesen und fehlt deshalb hier. Bitte versuche es später noch einmal.",

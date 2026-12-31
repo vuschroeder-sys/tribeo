@@ -49,8 +49,6 @@ export interface EventCard extends EventDate {
   likedByMe: boolean;
   provider: {
     id: string; name: string; likeCount: number; likedByMe: boolean;
-    /** The Provider Rating, up to 5 stars. null: too few ratings so far. */
-    rating: { average: number; count: number } | null;
   };
   /** null: the Provider added no photo. */
   image: { source: ImageSourcePropType; alt: string } | null;
@@ -123,17 +121,6 @@ export interface SeriesAnswer {
   notAvailable: string[];
 }
 
-/** An Accepted Event that is over, and that the User has not said anything about yet. */
-export interface OpenQuestion {
-  occurrenceId: string; eventTitle: string; startsAt: string; providerName: string;
-  /** false: rated this Event at another date already, or publishes it. Then only whether the User went is asked. */
-  canRate: boolean;
-}
-export const STARS = [1, 2, 3, 4, 5] as const;
-export type Stars = (typeof STARS)[number];
-/** null: does not want to say. Whatever the answer, the question never comes again, and stars cannot be changed. */
-export type AttendanceAnswer = { went: true; stars?: Stars } | { went: false | null };
-
 export interface MyProfile {
   gender: "female" | "male" | "divers";
   yearOfBirth: number;
@@ -170,11 +157,6 @@ export interface Api extends MeetingApi {
   acceptSeries(input: { eventId: string; occurrenceIds: string[]; guests: Guest[] }): Promise<SeriesAnswer>;
   withdrawAcceptance(input: { occurrenceId: string }): Promise<{}>;
   reportEvent(input: { eventId: string; reason: EventReason; description: string; inGoodFaith: true }): Promise<{}>;
-  /** From the day after the Event, for 30 days. */
-  getOpenQuestions(input: {}): Promise<{ questions: OpenQuestion[] }>;
-  answerAttendance(input: { occurrenceId: string } & AttendanceAnswer): Promise<{}>;
-  /** For the demo only: as if the next Accepted Event had been yesterday. false: there is none left. */
-  demoDayAfter?(): boolean;
   getBlocks(input: {}): Promise<Blocks>;
   /** Newest first, across all Events, also after one of the two has withdrawn. Without those already blocked. */
   getEndedPairs(input: {}): Promise<{ pairs: EndedPair[] }>;

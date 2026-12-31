@@ -58,7 +58,6 @@ test("the file holds everything about the User, and nothing that others wrote or
       intents: ["dating", "get_in_touch"].map((intent) => ({ intent, chosenAt: expect.stringMatching(TIME), pairingSince: now, lastLookedAt: now, nextLookAt: expect.stringMatching(TIME) })),
       eventChat: { leftAt: null },
     }],
-    attendance: [],
     messages: [
       { chat: "event", eventTitle: "Quiz", startsAt: STARTS, sentAt: now, text: "Hallo zusammen" },
       { chat: "pair", eventTitle: "Quiz", startsAt: STARTS, sentAt: now, text: "Nur für dich" },
@@ -98,7 +97,7 @@ test("whoever is blocked or reported gets the very same file as before", async (
 
 test("somebody who has just registered gets a file too, in the language of the Login", async () => {
   const token = await tribeo.user();
-  const empty = { photo: null, pairingProfile: null, datingSection: null, consents: [], messages: [], pairs: [], attendance: [], acceptedEvents: [], profile: { firstName: null } };
+  const empty = { photo: null, pairingProfile: null, datingSection: null, consents: [], messages: [], pairs: [], acceptedEvents: [], profile: { firstName: null } };
   expect(await mine(token)).toMatchObject({ notes: en.exportNotes, ...empty });
   await run("setInterfaceLanguage", { interfaceLanguage: "de" }, token);
   expect(await mine(token)).toMatchObject({ notes: de.exportNotes, login: { interfaceLanguage: "de" }, ...empty });
@@ -136,7 +135,7 @@ test("a Report about a person names the Event and the chat; who has left the Eve
   await run("leaveEventChat", { occurrenceId }, kim.token);
   const file = await mine(kim.token);
   expect(file).toMatchObject({ reportsFiled: [{ eventTitle: "Quiz", startsAt: STARTS, chat: "event" }], acceptedEvents: [{ eventChat: { leftAt: expect.stringMatching(TIME) } }] });
-  expect(JSON.stringify({ ...file, photo: null })).not.toContain("Bo");
+  expect(JSON.stringify({ ...file, photo: null, notes: null })).not.toContain("Bo");
 });
 
 test("a photo that cannot be read is named in the notes instead of being left out silently", async () => {

@@ -4,7 +4,6 @@ import { useIsBlocked, useQuery } from "../data/hooks";
 import { withGuests } from "../guests";
 import { t } from "../i18n";
 import { EventRow, Notice, Page, sidePadding, T } from "../ui";
-import { DemoDayAfter } from "./AttendanceQuestion";
 
 /** The Accepted Events, soonest first. Nothing else is in the calendar. */
 export function CalendarScreen({ onOpen }: { onOpen: (event: EventCard) => void }) {
@@ -26,8 +25,7 @@ export function CalendarScreen({ onOpen }: { onOpen: (event: EventCard) => void 
               : item.guests.length ? t("calendar.goingWith", { guests: withGuests(item.guests) }) : t("calendar.going")} />
         )}
         ListEmptyComponent={error ? <Notice>{error}</Notice> : data
-          ? <Notice>{t("calendar.nothing")}</Notice> : undefined}
-        ListFooterComponent={<DemoDayAfter />} />
+          ? <Notice>{t("calendar.nothing")}</Notice> : undefined} />
     </Page>
   );
 }

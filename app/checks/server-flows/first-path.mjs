@@ -73,7 +73,7 @@ export default async ({
   await tap(`Like ${title}`);
   await check("liked", () => hasButton(`Unlike ${title}`));
   await tap(`Open ${title}`);
-  await check("rating: none yet", () => has(/Not enough ratings yet/));
+  await check("no ratings", async () => !await has(/rating|stars/i));
   await tap("Like Provider");
   await check("the Provider's likes are counted", () => hasButton("Liked"));
   await tap("Add Friend");

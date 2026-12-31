@@ -1,6 +1,6 @@
 import { addDays, berlinMoment, dayOf, today } from "../dates";
 import { oncePerEvent } from "../eventDates";
-import { type Api, ApiError, type CalendarEntry, type Category, type EventCard, type Guest, type SeriesAnswer, type Stars } from "./api";
+import { type Api, ApiError, type CalendarEntry, type Category, type EventCard, type Guest, type SeriesAnswer } from "./api";
 import { judge } from "./demo-judge";
 import { createDemoMeeting } from "./demo-meeting";
 import { type DemoEvent, demoEvents, demoProviders } from "./demo-events";
@@ -47,19 +47,6 @@ const isEligible = ({ event, startsAt }: Occurrence) => {
     && (event.category === "kids_family" || (age >= (event.minAge ?? 0) && age - 1 <= (event.maxAge ?? Infinity)));
 };
 
-/** What the User has answered or is being asked, and the stars given to each Provider. */
-const asked = new Map<string, "open" | "answered">();
-const starsGiven: { eventId: string; provider: keyof typeof demoProviders; stars: Stars }[] = [];
-/** New ratings show up only so many at a time, so that nobody can work out a single one (SPEC.md, Attendance and Ratings). */
-const RATINGS_AT_ONCE = 3;
-function ratingOf(provider: keyof typeof demoProviders): EventCard["provider"]["rating"] {
-  const before = demoProviders[provider].rating ?? { average: 0, count: 0 };
-  const mine = starsGiven.filter((given) => given.provider === provider);
-  const shown = mine.slice(0, mine.length - (mine.length % RATINGS_AT_ONCE));
-  const count = before.count + shown.length;
-  return count ? { count, average: shown.reduce((sum, { stars }) => sum + stars, before.average * before.count) / count } : null;
-}
-
 function toCard(occurrence: Occurrence): EventCard {
   const { event } = occurrence;
   const provider = demoProviders[event.provider];
@@ -73,7 +60,7 @@ function toCard(occurrence: Occurrence): EventCard {
     latitude: 50, longitude: 10, howToFindUs: event.howToFindUs ?? null, distanceKm: event.distanceKm,
     isFull: isFull(occurrence), isCancelled: occurrence.cancelled,
     likedByMe: likedEvents.has(event.id), acceptedByMe: accepted.has(occurrence.id),
-    provider: { id: event.provider, name: provider.name, likeCount: provider.likes + (likedByMe ? 1 : 0), likedByMe, rating: ratingOf(event.provider) },
+    provider: { id: event.provider, name: provider.name, likeCount: provider.likes + (likedByMe ? 1 : 0), likedByMe },
     image: event.image ?? null,
   };
 }
@@ -212,27 +199,6 @@ export const demoApi: Api = {
     if (reportedEvents.has(eventId)) throw new ApiError("already_reported");
     reportedEvents.add(eventId);
     return {};
-  },
-  async getOpenQuestions() {
-    return {
-      questions: [...asked].filter(([, state]) => state === "open").map(([occurrenceId]) => {
-        const { event, startsAt } = find(occurrenceId);
-        return { occurrenceId, eventTitle: event.title, startsAt, providerName: demoProviders[event.provider].name, canRate: !starsGiven.some(({ eventId }) => eventId === event.id) };
-      }),
-    };
-  },
-  async answerAttendance({ occurrenceId, ...answer }) {
-    asked.set(occurrenceId, "answered");
-    if (answer.went && answer.stars) {
-      const { event } = find(occurrenceId);
-      starsGiven.push({ eventId: event.id, provider: event.provider, stars: answer.stars });
-    }
-    return {};
-  },
-  demoDayAfter() {
-    const next = [...accepted.keys()].map(find).filter(({ id, cancelled }) => !cancelled && !asked.has(id)).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
-    if (next) asked.set(next.id, "open");
-    return !!next;
   },
   async getBlocks() {
     const providers = [...blockedProviders].map(([providerId, blockedAt]) =>

@@ -37,8 +37,8 @@ export function EventScreen({ event }: { event: MyEvent }) {
         <div>
           <p className="when">{isSeries ? rhythmText(event.rhythm!, dayOf(main.startsAt)) : whenText(main.startsAt, main.endsAt)}{state && !isSeries && <>{" "}<span className="state">{t(`state.${state}`)}</span></>}</p>
           <p>{main.venueName}<br />{placeOf(main)}</p>
-          <Numbers accepted={main.acceptedCount} taken={main.placesTaken} capacity={event.capacity} liked={event.likeCount} acceptedNote={isSeries ? t("events.forDay", { day: shortDay(dayOf(main.startsAt)) }) : undefined} />
-          <p className="hint">{t("event.numbersHint")}</p>
+          <Numbers accepted={main.acceptedCount} taken={main.placesTaken} capacity={event.capacity} liked={event.likeCount} isSeries={isSeries} acceptedNote={isSeries ? t("events.forDay", { day: shortDay(dayOf(main.startsAt)) }) : undefined} />
+          <p className="hint">{t("event.numbersHint")}{isSeries && ` ${t("event.likedOnce")}`}</p>
         </div>
       </div>
       {upcoming.length > 0 && (

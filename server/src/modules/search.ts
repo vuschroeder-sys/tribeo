@@ -144,26 +144,37 @@ async function judge({ services, recordAiCall, aiMayWork, counter, userId }: Con
   // Only the named fields go to the judge: no ids, no Provider, no place.
   let texts = [...cards].map(([id, { title, description, whoIsItFor, language, startsAt }]) =>
     [id, { title, description, whoIsItFor, language, startsAt: new Date(startsAt) }] as const);
+  if (!texts.length) return { ranked: [], provenance: null, judged: 0 }; // nobody is asked
   const unavailable = () => new CoreError("unavailable", "judge_unavailable", "Your words could not be compared with the Events just now.");
-  if (texts.length) { // without any, nobody is asked
-    if (!(await aiMayWork("feed_request"))) throw unavailable();
-    await counter.use("feedRequests", userId);
+  if (!(await aiMayWork("feed_request"))) throw unavailable();
+  await counter.use("feedRequests", userId);
+  const budget = await counter.setAsideTokens(userId);
+  if (!budget) {
+    await counter.giveBack("feedRequests", userId);
+    throw counter.aiBudgetUsedUp();
   }
-  for (let tries = 1; ; tries++) {
-    try {
-      const { ranked, provenance } = await matchFeedRequest(services.judge, feedRequest, new Map(texts));
-      if (provenance) await recordAiCall("feed_request", provenance);
-      return { ranked, provenance, judged: texts.length };
-    } catch (error) {
-      if (!(error instanceof JudgeError)) throw error;
-      await recordAiCall("feed_request", error);
-      if (error.reason !== "too_long" || texts.length === 1 || tries === MAX_TRIES) {
-        console.error("A Feed Request could not be judged:", error.reason);
-        await counter.giveBack("feedRequests", userId);
-        throw unavailable();
+  let tokens = 0; // of all tries together
+  try {
+    for (let tries = 1; ; tries++) {
+      try {
+        const { ranked, provenance } = await matchFeedRequest(services.judge, feedRequest, new Map(texts));
+        tokens += provenance?.inputTokens ?? 0;
+        if (provenance) await recordAiCall("feed_request", provenance);
+        return { ranked, provenance, judged: texts.length };
+      } catch (error) {
+        if (!(error instanceof JudgeError)) throw error;
+        tokens += error.call?.inputTokens ?? 0;
+        await recordAiCall("feed_request", error);
+        if (error.reason !== "too_long" || texts.length === 1 || tries === MAX_TRIES) {
+          console.error("A Feed Request could not be judged:", error.reason);
+          await counter.giveBack("feedRequests", userId);
+          throw unavailable();
+        }
+        texts = texts.slice(0, Math.ceil(texts.length / 2));
       }
-      texts = texts.slice(0, Math.ceil(texts.length / 2));
     }
+  } finally {
+    await budget.settle(tokens);
   }
 }
 

@@ -12,13 +12,13 @@ const HOME = { venueName: "Café Zwölfbohnen", address: "Mühlgasse 4, Brückst
 export const demoProvider = (): MyProvider => ({
   providerId: "provider-zwoelfbohnen", name: "Café Zwölfbohnen", address: HOME.address, category: "Café",
   contactEmail: DEMO_LOGIN.email, contactPhone: "0000 123456", website: "https://zwoelfbohnen.example",
-  likeCount: 213, rating: { average: 4.6, count: 87 },
+  likeCount: 213,
 });
 
-/** A Provider who has just registered: no Events, no likes, no rating. */
+/** A Provider who has just registered: no Events, no likes. */
 export const newProvider = (): MyProvider => ({
   providerId: "provider-new", name: "Laden Sonnenseite", address: "Lindenring 8, Brückstadt", category: "Laden",
-  contactEmail: NEW_PROVIDER_LOGIN.email, contactPhone: null, website: null, likeCount: 0, rating: null,
+  contactEmail: NEW_PROVIDER_LOGIN.email, contactPhone: null, website: null, likeCount: 0,
 });
 
 interface Date_ { inDays: number; accepted: number; guests?: number; full?: boolean; cancelled?: boolean; deleted?: boolean; at?: { venueName: string; address: string } }

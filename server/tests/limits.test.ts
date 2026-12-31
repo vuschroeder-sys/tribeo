@@ -3,12 +3,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createCore, type From } from "../src/core/core.ts";
 import { createHttpServer } from "../src/http.ts";
 import { oneAtATime } from "../src/core/one-at-a-time.ts";
-import { LIMITS, placeOf } from "../src/core/limits.ts";
+import { Counter, LIMITS, placeOf } from "../src/core/limits.ts";
 import { localLimits } from "../src/local/limits.ts";
 import { JudgeError } from "../src/matching/judge.ts";
 import { type Api, operations } from "../src/operations.ts";
-import { cycle, photo, seeker, startPairing, tribeo as pairing } from "./pairing.ts";
-import { JANUARY, PASSWORD, QUIZ, startTribeo } from "./tribeo.ts";
+import { answers, asked, cycle, photo, seeker, startPairing, tribeo as pairing } from "./pairing.ts";
+import { JANUARY, PASSWORD, QUIZ, startTribeo, STATEMENT } from "./tribeo.ts";
+
+const SECRET = new Uint8Array(32).fill(7);
 
 let tribeo: Awaited<ReturnType<typeof startTribeo>>;
 let core: ReturnType<typeof strict>;
@@ -153,7 +155,7 @@ test.each([
   ["2001:0DB8:0001:0002::9", "2001:db8:1:2"], ["2001:db8::9", "2001:db8:0:0"], ["::1", "0:0:0:0"], ["fe80::1%en0", "fe80:0:0:0"],
 ])("the internet address %s counts as %s", (address, place) => expect(placeOf(address)).toBe(place));
 
-test("40 Feed Requests a day; those without an answer or without Events do not count", async () => {
+test("20 Feed Requests a day; those without an answer or without Events do not count", async () => {
   await tribeo.event();
   const token = await tribeo.user();
   const ask = (from = JANUARY.from, to = JANUARY.to) => run("judgeFeedRequest", { ...JANUARY, from, to, text: "Quiz" }, token);
@@ -162,7 +164,7 @@ test("40 Feed Requests a day; those without an answer or without Events do not c
   expect(await inTurn(3, () => ask())).toEqual(many(3, "judge_unavailable"));
   broken.mockRestore();
   expect(await inTurn(3, () => ask("2027-03-01", "2027-03-02"))).toEqual(many(3, "ok")); // nothing found
-  expect(await inTurn(41, () => ask())).toEqual([...many(40, "ok"), "feed_requests_used_up"]);
+  expect(await inTurn(21, () => ask())).toEqual([...many(20, "ok"), "feed_requests_used_up"]);
   await run("search", JANUARY, token);
   await run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, await tribeo.user()); // somebody else
   later(24 * 60);
@@ -185,12 +187,12 @@ test("Feed Requests stop for the day once all together have cost what they may, 
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const warnings = () => log.mock.calls.map(([text]) => String(text)).filter((text) => text.startsWith("WARNING"));
   const answer = tribeo.services.judge.judgeEvents.bind(tribeo.services.judge);
-  // 30 million tokens are $1.26.
+  // 30 million tokens are $1.26. No single call can be so large.
   vi.spyOn(tribeo.services.judge, "judgeEvents").mockImplementation(async (...input) => {
     const { provenance, ...rest } = await answer(...input);
     return { ...rest, provenance: { ...provenance, inputTokens: 30_000_000 } };
   });
-  const ask = () => run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, token);
+  const ask = async () => run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, await tribeo.user()); // each time somebody else
   expect(await inTurn(1, ask)).toEqual(["ok"]);
   expect(warnings()).toEqual([]);
   expect(await inTurn(4, ask)).toEqual(["ok", "ok", "ok", "judge_unavailable"]);
@@ -204,6 +206,234 @@ test("Feed Requests stop for the day once all together have cost what they may, 
   await tribeo.pool.query("UPDATE tribeo.settings SET feed_request_dollars_per_day = 1");
   expect(await outcome(ask())).toBe("judge_unavailable");
   vi.restoreAllMocks();
+});
+
+/** The judge answers as always, but every call costs this many tokens. */
+function costing(tokens: number, ms = 0) {
+  const { judge } = tribeo.services;
+  const answer = judge.judgeEvents.bind(judge);
+  return vi.spyOn(judge, "judgeEvents").mockImplementation(async (...input) => {
+    const { provenance, ...rest } = await answer(...input);
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    return { ...rest, provenance: { ...provenance, inputTokens: tokens } };
+  });
+}
+const spent = async (db = tribeo) => (await db.pool.query<{ uses: number }>("SELECT uses FROM tribeo.limit_uses WHERE name = 'aiTokens' ORDER BY uses")).rows.map(({ uses }) => uses);
+const HALF_A_CENT = 119_048;
+
+test("the AI may cost one User a dollar in 30 days; Search without words goes on", async () => {
+  expect(LIMITS.aiTokens.most * 0.042 / 1_000_000).toBeCloseTo(1, 5);
+  await tribeo.event();
+  const token = await tribeo.user();
+  const ask = (by = token) => outcome(run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, by));
+  const calls = costing(10_000_000); // 42 cents
+  expect(await inTurn(1, () => run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, token))).toEqual(["ok"]);
+  expect(await spent()).toEqual([10_000_000]); // what it really cost, not what was set aside
+  expect([await ask(), await ask(), await ask(), await ask()]).toEqual(["ok", "ok", "ai_budget_used_up", "ai_budget_used_up"]);
+  expect(calls).toHaveBeenCalledTimes(3);
+  await expect(run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, token)).rejects.toMatchObject({ code: "too_many", reason: "ai_budget_used_up" });
+  // A refused one does not count against the 20.
+  expect((await tribeo.pool.query("SELECT uses FROM tribeo.limit_uses WHERE name = 'feedRequests'")).rows).toEqual([{ uses: 3 }]);
+  await run("search", JANUARY, token);
+  expect(await ask(await tribeo.user())).toBe("ok"); // nobody else is affected
+  later(30 * 24 * 60 - 1);
+  await core.runScheduled("deleteOldRecords");
+  tribeo.services.judge.judgeEvents = calls.getMockImplementation()!;
+  await tribeo.pool.query("UPDATE tribeo.occurrences SET starts_at = starts_at + interval '60 days', ends_at = ends_at + interval '60 days'");
+  const inMarch = () => outcome(run("judgeFeedRequest", { ...JANUARY, from: "2027-03-01", to: "2027-03-31", text: "Quiz" }, token));
+  expect(await inMarch()).toBe("ai_budget_used_up");
+  later(1);
+  await core.runScheduled("deleteOldRecords");
+  expect(await spent()).toEqual([]);
+  expect(await inMarch()).toBe("ok");
+  vi.restoreAllMocks();
+});
+
+test("of many Feed Requests at once for the last bit of the dollar, only one is asked", async () => {
+  await tribeo.event();
+  const token = await tribeo.user();
+  const calls = costing(HALF_A_CENT, 300); // all have begun before the first answer
+  await run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, token);
+  await tribeo.pool.query("UPDATE tribeo.limit_uses SET uses = $1 WHERE name = 'aiTokens'", [LIMITS.aiTokens.most - 1]);
+  const seen = await Promise.all(Array.from({ length: 12 }, () => outcome(run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, token))));
+  expect(seen.toSorted()).toEqual([...many(11, "ai_budget_used_up"), "ok"]);
+  expect(calls).toHaveBeenCalledTimes(2);
+  expect(await spent()).toEqual([LIMITS.aiTokens.most - 1 + HALF_A_CENT]); // over by one call and no more
+  vi.restoreAllMocks();
+});
+
+test("a failed call counts with what it cost, and with nothing when that is not known", async () => {
+  await tribeo.event();
+  const token = await tribeo.user();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const call = (inputTokens: number | null) => ({ model: "x", judgedAt: new Date(), inputTokens });
+  const broken = vi.spyOn(tribeo.services.judge, "judgeEvents").mockRejectedValueOnce(new JudgeError("timeout", undefined, call(null)));
+  const ask = () => outcome(run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, token));
+  expect(await ask()).toBe("judge_unavailable");
+  expect(await spent()).toEqual([0]);
+  broken.mockRejectedValueOnce(new JudgeError("unusable_answer", undefined, call(700)));
+  expect(await ask()).toBe("judge_unavailable");
+  broken.mockRejectedValueOnce(new Error("something else"));
+  expect(await ask()).toBe("something else");
+  expect(await spent()).toEqual([700]);
+  vi.restoreAllMocks();
+});
+
+const userIdOf = async (token: string) => (await tribeo.pool.query<{ id: string }>(
+  "SELECT id FROM tribeo.users WHERE login_id = $1", [await tribeo.services.signIn.verify(token)])).rows[0]!.id;
+
+test("nothing is set aside for somebody whose account is being deleted at that moment", async () => {
+  const id = await userIdOf(await tribeo.user());
+  const counter = new Counter(tribeo.pool, LIMITS, () => tribeo.clock.now, SECRET);
+  await (await counter.setAsideTokens(id))!.settle(500);
+  const db = await tribeo.pool.connect();
+  await db.query("BEGIN");
+  await db.query("DELETE FROM tribeo.users WHERE id = $1", [id]);
+  await counter.forget(db, [id]);
+  const late = counter.setAsideTokens(id); // has to wait for the deletion
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await db.query("COMMIT");
+  db.release();
+  expect(await late).toBeNull();
+  expect(await spent()).toEqual([]);
+});
+
+test("a call that ends after its 30 days does not count in the next ones", async () => {
+  const id = await userIdOf(await tribeo.user());
+  const counter = new Counter(tribeo.pool, LIMITS, () => tribeo.clock.now, SECRET);
+  await (await counter.setAsideTokens(id))!.settle(900);
+  later(30 * 24 * 60 - 1);
+  const old = await counter.setAsideTokens(id);
+  later(1);
+  const next = await counter.setAsideTokens(id);
+  await old!.settle(5000);
+  await next!.settle(700);
+  expect(await spent()).toEqual([700]);
+});
+
+test("Pairing leaves out whoever has used up the dollar, and pairs the others; each pays for their own judgments", async () => {
+  await startPairing();
+  const log = vi.spyOn(console, "error");
+  try {
+    const { occurrenceId } = await pairing.event();
+    const kim = await seeker(occurrenceId, "Kim");
+    const bo = await seeker(occurrenceId, "Bo");
+    const mia = await seeker(occurrenceId, "Mia");
+    const userOf = async (name: string) => (await pairing.pool.query("SELECT id FROM tribeo.users WHERE first_name = $1", [name])).rows[0].id as string;
+    const strictly = createCore({ operations, pool: pairing.pool, services: pairing.services, publicUrl: "http://test", now: () => pairing.clock.now, photoSecret: SECRET });
+    const once = async () => (await strictly.runScheduled("runPairingCycles")).newPairs;
+    // Kim's dollar is gone before the first cycle.
+    asked.length = 0;
+    const counter = new Counter(pairing.pool, LIMITS, () => pairing.clock.now, SECRET);
+    await (await counter.setAsideTokens(await userOf("Kim")))!.settle(LIMITS.aiTokens.most);
+    expect(await once()).toBe(1);
+    expect([await kim.with(), await bo.with(), await mia.with()]).toEqual(["looking", "Mia", "Bo"]);
+    expect(asked.map(({ user }) => user).sort()).toEqual(["Bo", "Mia"]);
+    expect(asked.flatMap(({ candidates }) => candidates.map(({ whoAreYou }) => whoAreYou)).sort()).toEqual(["Bo", "Mia"]);
+    // The stand-in costs 300 tokens and 150 for each candidate.
+    expect(await spent(pairing)).toEqual([450, 450, LIMITS.aiTokens.most]);
+    expect(log).not.toHaveBeenCalled();
+    // Nobody asks again every few minutes for her.
+    pairing.clock.now = new Date(pairing.clock.now.getTime() + 3_600_000);
+    asked.length = 0;
+    expect(await once()).toBe(0);
+    expect(asked).toEqual([]);
+  } finally {
+    log.mockRestore();
+    await pairing.stop();
+  }
+});
+
+test("whoever is left out reads that and until when, and only they; a Pair they have is not affected", async () => {
+  await startPairing();
+  try {
+    const { occurrenceId } = await pairing.event({ startsAt: "2027-03-10T19:00:00Z", endsAt: "2027-03-10T21:00:00Z" });
+    const [kim, bo, mia] = [await seeker(occurrenceId, "Kim"), await seeker(occurrenceId, "Bo"), await seeker(occurrenceId, "Mia")];
+    const strictly = createCore({ operations, pool: pairing.pool, services: pairing.services, publicUrl: "http://test", now: () => pairing.clock.now, photoSecret: SECRET });
+    const pair = async ({ token }: { token: string }) => (await strictly.run("getMeeting", { occurrenceId }, token))!.pair;
+    const states = () => Promise.all([kim, bo, mia].map(async (person) => (await pair(person)).state));
+    const useUp = async (name: string, tokens: number = LIMITS.aiTokens.most) => {
+      const { rows: [{ id }] } = await pairing.pool.query("SELECT id FROM tribeo.users WHERE first_name = $1", [name]);
+      await (await new Counter(pairing.pool, LIMITS, () => pairing.clock.now, SECRET).setAsideTokens(id))!.settle(tokens);
+    };
+    await useUp("Kim", 1000); // a little of it
+    expect(await states()).toEqual(["looking", "looking", "looking"]);
+    await useUp("Kim");
+    const until = "2027-01-31T09:00:00.000Z"; // 30 days after the first call
+    expect(await pair(kim)).toEqual({ state: "ai_budget_used_up", until, endedWith: null });
+    await strictly.runScheduled("runPairingCycles");
+    expect(await states()).toEqual(["ai_budget_used_up", "paired", "paired"]);
+    // Bo's dollar goes too: the Pair stays, and Mia is not told, also not when it ends.
+    await useUp("Bo");
+    expect(await states()).toEqual(["ai_budget_used_up", "paired", "paired"]);
+    expect(JSON.stringify(await pair(mia))).not.toContain("budget");
+    await mia.optOut();
+    expect(await pair(bo)).toEqual({ state: "ai_budget_used_up", until, endedWith: { firstName: "Mia" } });
+    expect(await pair(mia)).toEqual({ state: "looking", endedWith: { firstName: "Bo" } });
+    // Said also to somebody for whom nobody fitted before; with nothing to look for, or without a photo, it is not.
+    await pairing.pool.query("UPDATE tribeo.intents SET looked_at = $1", [pairing.clock.now]);
+    expect(await states()).toEqual(["ai_budget_used_up", "ai_budget_used_up", "nobody_fits"]);
+    await kim.pick([]);
+    await pairing.pool.query("UPDATE tribeo.users SET photo_path = NULL WHERE first_name = 'Bo'");
+    expect(await states()).toEqual(["off", "photo_missing", "nobody_fits"]);
+    await kim.pick(["get_in_touch"]);
+    pairing.clock.now = new Date(until);
+    expect((await pair(kim)).state).toBe("looking");
+  } finally {
+    await pairing.stop();
+  }
+});
+
+test("a Pair whose answers are all known costs nothing, so it does not need the dollar", async () => {
+  await startPairing();
+  try {
+    const { occurrenceId } = await pairing.event();
+    answers["Kim>Bo"] = { suitsIntent: 0.1 };
+    const kim = await seeker(occurrenceId, "Kim");
+    await seeker(occurrenceId, "Bo");
+    const strictly = createCore({ operations, pool: pairing.pool, services: pairing.services, publicUrl: "http://test", now: () => pairing.clock.now, photoSecret: SECRET });
+    await strictly.runScheduled("runPairingCycles");
+    expect(await kim.with()).toBe("nobody_fits");
+    await pairing.pool.query("UPDATE tribeo.pair_judgments SET suits_intent = 0.9");
+    await pairing.pool.query("UPDATE tribeo.limit_uses SET uses = $1 WHERE name = 'aiTokens'", [LIMITS.aiTokens.most]);
+    pairing.clock.now = new Date(pairing.clock.now.getTime() + 24 * 3_600_000);
+    asked.length = 0;
+    await strictly.runScheduled("runPairingCycles");
+    expect(asked).toEqual([]);
+    expect(await kim.with()).toBe("Bo");
+  } finally {
+    await pairing.stop();
+  }
+});
+
+test("no count stays of a deleted account, whoever deletes it, and none is added afterwards", async () => {
+  await tribeo.event();
+  const admin = await tribeo.admin();
+  const uses = async () => (await tribeo.pool.query("SELECT DISTINCT name FROM tribeo.limit_uses WHERE name NOT LIKE 'emails%' AND name NOT LIKE 'wrongPasswords%' OR name = 'wrongPasswordsAgain' ORDER BY name")).rows.map(({ name }) => name);
+  for (const how of ["alone", "with a Provider", "both", "only the Provider", "by an Admin"] as const) {
+    await tribeo.pool.query("DELETE FROM tribeo.limit_uses");
+    const token = await tribeo.user();
+    if (how !== "alone") {
+      await run("registerProvider", { name: "Bar", address: "Weg 1", category: "Bar", contactEmail: "bar@test.example" }, token);
+      await run("publishEvent", { ...QUIZ, location: { address: "Weg 1, 20095 Hamburg" } }, token);
+    }
+    await run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, token);
+    await run("exportMyData", { password: PASSWORD }, token);
+    await outcome(run("deleteUser", { password: "wrong password" }, token));
+    expect(await uses()).toEqual([...(how === "alone" ? [] : ["addressLookups"]), "aiTokens", "dataExports", "feedRequests", "wrongPasswordsAgain"]);
+    const { rows: [{ id }] } = await tribeo.pool.query("SELECT id FROM tribeo.users WHERE login_id = $1", [await tribeo.services.signIn.verify(token)]);
+    if (how === "by an Admin") await run("deleteLogin", { loginId: (await tribeo.services.signIn.verify(token))!, ground: "under_18", statement: STATEMENT }, admin);
+    else if (how === "only the Provider") {
+      await run("deleteProvider", { password: PASSWORD }, token);
+      expect(await uses()).toEqual(["aiTokens", "dataExports", "feedRequests", "wrongPasswordsAgain"]); // the User goes on
+      continue;
+    } else await run("deleteUser", { password: PASSWORD }, token);
+    if (how === "with a Provider") expect(await uses()).toEqual(["addressLookups", "wrongPasswordsAgain"]); // the Provider goes on
+    if (how === "both") await run("deleteProvider", { password: PASSWORD }, token);
+    if (how !== "with a Provider") expect(await uses(), how).toEqual([]);
+    expect(await new Counter(tribeo.pool, LIMITS, () => tribeo.clock.now, SECRET).setAsideTokens(id)).toBeNull();
+    if (how !== "with a Provider") expect(await uses()).toEqual([]);
+  }
 });
 
 test("Pairing stops for the day at its own ceiling and goes on the next day by itself", async () => {
@@ -302,9 +532,12 @@ test("who is counted can only be told with the server's secret", async () => {
   expect((await tribeo.pool.query("SELECT uses FROM tribeo.limit_uses WHERE name = 'wrongPasswords' ORDER BY uses")).rows).toEqual([{ uses: 1 }, { uses: 2 }]);
 });
 
-test("without a secret the server starts only on this computer", () => {
+test("without a secret, or with a short one, the server starts only on this computer", () => {
   vi.stubEnv("TRIBEO_MODE", "production");
   expect(strict).toThrow("photoSecret");
+  const withBytes = (length: number) => () => createCore({ operations, pool: tribeo.pool, services: tribeo.services, publicUrl: "http://test", photoSecret: new Uint8Array(length) });
+  for (const length of [0, 1, 31]) expect(withBytes(length)).toThrow("at least 32 bytes");
+  expect(withBytes(32)).not.toThrow();
   vi.stubEnv("TRIBEO_MODE", "local");
   expect(strict).not.toThrow();
   vi.unstubAllEnvs();

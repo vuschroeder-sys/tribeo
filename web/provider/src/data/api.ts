@@ -14,8 +14,6 @@ export type OpenTo = (typeof OPEN_TO)[number];
 export const RHYTHMS = ["weekly", "every_two_weeks", "monthly"] as const;
 export type Rhythm = (typeof RHYTHMS)[number];
 
-/** With fewer ratings the average says little, and could tell who gave which. */
-export const MIN_RATINGS = 3;
 
 export type Location = { address: string } | { latitude: number; longitude: number };
 /** A stored picture, as the server answers it. */
@@ -88,7 +86,7 @@ export interface MyEvent extends EventFacts {
   eventId: string;
   image: EventImage | null;
   rhythm: Rhythm | null;
-  /** How many Users like the Event. Never who. */
+  /** How many Users like the Event, each counted once for all its dates. Never who. */
   likeCount: number;
   /** Soonest first, past and cancelled ones included. */
   occurrences: Occurrence[];
@@ -107,8 +105,6 @@ export interface MyProvider extends ProviderDetails {
   providerId: string;
   /** Number of Users who like the Provider. Public. */
   likeCount: number;
-  /** The Provider Rating. null: fewer than MIN_RATINGS so far. Changes only with every third new rating. Public. */
-  rating: { average: number; count: number } | null;
 }
 
 export interface StatementOfReasons {
@@ -144,7 +140,7 @@ export interface Api {
   getMyProvider(input: {}): Promise<MyProvider | null>;
   updateProvider(input: ProviderDetails): Promise<{}>;
   /**
-   * Cancels every upcoming Occurrence and removes the Provider with its Events and its rating. Without a User
+   * Cancels every upcoming Occurrence and removes the Provider with its Events and its likes. Without a User
    * account the Login goes too, so the page signs out in either case. With `wrong_password` nothing changes.
    */
   deleteProvider(input: { password: string }): Promise<{}>;

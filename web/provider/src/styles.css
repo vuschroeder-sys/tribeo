@@ -88,6 +88,11 @@ h1 + form { margin-top: 26px; }
 .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 64px; height: 84px; flex: none; border-radius: 18px; font: 600 14px/17px Figtree, sans-serif; }
 .tile strong { font: 800 32px/33px Bricolage, sans-serif; letter-spacing: -0.6px; }
 .tile.quiet { background: #f6ddc0; color: var(--body); }
+.likes { display: flex; align-items: center; gap: 16px; max-width: 760px; margin-top: 22px; }
+.likes .icon { flex: none; color: var(--accent); fill: #ffb49b; }
+.likes-count { color: var(--ink); font-weight: 700; font-size: 19px; }
+.likes-count strong { font: 800 32px/1.1 Bricolage, sans-serif; }
+.likes .hint { margin-bottom: 0; }
 .events { border-top: 1.5px solid var(--line); }
 .event { position: relative; display: grid; grid-template-columns: 64px 128px 1fr auto; align-items: center; gap: 20px; padding: 16px 10px; border-bottom: 1.5px solid var(--line); transition: background 0.25s; }
 .event:hover { background: linear-gradient(90deg, transparent, #ffeccb 15%, #ffeccb 85%, transparent); }
@@ -109,7 +114,7 @@ h1 + form { margin-top: 26px; }
 .when { font-weight: 700; font-size: 19px; }
 .event .numbers > div { min-width: 104px; }
 .event .numbers > div:nth-child(2) { min-width: 124px; }
-.event .numbers > div:last-child { min-width: 52px; }
+.event .numbers > div:last-child { min-width: 84px; }
 dialog ul { margin: 12px 0; padding-left: 22px; list-style: disc; }
 .event-head .numbers { margin: 22px 0 8px; }
 .dates { border-top: 1.5px solid var(--line); }
@@ -218,13 +223,7 @@ details.preview summary { padding: 12px 0; color: var(--ink); font-weight: 700; 
 .app-entry-picture { grid-column: 1 / -1; width: 100%; height: 160px; object-fit: cover; border-radius: 28px; }
 .app-entry-title { margin-bottom: 4px; color: var(--ink); font: 700 19px/1.1 Bricolage, sans-serif; text-transform: uppercase; }
 
-/* Rating, decisions, profile, welcome --------------------------------------- */
-.public-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; max-width: 900px; }
-.public-numbers h2 { margin-top: 20px; }
-.big { color: var(--ink); font: 800 92px/1 Bricolage, sans-serif; letter-spacing: -3px; }
-.none { font-size: 24px; font-weight: 700; }
-.stars { width: 210px; display: block; margin: 8px 0; }
-.public-numbers .hint { margin-top: 14px; }
+/* Decisions, profile, welcome --------------------------------------- */
 .statement { max-width: 860px; padding: 26px 0 30px; border-top: 1.5px solid var(--line); }
 .statement h2 { margin-top: 0; }
 .delete { margin-top: 64px; padding-top: 6px; border-top: 1.5px solid var(--line); }
@@ -255,12 +254,12 @@ main.outside { padding-top: 60px; }
   .top nav a { padding: 10px 8px; font-size: 16px; }
   .event { grid-template-columns: 64px minmax(0, 1fr); gap: 10px 14px; padding: 16px 0; }
   .thumb { display: none; }
-  .event .numbers { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.25fr 0.6fr; gap: 12px; }
+  .event .numbers { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.2fr 0.85fr; gap: 12px; }
   .event .numbers > div:nth-child(n) { min-width: 0; }
   .event-photo { height: 210px; }
   .dates li { grid-template-columns: 1fr auto; gap: 6px 12px; }
   .row-actions { grid-column: 1 / -1; justify-content: flex-start; }
-  .first, .welcome, .public-numbers { grid-template-columns: 1fr; gap: 30px; }
+  .first, .welcome { grid-template-columns: 1fr; gap: 30px; }
   .welcome-side .drawings { display: none; }
   .promise-line { margin-bottom: 0; font-size: 24px; }
   main.outside { padding-top: 30px; }

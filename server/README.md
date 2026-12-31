@@ -74,21 +74,14 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - With a User account goes everything about the person. What they wrote in Event Chats stays without a name until those are deleted. An open Pair ends at once, and Tribeo looks for a new one for the other person. Open Reports about them are closed, and whoever filed them reads that the person has left (`reported_person_left`). An Admin's Report stays open while there is a Provider account, because it may be about that.
 - The address is free again when the clock has come round, after a minute at most. Whoever registers before that gets the email that they already have a Login.
 
-## Attendance and ratings
-
-- `getOpenQuestions` gives the dates to ask about: from the day after (German time), but not before the end, for 30 days. `answerAttendance` ends the question for good, also with `null` for "not now".
-- Stars come with a yes. Each person rates an Event once, however many of its dates they went to; later questions say `canRate: false`. This rule is the index `ratings_one_per_event` and `HAS_RATED` in `src/modules/attendance.ts`. Nobody rates their own Event.
-- The Provider Rating is a sum and a count of its own, so it stays when a User or an Event is deleted.
-- What is shown takes in new ratings three at a time (`RATINGS_AT_ONCE`), so it appears with the third and changes with every third. If it changed with each one, a Provider whose Event had a single guest would know that guest's stars. Never show `rating_sum`, `rating_count` or when somebody rated.
-- What it cannot hide: when three in a row all gave 1 star or all gave 5, the new average says so. And a Provider who gives two of the three with accounts of their own can work out the third.
-- Somebody who deletes the User account and registers again can rate a recurring Event again at a later date. A Provider who does the same starts without a rating, and without Events and likes.
-
 ## Limits
 
 - All numbers are in `src/core/limits.ts`: wrong passwords, emails and requests per address, Feed Requests, Data Exports, address lookups. Whoever reaches one gets status 429, the code `too_many` and a `reason` of its own.
 - Wrong passwords at sign-in count per email address and internet address, so a stranger locks out only themself, and 50 per email address from everywhere. Where somebody signed in is asked again, their Login has its own count: nobody else can keep them from exporting their data or deleting the account.
 - They are counted in the database, so several copies of the server count together, provided they have the same `photoSecret`: it hides who is counted. Unknown email addresses count like known ones, so a limit tells nobody who is registered.
 - For up to a day the server knows how many Feed Requests an account has made, under a hash of its id. It keeps neither their words nor what was found.
+- The AI may cost each User 1 dollar in 30 days (`aiTokens`), Feed Requests and their own Pairing judgments together. Before a call, as much as the largest one reads is set aside, and afterwards corrected to what it really cost. So however many begin at once, only the last one can go over, by its own cost. If the server stops in between, about a tenth of a cent too much stays counted. A Feed Request is then refused with `ai_budget_used_up`; Pairing leaves the User out, except for Pairs whose answers are known already. `getMeeting` tells that User, and nobody else, until when (the state `ai_budget_used_up`).
+- When an account is deleted, its counts go in the same moment. Those under an email address or an internet address end by themselves within an hour.
 - What the AI may cost in a day is in `tribeo.settings`, in dollars, for Feed Requests and Pairing each. At the ceiling, a Feed Request is answered as if the AI could not be reached, and Pairing goes on the next day. One Pairing cycle that is already running finishes, so the ceiling can be passed by the cost of one Event.
 - For checks on this computer, `TRIBEO_LIMITS="emailsAMinute=1000,emailsAnHour=1000,emailsFromOnePlace=1000,signInsFromOnePlace=1000" npm run dev` raises single limits. The others keep their real numbers.
 - At half of it and at the end the server writes a line with `WARNING` to its log.
@@ -144,6 +137,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 
 ## Before real Users
 
+- Somebody with an ordinary IPv6 connection has enough internet addresses to use up the 50 attempts for an email address, and can lock that person out of signing in for 15 minutes at a time. Whoever is signed in is not affected.
 - The counts for the limits are pseudonymous, not anonymous: name them in the privacy notice.
 - Limits per internet address use the address of the connection. On Cloud Run that is Google's proxy, so everybody would share one limit: take the address the proxy reports instead, and never one that the client can write itself.
 - Send lines with `WARNING` in the server's log to a person, for example with an alert in Google Cloud. Nobody sees them otherwise.
@@ -161,7 +155,7 @@ First name and photo, the Intents, the Event Chat, Pairing and the Pair Chat. Re
 - The tokens for confirming and for a new password are in the web address, so request logs could contain working links. Keep it out of them.
 - Event images can be opened by anyone who knows their long random address. That is fine because every User may see them. Users' photos must stay in a storage only the core can read.
 - An address of a User's photo works for anyone who has it, for up to 30 minutes and only while both people are in the chat. Keep these addresses out of request logs.
-- Every copy of the server must get the same `photoSecret`, also after a restart. Without one the server refuses to start, except with `TRIBEO_MODE=local`. With different ones, addresses of photos made by another copy do not work, and each copy counts the limits for itself, without any error.
+- Every copy of the server must get the same `photoSecret` of at least 32 bytes, also after a restart. Without one the server refuses to start, except with `TRIBEO_MODE=local`. With different ones, addresses of photos made by another copy do not work, and each copy counts the limits for itself, without any error.
 - On Cloud Run the server sleeps when unused, so nothing would delete old chats or find Pairs. Something outside, such as Cloud Scheduler, must start the jobs listed in `src/main.ts` every minute, through an entrance of its own that nobody else can use.
 - There is no limit on messages per User, on acceptances per User, or on uploads per Login over time. With 20,000 long messages a Data Export is 43 MB and takes almost 400 MB of memory for a moment, so choose the memory of the server accordingly. It makes one at a time.
 - The sign-in service will hold data of its own, such as the last sign-in and perhaps internet addresses. The Data Export does not contain them: find out what Supabase keeps, and name it in the notes or the privacy notice.

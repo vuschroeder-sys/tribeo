@@ -15,7 +15,7 @@
     "notFoundTitle": "Seite nicht gefunden",
     "notFound": "Diese Seite gibt es nicht oder nicht mehr."
   },
-  "menu": { "events": "Events", "rating": "Bewertung", "decisions": "Entscheidungen", "profile": "Profil" },
+  "menu": { "events": "Events", "decisions": "Entscheidungen", "profile": "Profil" },
   "date": {
     "when": "{{day}}, {{from}} – {{to}} Uhr",
     "whenOverDays": "{{day}}, {{from}} Uhr – {{lastDay}}, {{to}} Uhr",
@@ -200,6 +200,10 @@
     "free": "Während der Startphase kostet das Veröffentlichen nichts.",
     "deletedEvent": "Tribeo hat „{{title}}“ gelöscht. <why>Warum?</why>",
     "deletedDate": "Tribeo hat den Termin am {{day}} von „{{title}}“ gelöscht. <why>Warum?</why>",
+    "likeYou_one": "<strong>{{count}}</strong> Person gefällst du",
+    "likeYou_other": "<strong>{{count}}</strong> Personen gefällst du",
+    "noLikes": "Noch keine Likes",
+    "likesHint": "Diese Zahl können alle sehen. Wer dich mag, findet deine Events oben in der Liste und deine kommenden Events auch bei den eigenen Likes.",
     "upcoming": "Demnächst",
     "nothing": "Zurzeit ist nichts geplant.",
     "past": "Vorbei und abgesagt",
@@ -212,6 +216,7 @@
     "withGuests": "mit Begleitung",
     "ofPlaces": "von {{capacity}}, mit Begleitung",
     "liked": "Likes",
+    "allDates": "alle Termine",
     "firstTitle": "Dein erstes Event",
     "firstLead": "Willkommen, {{name}}. Erzähl, was bei dir los ist. Wer in der Nähe genau das sucht, findet es.",
     "first1": "<strong>Beschreib es in fünf kurzen Schritten.</strong> Du siehst sofort, wie es in der App aussieht.",
@@ -220,6 +225,7 @@
   },
   "event": {
     "numbersHint": "Mehr als diese Zahlen zeigen wir nicht, und nie, wer dahintersteht.",
+    "likedOnce": "Ein Like gilt dem ganzen Event und zählt pro Person einmal, egal wie viele Termine es gibt.",
     "edit": "Texte und Details ändern",
     "change": "Zeit oder Ort ändern",
     "changeAll": "Zeit oder Ort aller Termine ändern",
@@ -384,18 +390,6 @@
     "moved": "Zeit und Ort sind neu veröffentlicht. Alle müssen neu zusagen.",
     "corrected": "Deine Änderungen sind gespeichert. Alle Zusagen bleiben."
   },
-  "rating": {
-    "title": "So sieht man dich",
-    "lead": "Beide Zahlen sind öffentlich und helfen bei der Entscheidung, zu dir zu kommen.",
-    "rating": "Deine Bewertung",
-    "ofStars": "von 5 Sternen",
-    "average_one": "Durchschnitt aus {{count}} Bewertung",
-    "average_other": "Durchschnitt aus {{count}} Bewertungen",
-    "none": "Noch nicht genug Bewertungen",
-    "ratingHint": "Bewerten kann nur, wer bei einem deiner Events war, und zwar mit Sternen, ohne Text. Der Durchschnitt erscheint ab {{min}} Bewertungen. Neue kommen immer zu dritt dazu, damit niemand erkennt, wer wie viele Sterne gegeben hat.",
-    "likes": "So vielen gefällst du",
-    "likesHint": "Deine Events stehen bei ihnen oben in der Liste, und deine kommenden Events erscheinen unter denen, die ihnen gefallen."
-  },
   "decisions": {
     "title": "Entscheidungen von Tribeo",
     "lead": "Wenn Tribeo ein Event von dir oder einen einzelnen Termin löscht, findest du hier die Begründung.",
@@ -415,7 +409,7 @@
     "save": "Speichern",
     "saved": "Dein Profil ist gespeichert.",
     "deleteTitle": "Konto löschen",
-    "deleteText": "Dein Profil, deine Events und deine Bewertung verschwinden. Wenn du auch die Tribeo-App nutzt, bleibt dein Konto dort bestehen. Wenn nicht, wird auch dein Login gelöscht.",
+    "deleteText": "Dein Profil, deine Events und deine Likes verschwinden. Wenn du auch die Tribeo-App nutzt, bleibt dein Konto dort bestehen. Wenn nicht, wird auch dein Login gelöscht.",
     "delete": "Veranstalterkonto löschen",
     "ask": "Dein Veranstalterkonto löschen?",
     "forGood": "Endgültig löschen",
@@ -427,7 +421,7 @@
     "cancels_other": "{{count}} kommende Termine werden abgesagt.",
     "cancelsAndTells_one": "{{count}} kommender Termin wird abgesagt, und alle, die zugesagt haben, bekommen Bescheid.",
     "cancelsAndTells_other": "{{count}} kommende Termine werden abgesagt, und alle, die zugesagt haben, bekommen Bescheid.",
-    "lost": "Deine Bewertung und deine Likes sind verloren, auch wenn du dich neu registrierst.",
+    "lost": "Deine Likes sind verloren, auch wenn du dich neu registrierst.",
     "deleted": "Dein Veranstalterkonto ist gelöscht."
   },
   "preview": {

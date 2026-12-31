@@ -191,7 +191,7 @@ test("a new Login starts without a Provider account and without the demo Events"
   assert.equal((await api.signIn({ email: "neu@made-up.example", password: "something" })).interfaceLanguage, "de");
   assert.equal(await api.getMyProvider({}), null);
   await api.registerProvider({ name: "Neu", address: "Weg 1", category: "Bar", contactEmail: "neu@made-up.example", contactPhone: null, website: null });
-  assert.equal((await api.getMyProvider({}))!.rating, null);
+  assert.equal((await api.getMyProvider({}))!.likeCount, 0);
   assert.deepEqual((await api.getMyEvents({})).events, []);
 });
 

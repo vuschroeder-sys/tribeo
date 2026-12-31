@@ -92,10 +92,10 @@ test("starts in the browser's language, and in English when there is none of its
 test("dates, numbers and plurals follow the language", async () => {
   const [evening, night, days] = [["2027-01-12T18:00:00Z", "2027-01-12T21:00:00Z"], ["2027-01-12T18:00:00Z", "2027-01-13T01:00:00Z"], ["2027-01-12T09:00:00Z", "2027-01-14T17:00:00Z"]] as const;
   const seen = () => [whenText(...evening), whenText(...night), whenText(...days), rhythmText("monthly", "2027-01-26"), rhythmText("every_two_weeks", "2027-01-12"),
-    agesText({ minAge: 18, maxAge: null }), number(4.6, 1), number(1500), t("date.count", { count: 1 }), t("date.count", { count: 2 })];
-  assert.deepEqual(seen(), ["Tue 12 Jan, 19:00 – 22:00", "Tue 12 Jan, 19:00 – 02:00", "Tue 12 Jan, 10:00 – Thu 14 Jan, 18:00", "Every month on the fourth Tuesday", "Every 2 weeks on Tuesday", "From 18 years", "4.6", "1,500", "1 date", "2 dates"]);
+    agesText({ minAge: 18, maxAge: null }), number(1500), t("date.count", { count: 1 }), t("date.count", { count: 2 })];
+  assert.deepEqual(seen(), ["Tue 12 Jan, 19:00 – 22:00", "Tue 12 Jan, 19:00 – 02:00", "Tue 12 Jan, 10:00 – Thu 14 Jan, 18:00", "Every month on the fourth Tuesday", "Every 2 weeks on Tuesday", "From 18 years", "1,500", "1 date", "2 dates"]);
   await i18next.changeLanguage("de");
-  assert.deepEqual(seen(), ["Di., 12. Jan., 19:00 – 22:00 Uhr", "Di., 12. Jan., 19:00 – 02:00 Uhr", "Di., 12. Jan., 10:00 Uhr – Do., 14. Jan., 18:00 Uhr", "Jeden vierten Dienstag im Monat", "Alle 2 Wochen am Dienstag", "Ab 18 Jahren", "4,6", "1.500", "1 Termin", "2 Termine"]);
+  assert.deepEqual(seen(), ["Di., 12. Jan., 19:00 – 22:00 Uhr", "Di., 12. Jan., 19:00 – 02:00 Uhr", "Di., 12. Jan., 10:00 Uhr – Do., 14. Jan., 18:00 Uhr", "Jeden vierten Dienstag im Monat", "Alle 2 Wochen am Dienstag", "Ab 18 Jahren", "1.500", "1 Termin", "2 Termine"]);
 });
 
 test("a kept message follows the language, also the date in it", async () => {

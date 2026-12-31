@@ -34,7 +34,7 @@ export default async ({ check, evaluate, events, goBack, has, hasButton, pickDay
   await check("like from the Feed", () => hasButton("Unlike Tanztee mit Liveband"));
 
   await tap("Open Offener Spieleabend");
-  await check("Provider Rating on the Event page", () => evaluate(() => !!document.querySelector('[aria-label="Rated 4.7 of 5 stars, from 64 ratings"]')));
+  await check("how many like the Provider, and no ratings", async () => await has(/Liked by 214 Users/) && !await has(/rating|stars/i));
   await picture("event-with-photo");
   await tap("Report this Event");
   await tap("Wrong or misleading");

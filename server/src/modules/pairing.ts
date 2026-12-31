@@ -121,7 +121,7 @@ async function runAlone(context: Context<"schedule">, occurrenceId: string): Pro
 }
 
 async function runCycle(
-  { transaction, services, recordAiCall, timeNow }: Context<"schedule">, occurrenceId: string, signOfLife: () => Promise<void>,
+  { transaction, services, recordAiCall, timeNow, counter }: Context<"schedule">, occurrenceId: string, signOfLife: () => Promise<void>,
 ): Promise<number> {
   const begin = timeNow();
   const plan = await transaction(async (db) => {
@@ -162,9 +162,22 @@ async function runCycle(
       return services.judge.judgeCandidates(...input);
     },
   };
-  for (const { intent, eligible, known } of plan.possible) {
-    if (!eligible.length) continue;
-    const result = await runPairingCycle({ ...services.judge, ...judge }, { intent, profiles: texts, eligible, known });
+  for (const { intent, eligible: everyone, known } of plan.possible) {
+    const { eligible, budgets, withoutBudget } = await setAside(counter, everyone, known, signOfLife);
+    withoutBudget.forEach((user) => unfinished.add(user));
+    if (!eligible.length) {
+      for (const budget of budgets.values()) await budget.settle(0);
+      continue;
+    }
+    const spent = new Map<string, number>();
+    let result: Awaited<ReturnType<typeof runPairingCycle<string>>>;
+    try {
+      result = await runPairingCycle({ ...services.judge, ...judge }, { intent, profiles: texts, eligible, known });
+      for (const { user, provenance } of result.judged) spent.set(user, provenance.inputTokens); // one call each
+      for (const { user, error } of result.failed) spent.set(user, error.call?.inputTokens ?? 0);
+    } finally {
+      for (const [user, budget] of budgets) await budget.settle(spent.get(user) ?? 0);
+    }
     for (const call of result.calls) await recordAiCall("pairing", call);
     for (const { user, error } of result.failed) {
       await recordAiCall("pairing", error);
@@ -201,6 +214,26 @@ async function runCycle(
       [...toArrays(lookedAt.filter(({ userId }) => !unfinished.has(userId))), now]);
     return pairs.length;
   });
+}
+
+/**
+ * Sets aside the cost of one call for everyone who still has to be judged for. Whoever has used up their budget is
+ * left out, except where their side is known already: those Pairs cost them nothing.
+ */
+async function setAside(
+  counter: Context<"schedule">["counter"], possible: (readonly [string, string])[], known: DirectedJudgment<string>[], signOfLife: () => Promise<void>,
+) {
+  const isKnown = new Set(known.map(({ user, candidate }) => `${user} ${candidate}`));
+  const mustAsk = ([a, b]: readonly [string, string]) => [[a, b], [b, a]].filter(([user, candidate]) => !isKnown.has(`${user} ${candidate}`)).map(([user]) => user!);
+  const budgets = new Map<string, { settle(tokens: number): Promise<void> }>();
+  const withoutBudget = new Set<string>();
+  for (const user of new Set(possible.flatMap(mustAsk))) {
+    await signOfLife();
+    const budget = await counter.setAsideTokens(user);
+    if (budget) budgets.set(user, budget);
+    else withoutBudget.add(user);
+  }
+  return { budgets, withoutBudget, eligible: possible.filter((two) => !mustAsk(two).some((user) => withoutBudget.has(user))) };
 }
 
 /** Someone may look with both Intents but have only one open Pair: the best score of either comes first. */

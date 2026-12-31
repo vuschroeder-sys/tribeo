@@ -157,8 +157,6 @@ export function connectTo(serverUrl: string): { api: Api; account: Account } {
   const api: Api = {
     canMeet: true,
     canBlock: true,
-    getOpenQuestions: (input) => query("getOpenQuestions", input),
-    answerAttendance: command("answerAttendance"),
     getEndedPairs: (input) => query("getEndedPairs", input),
     getBlocks: (input) => query("getBlocks", input),
     unblockUser: command("unblockUser"),

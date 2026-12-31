@@ -10,7 +10,6 @@ import { EventScreen } from "./screens/EventScreen.tsx";
 import { EventsScreen } from "./screens/EventsScreen.tsx";
 import { ProfileScreen } from "./screens/ProfileScreen.tsx";
 import { PublishScreen } from "./screens/PublishScreen.tsx";
-import { RatingScreen } from "./screens/RatingScreen.tsx";
 import { NewProviderScreen, WelcomeScreen } from "./screens/WelcomeScreen.tsx";
 import { StoreProvider, useStore } from "./store.tsx";
 import { Button, Icon, PageTitle } from "./ui.tsx";
@@ -20,7 +19,7 @@ export function App() {
   return <StoreProvider><Site /></StoreProvider>;
 }
 
-const PAGES = ["events", "rating", "decisions", "profile"] as const;
+const PAGES = ["events", "decisions", "profile"] as const;
 
 const LanguageSwitch = ({ onPick }: { onPick: (code: Language) => void }) => (
   <select className="language" aria-label={t("site.language")} value={language()} onChange={(event) => onPick(event.target.value as Language)}>
@@ -42,7 +41,6 @@ function Site() {
     if (!data.provider) return <NewProviderScreen />;
     if (page === "" || page === "events") return <EventsScreen />;
     if (page === "publish") return <PublishScreen />;
-    if (page === "rating") return <RatingScreen />;
     if (page === "decisions") return <DecisionsScreen />;
     if (page === "profile") return <ProfileScreen />;
     const event = page === "event" && data.events.find((other) => other.eventId === eventId);

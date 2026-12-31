@@ -83,7 +83,7 @@ export function createDemoApi(pause = 120, wanted: InterfaceLanguage = "en"): Ap
     },
     async registerProvider(details) {
       if (provider) throw new ApiError("already_registered");
-      provider = { ...details, providerId: newId("provider"), likeCount: 0, rating: null };
+      provider = { ...details, providerId: newId("provider"), likeCount: 0 };
       return { providerId: provider.providerId };
     },
     async publishEvent({ recurrence, startsAt, endsAt, venueName, howToFindUs, location, image, ...texts }) {

@@ -498,7 +498,7 @@ export const deleteLogin = command({
       const [login] = await readLoginLines(db, [loginId]);
       if (!login) throw new CoreError("not_allowed", "admin_login", "An Admin Login cannot be deleted here.");
       await saveStatement(db, context, statement, { kind: "login", loginId, email, ground });
-      await eraseLogin(db, loginId, now);
+      await eraseLogin(db, loginId, now, context.counter);
       return login.interfaceLanguage;
     });
     if (email) sendEmail({ to: email, ...textsIn(language).loginDeleted(ground, statement, KEPT_MONTHS) });

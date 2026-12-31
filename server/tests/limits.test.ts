@@ -406,6 +406,79 @@ test("a Pair whose answers are all known costs nothing, so it does not need the 
   }
 });
 
+test("an unexpected error in one Pairing call leaves the others counted; whoever is not asked pays nothing", async () => {
+  await startPairing();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const { occurrenceId } = await pairing.event();
+    for (const name of ["Kim", "Bo", "Mia"]) await seeker(occurrenceId, name);
+    const { judge } = pairing.services;
+    const answer = judge.judgeCandidates.bind(judge);
+    judge.judgeCandidates = async (intent, user, candidates) => {
+      if (user.whoAreYou === "Mia") throw new Error("a mistake in the program");
+      await new Promise((resolve) => setTimeout(resolve, 100)); // still under way when Mia's fails
+      return answer(intent, user, candidates);
+    };
+    const strictly = createCore({ operations, pool: pairing.pool, services: pairing.services, publicUrl: "http://test", now: () => pairing.clock.now, photoSecret: SECRET });
+    await strictly.runScheduled("runPairingCycles");
+    expect(await spent(pairing)).toEqual([0, 600, 600]);
+    expect((await pairing.pool.query("SELECT input_tokens FROM tribeo.ai_days")).rows).toEqual([{ input_tokens: "1200" }]);
+    judge.judgeCandidates = answer;
+
+    // Only Bo is left beside Kim, who has no budget: nobody is asked, so Bo pays nothing.
+    await pairing.pool.query("DELETE FROM tribeo.users WHERE first_name = 'Mia'");
+    const { rows } = await pairing.pool.query("SELECT id, first_name FROM tribeo.users ORDER BY first_name");
+    const counter = new Counter(pairing.pool, LIMITS, () => pairing.clock.now, SECRET);
+    await (await counter.setAsideTokens(rows[1].id))!.settle(LIMITS.aiTokens.most);
+    for (let day = 0; day < 3; day++) {
+      pairing.clock.now = new Date(pairing.clock.now.getTime() + 24 * 3_600_000);
+      asked.length = 0;
+      await strictly.runScheduled("runPairingCycles");
+      expect(asked).toEqual([]);
+    }
+    expect(await spent(pairing)).toContain(600);
+    expect((await spent(pairing)).filter((uses) => uses > 600 && uses < LIMITS.aiTokens.most)).toEqual([]);
+  } finally {
+    log.mockRestore();
+    await pairing.stop();
+  }
+});
+
+test("an answer that is paid for arrives, even if its cost cannot be corrected", async () => {
+  await tribeo.event();
+  const token = await tribeo.user();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await tribeo.pool.query(`CREATE FUNCTION tribeo.refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no'; END $$`);
+  await tribeo.pool.query("CREATE TRIGGER refuse BEFORE UPDATE ON tribeo.limit_uses FOR EACH ROW WHEN (NEW.name = 'aiTokens') EXECUTE FUNCTION tribeo.refuse()");
+  expect(await outcome(run("judgeFeedRequest", { ...JANUARY, text: "Quiz" }, token))).toBe("ok");
+  expect(log).toHaveBeenCalledOnce();
+  expect(await spent()).toEqual([32_000]); // too much rather than nothing
+  log.mockRestore();
+});
+
+test("nothing at all is counted for an account that is being deleted at that moment", async () => {
+  const token = await tribeo.user();
+  await run("registerProvider", { name: "Bar", address: "Weg 1", category: "Bar", contactEmail: "bar@test.example" }, token);
+  const loginId = (await tribeo.services.signIn.verify(token))!;
+  const { rows: [{ userId, providerId }] } = await tribeo.pool.query(
+    'SELECT u.id AS "userId", p.id AS "providerId" FROM tribeo.users u JOIN tribeo.providers p USING (login_id) WHERE login_id = $1', [loginId]);
+  const counter = new Counter(tribeo.pool, LIMITS, () => tribeo.clock.now, SECRET);
+  const uses = [["feedRequests", userId], ["dataExports", userId], ["addressLookups", providerId], ["wrongPasswordsAgain", loginId]] as const;
+  for (const [name, id] of uses) await counter.use(name, id);
+  const counted = async () => (await tribeo.pool.query("SELECT 1 FROM tribeo.limit_uses WHERE name = ANY ($1)", [uses.map(([name]) => name)])).rowCount;
+  expect(await counted()).toBe(4);
+  const db = await tribeo.pool.connect();
+  await db.query("BEGIN");
+  await db.query("DELETE FROM tribeo.logins WHERE id = $1", [loginId]);
+  await counter.forget(db, [userId, providerId, loginId]);
+  const late = Promise.all(uses.map(([name, id]) => outcome(counter.use(name, id))));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await db.query("COMMIT");
+  db.release();
+  expect(await late).toEqual(many(4, "not_signed_in"));
+  expect(await counted()).toBe(0);
+});
+
 test("no count stays of a deleted account, whoever deletes it, and none is added afterwards", async () => {
   await tribeo.event();
   const admin = await tribeo.admin();

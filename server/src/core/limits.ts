@@ -10,7 +10,11 @@ export const inDollars = (tokens: number) => tokens * DOLLARS_PER_TOKEN;
 /** What Jev reads at once at most. So much is set aside before a call, because what it cost is known only afterwards. */
 const MOST_TOKENS_A_CALL = 32_000;
 
-interface Limit { most: number; minutes: number; reason: string; message: string }
+interface Limit {
+  most: number; minutes: number; reason: string; message: string;
+  /** The table of whoever is counted by their id. Nothing is counted for an account that is gone. */
+  of?: "logins" | "users" | "providers";
+}
 const HOUR = 60;
 const DAY = 24 * HOUR;
 const EMAILS = { reason: "too_many_emails", message: "Somebody has just asked for an email to this address. Please look in your inbox and spam folder, or try again later." };
@@ -24,21 +28,21 @@ export const LIMITS = {
   /** At sign-in, per email address, from wherever: for somebody who uses many internet addresses. */
   wrongPasswordsInAll: { most: 50, minutes: 15, ...PASSWORDS },
   /** Per Login, where somebody signed in is asked for the password again. Strangers cannot use it up. */
-  wrongPasswordsAgain: { most: 10, minutes: 15, ...PASSWORDS },
+  wrongPasswordsAgain: { of: "logins", most: 10, minutes: 15, ...PASSWORDS },
   /** Per email address, registered or not, and purpose: registering or a new password. */
   emailsAMinute: { most: 1, minutes: 1, ...EMAILS },
   emailsAnHour: { most: 5, minutes: HOUR, ...EMAILS },
   /** Per User. The same words with other dates or categories count again; one that the judge did not answer does not. */
-  feedRequests: { most: 20, minutes: DAY, reason: "feed_requests_used_up", message: "You have used all Feed Requests for today. You can still search without one." },
+  feedRequests: { of: "users", most: 20, minutes: DAY, reason: "feed_requests_used_up", message: "You have used all Feed Requests for today. You can still search without one." },
   /** Per User: 1 dollar in 30 days for Feed Requests and their own Pairing judgments together, counted in tokens. Against bots. */
   aiTokens: {
     most: Math.floor(1 / DOLLARS_PER_TOKEN), minutes: 30 * DAY, reason: "ai_budget_used_up",
     message: "You have used up what the AI may cost for one person for now. You can still search without words.",
   },
   /** Per User. A long one takes much memory. */
-  dataExports: { most: 5, minutes: DAY, reason: "too_many_exports", message: "You have downloaded your data often enough for today. Please try again tomorrow." },
+  dataExports: { of: "users", most: 5, minutes: DAY, reason: "too_many_exports", message: "You have downloaded your data often enough for today. Please try again tomorrow." },
   /** Per Provider. A series of 110 dates in different places needs 220: to check it and to save it. */
-  addressLookups: { most: 300, minutes: DAY, reason: "address_lookups_used_up", message: "Too many addresses for one day. Please go on tomorrow." },
+  addressLookups: { of: "providers", most: 300, minutes: DAY, reason: "address_lookups_used_up", message: "Too many addresses for one day. Please go on tomorrow." },
   /** Per internet address. High, because many people can share one. */
   signInsFromOnePlace: { most: 100, minutes: 15, ...REQUESTS },
   emailsFromOnePlace: { most: 30, minutes: 15, ...REQUESTS },
@@ -62,16 +66,22 @@ export class Counter {
 
   /** Counts one use, or refuses when all are used up. Of many at once, no more than allowed get through. */
   async use(name: LimitName, who: string) {
-    const { most, minutes, reason, message } = this.#limits[name];
+    const { most, minutes, reason, message, of } = this.#limits[name];
     const now = this.#now();
+    // Holds the account for a moment, so that no count is left when it is being deleted right now.
     const { rowCount } = await this.#pool.query(
-      `INSERT INTO tribeo.limit_uses AS l (name, who, uses, ends_at) VALUES ($1, $2, 1, $4)
+      `INSERT INTO tribeo.limit_uses AS l (name, who, uses, ends_at)
+       SELECT $1, $2, 1, $4::timestamptz ${of ? `FROM (SELECT 1 FROM tribeo.${of} WHERE id = $6 FOR KEY SHARE) someone` : "WHERE true"}
        ON CONFLICT (name, who) DO UPDATE SET
          uses = CASE WHEN l.ends_at <= $3 THEN 1 ELSE l.uses + 1 END, ends_at = CASE WHEN l.ends_at <= $3 THEN $4 ELSE l.ends_at END
        WHERE l.ends_at <= $3 OR l.uses < $5`,
-      [name, this.#hash(who), now, new Date(now.getTime() + minutes * 60_000), most],
+      [name, this.#hash(who), now, new Date(now.getTime() + minutes * 60_000), most, ...(of ? [who] : [])],
     );
-    if (!rowCount) throw new CoreError("too_many", reason, message);
+    if (rowCount) return;
+    if (of && !(await this.#pool.query(`SELECT 1 FROM tribeo.${of} WHERE id = $1`, [who])).rowCount) {
+      throw new CoreError("not_signed_in", "not_signed_in", "Please sign in.");
+    }
+    throw new CoreError("too_many", reason, message);
   }
   /** One use that is not to count after all. */
   async giveBack(name: LimitName, who: string) {

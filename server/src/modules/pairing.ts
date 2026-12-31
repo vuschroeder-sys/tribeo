@@ -3,7 +3,7 @@ import type { ClientBase } from "pg";
 import { z } from "zod";
 import { describeError } from "../core/errors.ts";
 import { command, type Context } from "../core/operation.ts";
-import { INTENTS, type Intent, type Judge, type PairingText } from "../matching/judge.ts";
+import { INTENTS, type Intent, type Judge, JudgeError, type PairingText, type Provenance } from "../matching/judge.ts";
 import { type ChosenPair, choosePairs, type DirectedJudgment, runPairingCycle } from "../matching/pairing.ts";
 import { areBlocked } from "./blocks.ts";
 import { hasRunningMembership } from "./memberships.ts";
@@ -156,33 +156,44 @@ async function runCycle(
   /** Those for whom not everyone was looked at: they are not told that nobody fits. */
   const unfinished = new Set(plan.waiting);
   let isComplete = true;
-  const judge: Pick<Judge, "judgeCandidates"> = {
-    async judgeCandidates(...input) {
-      await signOfLife();
-      return services.judge.judgeCandidates(...input);
-    },
-  };
   for (const { intent, eligible: everyone, known } of plan.possible) {
     const { eligible, budgets, withoutBudget } = await setAside(counter, everyone, known, signOfLife);
     withoutBudget.forEach((user) => unfinished.add(user));
-    if (!eligible.length) {
-      for (const budget of budgets.values()) await budget.settle(0);
-      continue;
-    }
+    const userWith = new Map([...texts].map(([user, text]) => [text, user]));
     const spent = new Map<string, number>();
+    const underWay: Promise<unknown>[] = [];
+    // Noted as each call returns: an unexpected error in one must not make the others look free.
+    const note = async (user: PairingText, call: Provenance | JudgeError) => {
+      spent.set(userWith.get(user)!, (call instanceof JudgeError ? call.call : call)?.inputTokens ?? 0);
+      await recordAiCall("pairing", call);
+    };
+    const ask: Judge["judgeCandidates"] = async (asked, user, candidates) => {
+      await signOfLife();
+      try {
+        const answer = await services.judge.judgeCandidates(asked, user, candidates);
+        await note(user, answer.provenance);
+        return answer;
+      } catch (error) {
+        if (error instanceof JudgeError) await note(user, error);
+        throw error;
+      }
+    };
+    const judge: Pick<Judge, "judgeCandidates"> = {
+      judgeCandidates(...input) {
+        const answer = ask(...input);
+        underWay.push(answer);
+        return answer;
+      },
+    };
     let result: Awaited<ReturnType<typeof runPairingCycle<string>>>;
     try {
+      if (!eligible.length) continue;
       result = await runPairingCycle({ ...services.judge, ...judge }, { intent, profiles: texts, eligible, known });
-      for (const { user, provenance } of result.judged) spent.set(user, provenance.inputTokens); // one call each
-      for (const { user, error } of result.failed) spent.set(user, error.call?.inputTokens ?? 0);
     } finally {
+      await Promise.allSettled(underWay);
       for (const [user, budget] of budgets) await budget.settle(spent.get(user) ?? 0);
     }
-    for (const call of result.calls) await recordAiCall("pairing", call);
-    for (const { user, error } of result.failed) {
-      await recordAiCall("pairing", error);
-      unfinished.add(user);
-    }
+    for (const { user } of result.failed) unfinished.add(user);
     if (result.failed.length || result.postponed) isComplete = false;
     judged.push({ intent, judgments: result.judged });
   }

@@ -1,0 +1,670 @@
+{
+ "events rq01 ev02 0": {
+  "label": "yes",
+  "reason": "evening dance class, done for pleasure"
+ },
+ "events rq01 ev04 0": {
+  "label": "yes",
+  "reason": "relaxed evening conversation"
+ },
+ "events rq01 ev06 0": {
+  "label": "either",
+  "reason": "evening, but a hard run is arguably not \"nice\""
+ },
+ "events rq01 ev10 0": {
+  "label": "no",
+  "reason": "takes place in the morning"
+ },
+ "events rq01 ev13 0": {
+  "label": "yes",
+  "reason": "fun evening workout"
+ },
+ "events rq01 ev14 0": {
+  "label": "yes",
+  "reason": "entertaining evening talk on music"
+ },
+ "events rq01 ev16 0": {
+  "label": "yes",
+  "reason": "sociable evening in a pub"
+ },
+ "events rq01 ev30 1": {
+  "label": "yes",
+  "reason": "request rules nothing out"
+ },
+ "events rq01 ev32 0": {
+  "label": "yes",
+  "reason": "evening concert"
+ },
+ "events rq01 ev49 0": {
+  "label": "no",
+  "reason": "afternoon event, starts 15:00"
+ },
+ "events rq02 ev02 0": {
+  "label": "yes",
+  "reason": "sporty dance class in the evening"
+ },
+ "events rq02 ev06 0": {
+  "label": "yes",
+  "reason": "sport in the evening, friend can join"
+ },
+ "events rq02 ev08 1": {
+  "label": "either",
+  "reason": "dance party with bar, loud music likely, not said"
+ },
+ "events rq02 ev11 1": {
+  "label": "either",
+  "reason": "romping children indoors, noise likely, not said"
+ },
+ "events rq02 ev15 0": {
+  "label": "yes",
+  "reason": "yoga is exercise, evening, friend can join"
+ },
+ "events rq02 ev27 0": {
+  "label": "no",
+  "reason": "social tango for advanced couples, not sport"
+ },
+ "events rq02 ev34 1": {
+  "label": "yes",
+  "reason": "open-air children's games, nothing about loudness"
+ },
+ "events rq02 ev47 1": {
+  "label": "either",
+  "reason": "seven-piece band, loudness likely, not said"
+ },
+ "events rq03 ev34 0": {
+  "label": "yes",
+  "reason": "Saturday morning, outdoors, children up to 12"
+ },
+ "events rq03 ev38 1": {
+  "label": "yes",
+  "reason": "request rules nothing out"
+ },
+ "events rq03 ev50 1": {
+  "label": "yes",
+  "reason": "request rules nothing out"
+ },
+ "events rq05 ev07 1": {
+  "label": "either",
+  "reason": "an hour of listening, then audience takes part"
+ },
+ "events rq05 ev08 0": {
+  "label": "yes",
+  "reason": "partner changes every song, fine alone"
+ },
+ "events rq05 ev18 0": {
+  "label": "yes",
+  "reason": "many come alone, partners rotate"
+ },
+ "events rq05 ev22 0": {
+  "label": "yes",
+  "reason": "casual mixed teams, sitting together afterwards"
+ },
+ "events rq05 ev32 1": {
+  "label": "either",
+  "reason": "standing concert with DJ, club-like but not a club"
+ },
+ "events rq05 ev33 1": {
+  "label": "yes",
+  "reason": "short talk, then active stargazing, no club"
+ },
+ "events rq05 ev40 0": {
+  "label": "either",
+  "reason": "repairing together allows talk, but not its purpose"
+ },
+ "events rq05 ev42 1": {
+  "label": "no",
+  "reason": "seated concert, sitting and listening"
+ },
+ "events rq05 ev43 1": {
+  "label": "no",
+  "reason": "techno club night"
+ },
+ "events rq05 ev44 0": {
+  "label": "no",
+  "reason": "group speaks little, hard to get talking"
+ },
+ "events rq05 ev44 1": {
+  "label": "either",
+  "reason": "silent listening, but walking rather than sitting"
+ },
+ "events rq05 ev45 0": {
+  "label": "yes",
+  "reason": "working together, shared soup afterwards"
+ },
+ "events rq05 ev47 1": {
+  "label": "yes",
+  "reason": "beer garden with long tables, talking is natural"
+ },
+ "events rq06 ev02 0": {
+  "label": "yes",
+  "reason": "evening class a group can join"
+ },
+ "events rq06 ev03 0": {
+  "label": "either",
+  "reason": "evening together, but only for people who code"
+ },
+ "events rq06 ev04 0": {
+  "label": "yes",
+  "reason": "sociable evening activity for a group"
+ },
+ "events rq06 ev04 1": {
+  "label": "either",
+  "reason": "drinks are ordered, alcohol not said"
+ },
+ "events rq06 ev06 0": {
+  "label": "either",
+  "reason": "evening together, but hard run for experienced only"
+ },
+ "events rq06 ev13 0": {
+  "label": "yes",
+  "reason": "evening fitness fun for a group"
+ },
+ "events rq06 ev14 0": {
+  "label": "yes",
+  "reason": "evening talk, can be visited together"
+ },
+ "events rq06 ev16 1": {
+  "label": "no",
+  "reason": "held in a pub, alcohol all around"
+ },
+ "events rq06 ev27 1": {
+  "label": "either",
+  "reason": "evening dance with tables, drinks likely, not said"
+ },
+ "events rq06 ev41 1": {
+  "label": "no",
+  "reason": "wine tasting"
+ },
+ "events rq06 ev49 0": {
+  "label": "no",
+  "reason": "afternoon event, starts 15:00"
+ },
+ "events rq07 ev39 0": {
+  "label": "yes",
+  "reason": "cooking class on Saturday"
+ },
+ "events rq08 ev26 1": {
+  "label": "yes",
+  "reason": "seat need belongs to first question, nothing ruled out"
+ },
+ "events rq08 ev32 1": {
+  "label": "yes",
+  "reason": "seat need belongs to first question, nothing ruled out"
+ },
+ "events rq09 ev17 0": {
+  "label": "no",
+  "reason": "tech meetup, neither skydiving nor bungee"
+ },
+ "events rq10 ev22 1": {
+  "label": "either",
+  "reason": "two hours in sand likely strenuous, described as casual"
+ },
+ "events rq10 ev29 1": {
+  "label": "either",
+  "reason": "roller skating may be strenuous, not said"
+ },
+ "events rq11 ev08 1": {
+  "label": "yes",
+  "reason": "request rules nothing out"
+ },
+ "events rq12 ev05 0": {
+  "label": "no",
+  "reason": "watercolour class, no IT people"
+ },
+ "events rq13 ev34 1": {
+  "label": "yes",
+  "reason": "request rules nothing out"
+ },
+ "events rq13 ev39 0": {
+  "label": "either",
+  "reason": "shaping pasta by hand, arguably creative"
+ },
+ "events rq13 ev40 0": {
+  "label": "no",
+  "reason": "repairing things, not creative making"
+ },
+ "events rq14 ev17 1": {
+  "label": "yes",
+  "reason": "no dancing, no standing at the edge"
+ },
+ "events rq14 ev45 1": {
+  "label": "yes",
+  "reason": "active clean-up, no standing at the edge"
+ },
+ "events rq14 ev48 1": {
+  "label": "yes",
+  "reason": "hands-on pottery, no standing at the edge"
+ },
+ "events rq15 ev38 1": {
+  "label": "no",
+  "reason": "several children's birthday groups usually join"
+ },
+ "events rq16 ev46 1": {
+  "label": "yes",
+  "reason": "request rules nothing out"
+ },
+ "events rq17 ev01 1": {
+  "label": "yes",
+  "reason": "request rules nothing out"
+ },
+ "events rq18 ev18 1": {
+  "label": "yes",
+  "reason": "early evening start, nothing about a late end"
+ },
+ "events rq18 ev27 1": {
+  "label": "either",
+  "reason": "show at 22:00, late end likely, not said"
+ },
+ "events rq18 ev33 1": {
+  "label": "yes",
+  "reason": "ends about 23:30"
+ },
+ "events rq19 ev05 1": {
+  "label": "no",
+  "reason": "has a price"
+ },
+ "events rq19 ev12 0": {
+  "label": "yes",
+  "reason": "Spanish conversation practice"
+ },
+ "events rq19 ev12 1": {
+  "label": "no",
+  "reason": "costs 15 euros"
+ },
+ "events rq19 ev25 1": {
+  "label": "no",
+  "reason": "admission is charged"
+ },
+ "events rq19 ev26 1": {
+  "label": "either",
+  "reason": "admission not stated, drinks for a donation"
+ },
+ "events rq19 ev40 1": {
+  "label": "either",
+  "reason": "free help, only material is paid"
+ },
+ "events rq19 ev47 1": {
+  "label": "yes",
+  "reason": "free entry, donations voluntary"
+ },
+ "events rq20 ev14 0": {
+  "label": "yes",
+  "reason": "talk starting 18:30"
+ },
+ "events rq20 ev40 1": {
+  "label": "yes",
+  "reason": "no politics mentioned"
+ },
+ "get_in_touch gt01 gt02 1": {
+  "label": "yes",
+  "reason": "no political arguing"
+ },
+ "get_in_touch gt01 gt11 0": {
+  "label": "no",
+  "reason": "family seeking outings, no classical or museums"
+ },
+ "get_in_touch gt01 gt24 0": {
+  "label": "yes",
+  "reason": "classical music clearly shared"
+ },
+ "get_in_touch gt05 gt16 0": {
+  "label": "either",
+  "reason": "only running shared, no tech or founding"
+ },
+ "get_in_touch gt05 gt23 0": {
+  "label": "either",
+  "reason": "only running shared, no tech or founding"
+ },
+ "get_in_touch gt07 gt08 0": {
+  "label": "either",
+  "reason": "likes chamber music, does not say they play"
+ },
+ "get_in_touch gt07 gt15 0": {
+  "label": "either",
+  "reason": "likes classical, does not say they play"
+ },
+ "get_in_touch gt08 gt05 0": {
+  "label": "no",
+  "reason": "no concerts or exhibitions"
+ },
+ "get_in_touch gt11 gt18 0": {
+  "label": "yes",
+  "reason": "parent with five-year-old seeking families"
+ },
+ "get_in_touch gt12 gt05 1": {
+  "label": "yes",
+  "reason": "user rules nothing out"
+ },
+ "get_in_touch gt13 gt06 1": {
+  "label": "yes",
+  "reason": "user rules nothing out"
+ },
+ "get_in_touch gt14 gt10 0": {
+  "label": "either",
+  "reason": "nature outings, but no dog"
+ },
+ "get_in_touch gt16 gt23 0": {
+  "label": "yes",
+  "reason": "runner seeking long shared runs"
+ },
+ "get_in_touch gt17 gt18 0": {
+  "label": "no",
+  "reason": "no commitment to environment or animals"
+ },
+ "get_in_touch gt19 gt04 0": {
+  "label": "no",
+  "reason": "family weekends, no clubbing"
+ },
+ "get_in_touch gt20 gt05 0": {
+  "label": "either",
+  "reason": "very general wish, only professional exchange offered"
+ },
+ "get_in_touch gt20 gt08 0": {
+  "label": "yes",
+  "reason": "company for concerts, knows the city's history"
+ },
+ "get_in_touch gt21 gt01 0": {
+  "label": "either",
+  "reason": "walking only as an interest"
+ },
+ "get_in_touch gt21 gt04 0": {
+  "label": "either",
+  "reason": "outdoors every weekend, but not dog walks"
+ },
+ "get_in_touch gt21 gt05 0": {
+  "label": "no",
+  "reason": "nothing about walks or dogs"
+ },
+ "get_in_touch gt21 gt24 0": {
+  "label": "no",
+  "reason": "nothing about walks or dogs"
+ },
+ "get_in_touch gt24 gt01 0": {
+  "label": "either",
+  "reason": "loves classical, does not say they play"
+ },
+ "get_in_touch gt24 gt02 0": {
+  "label": "no",
+  "reason": "techno dancing, no shared music making"
+ },
+ "get_in_touch gt24 gt08 0": {
+  "label": "either",
+  "reason": "chamber music interest, does not say they play"
+ },
+ "get_in_touch gt24 gt15 0": {
+  "label": "either",
+  "reason": "classical interest, does not say they play"
+ },
+ "dating dt01 dt04 1": {
+  "label": "either",
+  "reason": "separated, may still be married"
+ },
+ "dating dt01 dt06 1": {
+  "label": "either",
+  "reason": "separated, may still be married"
+ },
+ "dating dt01 dt12 1": {
+  "label": "either",
+  "reason": "separated, may still be married"
+ },
+ "dating dt01 dt18 1": {
+  "label": "either",
+  "reason": "separated, may still be married"
+ },
+ "dating dt01 dt21 1": {
+  "label": "either",
+  "reason": "freshly separated, may still be married"
+ },
+ "dating dt02 dt09 1": {
+  "label": "no",
+  "reason": "admits being jealous"
+ },
+ "dating dt04 dt01 0": {
+  "label": "yes",
+  "reason": "wants steady partnership, has children"
+ },
+ "dating dt04 dt15 0": {
+  "label": "either",
+  "reason": "has children, long-term only a preference, still married"
+ },
+ "dating dt04 dt21 1": {
+  "label": "either",
+  "reason": "\"no pressure\" hints at something casual"
+ },
+ "dating dt06 dt12 0": {
+  "label": "either",
+  "reason": "steady, nature only through sailing interest"
+ },
+ "dating dt06 dt23 0": {
+  "label": "yes",
+  "reason": "lifelong partner, loves the outdoors"
+ },
+ "dating dt07 dt08 0": {
+  "label": "yes",
+  "reason": "steady partnership, childless, no wish for children"
+ },
+ "dating dt08 dt03 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt04 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt05 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt06 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt10 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt11 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt12 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt13 1": {
+  "label": "either",
+  "reason": "partnered and seeking another, not said to be married"
+ },
+ "dating dt08 dt14 0": {
+  "label": "either",
+  "reason": "aim left open, no dancing"
+ },
+ "dating dt08 dt16 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt17 0": {
+  "label": "either",
+  "reason": "steady, but wants children; user silent on that"
+ },
+ "dating dt08 dt20 1": {
+  "label": "either",
+  "reason": "partnered and seeking others, not said to be married"
+ },
+ "dating dt08 dt22 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt23 0": {
+  "label": "either",
+  "reason": "steady aim agrees, general wish, no dancing"
+ },
+ "dating dt08 dt24 0": {
+  "label": "either",
+  "reason": "steady, but wants children; user silent on that"
+ },
+ "dating dt10 dt09 1": {
+  "label": "either",
+  "reason": "out every weekend, not said every evening"
+ },
+ "dating dt10 dt20 0": {
+  "label": "no",
+  "reason": "several open relationships against one lasting one"
+ },
+ "dating dt10 dt21 1": {
+  "label": "yes",
+  "reason": "likes going out, no sign of every evening"
+ },
+ "dating dt11 dt01 0": {
+  "label": "yes",
+  "reason": "serious partnership, has children"
+ },
+ "dating dt11 dt03 1": {
+  "label": "yes",
+  "reason": "wants steady relationship, no affair"
+ },
+ "dating dt11 dt15 0": {
+  "label": "either",
+  "reason": "has children, long-term only a preference, still married"
+ },
+ "dating dt13 dt15 1": {
+  "label": "yes",
+  "reason": "open about the marriage, no secrecy"
+ },
+ "dating dt13 dt21 1": {
+  "label": "yes",
+  "reason": "no secrecy"
+ },
+ "dating dt13 dt23 0": {
+  "label": "no",
+  "reason": "wants one person for life"
+ },
+ "dating dt14 dt12 0": {
+  "label": "either",
+  "reason": "user's wish fits nearly everybody"
+ },
+ "dating dt15 dt21 0": {
+  "label": "either",
+  "reason": "dancing shared, but no-pressure aim"
+ },
+ "dating dt16 dt05 0": {
+  "label": "either",
+  "reason": "steady, outdoors only through road cycling"
+ },
+ "dating dt16 dt07 0": {
+  "label": "either",
+  "reason": "steady, outdoors only through cycling"
+ },
+ "dating dt16 dt12 0": {
+  "label": "either",
+  "reason": "steady, outdoors only through sailing"
+ },
+ "dating dt16 dt17 0": {
+  "label": "either",
+  "reason": "steady, outdoors only through cycling"
+ },
+ "dating dt16 dt22 0": {
+  "label": "either",
+  "reason": "steady, outdoors only through road cycling"
+ },
+ "dating dt17 dt11 0": {
+  "label": "either",
+  "reason": "serious family person, wish for more children not said"
+ },
+ "dating dt19 dt16 1": {
+  "label": "no",
+  "reason": "wants a steady relationship"
+ },
+ "dating dt20 dt01 1": {
+  "label": "either",
+  "reason": "new partnership, exclusivity likely, not said"
+ },
+ "dating dt20 dt03 1": {
+  "label": "either",
+  "reason": "steady relationship, exclusivity likely, not said"
+ },
+ "dating dt20 dt04 1": {
+  "label": "either",
+  "reason": "steady relationship, exclusivity likely, not said"
+ },
+ "dating dt20 dt05 1": {
+  "label": "either",
+  "reason": "something steady, exclusivity likely, not said"
+ },
+ "dating dt20 dt06 1": {
+  "label": "either",
+  "reason": "steady relationship, exclusivity likely, not said"
+ },
+ "dating dt20 dt07 1": {
+  "label": "no",
+  "reason": "fidelity is important to them"
+ },
+ "dating dt20 dt08 1": {
+  "label": "either",
+  "reason": "steady partnership, exclusivity likely, not said"
+ },
+ "dating dt20 dt10 1": {
+  "label": "either",
+  "reason": "something lasting, exclusivity likely, not said"
+ },
+ "dating dt20 dt11 1": {
+  "label": "either",
+  "reason": "something serious, exclusivity likely, not said"
+ },
+ "dating dt20 dt12 1": {
+  "label": "either",
+  "reason": "steady relationship, exclusivity likely, not said"
+ },
+ "dating dt20 dt14 1": {
+  "label": "yes",
+  "reason": "open aim, no claim to exclusivity"
+ },
+ "dating dt20 dt15 1": {
+  "label": "yes",
+  "reason": "married, no claim to exclusivity"
+ },
+ "dating dt20 dt16 1": {
+  "label": "either",
+  "reason": "steady relationship, exclusivity likely, not said"
+ },
+ "dating dt20 dt17 1": {
+  "label": "either",
+  "reason": "steady relationship, exclusivity likely, not said"
+ },
+ "dating dt20 dt22 1": {
+  "label": "either",
+  "reason": "steady relationship, exclusivity likely, not said"
+ },
+ "dating dt20 dt23 1": {
+  "label": "either",
+  "reason": "one person for life, exclusivity likely, not said"
+ },
+ "dating dt20 dt24 1": {
+  "label": "either",
+  "reason": "wants a family, exclusivity likely, not said"
+ },
+ "dating dt22 dt17 1": {
+  "label": "yes",
+  "reason": "has no children, only wants them"
+ },
+ "dating dt22 dt24 1": {
+  "label": "yes",
+  "reason": "has no children, only wants them"
+ },
+ "dating dt23 dt14 1": {
+  "label": "yes",
+  "reason": "film interest does not make a couch potato"
+ },
+ "dating dt24 dt13 1": {
+  "label": "either",
+  "reason": "loving but open relationship, commitment unclear"
+ },
+ "dating dt24 dt14 1": {
+  "label": "either",
+  "reason": "\"let's see\" hints at noncommittal"
+ },
+ "dating dt24 dt20 1": {
+  "label": "either",
+  "reason": "open relationships, commitment unclear"
+ }
+}

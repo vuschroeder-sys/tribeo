@@ -78,7 +78,14 @@ export const both = (a: Label, b: Label): Label => (a === "no" || b === "no" ? "
 
 // ---- The frozen answer key
 
-export interface Key { labels: Record<string, Label>; made: string; checked: Record<string, number> }
+export interface Key {
+  labels: Record<string, Label>;
+  /** What the referee decided because the labellers disagreed, with the reason. */
+  referee: Record<string, string>;
+  made: string;
+  /** Labels both gave alike that the referee checked blindly, and where the referee differs. */
+  sample: { size: number; different: string[] };
+}
 const DATA_FILES = ["rules.md", "data/requests.json", "data/events.json", "data/people-get-in-touch.json", "data/people-dating.json", "data/manipulations.json"];
 /** Over the key and every text it was made for, so that neither can change unnoticed. */
 export function checksum(key = text("data/key.json")) {
@@ -87,7 +94,17 @@ export function checksum(key = text("data/key.json")) {
   return hash.digest("hex");
 }
 
-export interface UsedKey { of: (pair: Pair) => Label; checksum: string; draft: boolean }
+export interface UsedKey {
+  of: (pair: Pair) => Label;
+  checksum: string;
+  draft: boolean;
+  referee?: Key["referee"];
+  sample?: Key["sample"];
+  made?: string;
+}
+/** The same key with everything the referee decided taken out of the count. */
+export const withoutReferee = (key: UsedKey): UsedKey =>
+  ({ ...key, of: (pair) => (key.referee?.[nameOf(pair)] ? "either" : key.of(pair)) });
 /** The frozen key. Before there is one, the first labeller's answers serve as a draft for trying things out. */
 export function loadKey(): UsedKey {
   if (!existsSync(path("data/key.json"))) {
@@ -96,9 +113,9 @@ export function loadKey(): UsedKey {
   }
   const sum = checksum();
   if (text("data/key.sha256").trim() !== sum) throw new Error("The answer key or its texts were changed after freezing");
-  const { labels } = json("data/key.json") as Key;
+  const { labels, ...rest } = json("data/key.json") as Key;
   if (allPairs.some((pair) => !labels[nameOf(pair)])) throw new Error("The answer key is incomplete");
-  return { of: (pair) => labels[nameOf(pair)]!, checksum: sum, draft: false };
+  return { of: (pair) => labels[nameOf(pair)]!, checksum: sum, draft: false, ...rest };
 }
 
 // ---- Answers of a judge

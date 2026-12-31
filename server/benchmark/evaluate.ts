@@ -6,7 +6,7 @@ import { DEFAULT_MODEL } from "../src/matching/jev.ts";
 import { USD_PER_MILLION_INPUT_TOKENS } from "../tests/matching/evaluation.ts";
 import {
   add, allTwos, askers, atTheTop, both, candidates, type CallSet, count, type Counts, DEFAULT_LIMITS, events, isGoodPair,
-  type Label, type Limits, loadKey, manipulations, measures, pairName, pairsFrom, type Part, PARTS, path, people, type Question, requests, type Row, shown,
+  type Label, type Limits, loadKey, nameOf, manipulations, measures, pairName, pairsFrom, type Part, PARTS, path, people, type Question, requests, type Row, shown, type UsedKey, withoutReferee,
 } from "./lib.ts";
 import { esc, page } from "./page.ts";
 
@@ -38,13 +38,14 @@ const RUNS = judged.runs.length;
 
 // ---- Labels
 
-const labelMap = (part: Part, asker: string, question?: Question) => new Map(candidates(part, asker).map((candidate): [string, Label] => {
-  const of = (q: Question) => key.of({ part, asker, candidate, question: q });
+const agreedOnly = withoutReferee(key);
+const labelMap = (part: Part, asker: string, question?: Question, from: UsedKey = key) => new Map(candidates(part, asker).map((candidate): [string, Label] => {
+  const of = (q: Question) => from.of({ part, asker, candidate, question: q });
   return [candidate, question === undefined ? both(of(0), of(1)) : of(question)];
 }));
 const showLabels = new Map(requests.map(({ id }) => [id, labelMap("events", id)]));
-const pairLabels = (intent: "get_in_touch" | "dating") =>
-  new Map(allTwos(intent).map((two) => [pairName(...two), isGoodPair(key, intent, two)]));
+const pairLabels = (intent: "get_in_touch" | "dating", from: UsedKey = key) =>
+  new Map(allTwos(intent).map((two) => [pairName(...two), isGoodPair(from, intent, two)]));
 const INTENTS = ["get_in_touch", "dating"] as const;
 const intentName = { get_in_touch: "Get in touch", dating: "Dating" };
 
@@ -53,14 +54,14 @@ const intentName = { get_in_touch: "Get in touch", dating: "Dating" };
 type Select = (run: Runs[number], asker: string) => string[];
 const byJudge = (limits: Limits = DEFAULT_LIMITS): Select => (run, asker) => shown(run.get("events")!.get(asker)!, limits);
 const everything: Select = () => events.map(({ id }) => id); // by start time, as the app lists them
-const eventCounts = (run: Runs[number], ids: string[], select: Select) =>
-  add(ids.map((id) => count(new Set(select(run, id)), showLabels.get(id)!)));
+const eventCounts = (run: Runs[number], ids: string[], select: Select, from: UsedKey = key) =>
+  add(ids.map((id) => count(new Set(select(run, id)), labelMap("events", id, undefined, from))));
 const top = (run: Runs[number], select: Select) => {
   const values = requests.map(({ id }) => atTheTop(select(run, id), showLabels.get(id)!)).filter((value) => value !== null);
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 };
-const pairCounts = (run: Runs[number], intent: (typeof INTENTS)[number], limits = DEFAULT_LIMITS) =>
-  count(new Set(pairsFrom(intent, run.get(intent)!, limits).possible.map((two) => pairName(...two))), pairLabels(intent));
+const pairCounts = (run: Runs[number], intent: (typeof INTENTS)[number], from: UsedKey = key) =>
+  count(new Set(pairsFrom(intent, run.get(intent)!).possible.map((two) => pairName(...two))), pairLabels(intent, from));
 const questionCounts = (run: Runs[number], part: Part, question: Question, wanted: "yes" | "no") => add(askers(part).map((asker) => {
   const answers = run.get(part)!.get(asker)!;
   const flip = (label: Label): Label => (wanted === "yes" || label === "either" ? label : label === "yes" ? "no" : "yes");
@@ -88,12 +89,16 @@ const list = (items: string[]) => (items.length ? `<ul>${items.map((item) => `<l
 
 // ---- Per request
 
+/** Whether the referee decided one of the two questions. */
+const refereed = (part: Part, asker: string, candidate: string) =>
+  ([0, 1] as const).some((question) => key.referee?.[nameOf({ part, asker, candidate, question })]);
+
 const title = new Map(events.map((event) => [event.id, event.title]));
 const run1 = judged.runs[0]!;
 const flips = (id: string, event: string) => new Set(judged.runs.map((run) => shown(run.get("events")!.get(id)!).includes(event))).size > 1;
 const eventLine = (id: string, event: string) => {
   const [fits, clean] = run1.get("events")!.get(id)![event]!;
-  return `${esc(title.get(event))} <span class="quiet small">${fits.toFixed(2)} / ${clean.toFixed(2)}${flips(id, event) ? ", changes between runs" : ""}</span>`;
+  return `${esc(title.get(event))} <span class="quiet small">${fits.toFixed(2)} / ${clean.toFixed(2)}${flips(id, event) ? ", changes between runs" : ""}${refereed("events", id, event) ? ", referee" : ""}</span>`;
 };
 const requestRows = requests.map(({ id, text }) => {
   const labels = showLabels.get(id)!;
@@ -114,7 +119,7 @@ const who = (intent: (typeof INTENTS)[number], id: string) => esc(people[intent]
 const pairLine = (intent: (typeof INTENTS)[number]) => (name: string) => {
   const [a, b] = name.split(" + ") as [string, string];
   const [there, back] = [run1.get(intent)!.get(a)![b]!, run1.get(intent)!.get(b)![a]!];
-  return `${who(intent, a)} <b>+</b> ${who(intent, b)} <span class="quiet small">${[...there, ...back].map((value) => value.toFixed(2)).join(" / ")}</span>`;
+  return `${who(intent, a)} <b>+</b> ${who(intent, b)} <span class="quiet small">${[...there, ...back].map((value) => value.toFixed(2)).join(" / ")}${refereed(intent, a, b) || refereed(intent, b, a) ? ", referee" : ""}</span>`;
 };
 const pairSections = INTENTS.map((intent) => {
   const labels = pairLabels(intent);
@@ -126,6 +131,29 @@ const pairSections = INTENTS.map((intent) => {
   return `<h3>${intentName[intent]}</h3>
 <p>${good.length} good Pairs among ${labels.size}; either way fine: ${[...labels.values()].filter((label) => label === "either").length}. From its answers the app would make ${made.length} Pairs, nobody in two: ${of("yes", made).length} good, ${of("no", made).length} wrong, ${of("either", made).length} either way fine.</p>
 ${table(`<th>Good Pairs</th><th>Wrongly possible</th>`, [`<tr><td><span class="found">Found</span>${list(of("yes", names).map(pairLine(intent)))}<span class="missed">Missed</span>${list(good.filter((name) => !names.includes(name)).map(pairLine(intent)))}</td><td>${list(of("no", names).map(pairLine(intent)))}</td></tr>`])}`;
+});
+
+// ---- Every single answer
+
+const everyAnswer = PARTS.map((part) => {
+  const blocks = askers(part).map((asker) => {
+    const answers = run1.get(part)!.get(asker)!;
+    const rows = candidates(part, asker).map((candidate) => {
+      const right = ([0, 1] as const).map((question) => key.of({ part, asker, candidate, question }));
+      const reasons = ([0, 1] as const).map((question) => key.referee?.[nameOf({ part, asker, candidate, question })]).filter(Boolean);
+      const cell = (question: Question) => {
+        const value = answers[candidate]![question];
+        const differs = right[question] !== "either" && right[question] !== (value >= 0.5 ? "yes" : "no");
+        return `<td>${right[question]}</td><td class="${differs ? "wrong" : ""}">${value >= 0.5 ? "yes" : "no"} ${value.toFixed(2)}</td>`;
+      };
+      const name = part === "events" ? esc(title.get(candidate)) : who(part, candidate);
+      return `<tr><td>${name}${reasons.length ? `<br><span class="quiet">Referee: ${esc(reasons.join("; "))}</span>` : ""}</td>${cell(0)}${cell(1)}</tr>`;
+    });
+    const name = part === "events" ? esc(requests.find(({ id }) => id === asker)!.text) : who(part, asker);
+    const first = part === "events" ? "Fits the request?" : "Suits the User?";
+    return `<details class="small"><summary>${name}</summary>${table(`<th></th><th>${first} Claude</th><th>Jev</th><th>Nothing unwanted? Claude</th><th>Jev</th>`, rows)}</details>`;
+  });
+  return `<h3>${part === "events" ? "Requests against Events" : `${intentName[part]}: each User against the others`}</h3>${blocks.join("\n")}`;
 });
 
 // ---- Runs, manipulation, thresholds
@@ -169,13 +197,31 @@ const best = grid.reduce((a, b) => (onHalf(oddIds, b) > onHalf(oddIds, a) ? b : 
 const kinds = [...new Set(requests.flatMap((request) => request.kinds))];
 const eitherShare = (labels: Label[]) => `${labels.filter((label) => label === "either").length} of ${labels.length}`;
 const tokens = judged.rows.reduce((sum, row) => sum + row.inputTokens, 0);
-const compare = (name: string, runs: Runs, select: Select) => `<tr><td>${name}</td>${cells(runs.map((run) => eventCounts(run, requests.map(({ id }) => id), select)))}<td class="n">${overRuns(runs.map((run) => top(run, select)))}</td></tr>`;
+const summary = (name: string, counts: (from: UsedKey) => Counts[]) =>
+  `<tr><td>${name}</td>${[key, agreedOnly].map((from) => cells(counts(from))).join("")}</tr>`;
+const allIds = requests.map(({ id }) => id);
+const compare = (name: string, runs: Runs, select: Select) => `<tr><td>${name}</td>${cells(runs.map((run) => eventCounts(run, allIds, select)))}<td class="n">${overRuns(runs.map((run) => top(run, select)))}</td></tr>`;
 const showAllPairs = (intent: (typeof INTENTS)[number]) => count(new Set(pairLabels(intent).keys()), pairLabels(intent));
 
 const body = `
 <h1>Benchmark: ${esc(model)}</h1>
 ${key.draft ? `<p class="banner"><b>Trial page, not a result.</b> The answer key is a draft by one labeller and is not frozen.</p>` : ""}
-<p>${RUNS} ${RUNS === 1 ? "run" : "runs"}. ${requests.length} requests against ${events.length} Events, and ${people.dating.length} Profiles per Intent against each other. All data is made up. The right answers were fixed before the AI was asked. <span class="quiet">Key: ${key.checksum.slice(0, 12)}</span></p>
+<p>${RUNS} ${RUNS === 1 ? "run" : "runs"}. ${requests.length} requests against ${events.length} Events, and ${people.dating.length} Profiles per Intent against each other. All data is made up. The right answers were fixed before the AI was asked. <span class="quiet">Key: ${key.checksum.slice(0, 12)}${key.made ? `, frozen ${key.made.slice(0, 16).replace("T", " ")} UTC` : ""}</span></p>
+<p class="banner"><b>The right answers come from Claude, not from a person.</b> A good result here means that Jev agrees with Claude. Whether people would agree with either of them is not tested.</p>
+${key.sample ? `<p>Two Claude agents labelled every pair separately. They disagreed on ${Object.keys(key.referee!).length} of ${PARTS.reduce((sum, part) => sum + askers(part).reduce((n, asker) => n + 2 * candidates(part, asker).length, 0), 0)} labels; a third, who did not know their answers, decided those. They are marked "referee". The third also checked ${key.sample.size} labels on which the first two agreed, and differed on ${key.sample.different.length}.</p>` : ""}
+
+<h2>Summary</h2>
+<p>Average of the runs, with the range in brackets. "Right ones found": of the right answers, how many Jev gave. "Shown ones right": of what Jev chose, how much was right.</p>
+${table(`<th></th><th colspan="3">All labels</th><th colspan="3">Without what the referee decided</th></tr><tr><th></th>${HEAD}${HEAD}`, [
+  summary(`<b>${esc(model)}</b>: Events for a request`, (from) => judged.runs.map((run) => eventCounts(run, allIds, byJudge(), from))),
+  summary("Comparing words only", (from) => words.runs.map((run) => eventCounts(run, allIds, byJudge(), from))),
+  summary("Showing everything", (from) => [eventCounts(run1, allIds, everything, from)]),
+  ...INTENTS.flatMap((intent) => [
+    summary(`<b>${esc(model)}</b>: Pairs, ${intentName[intent]}`, (from) => judged.runs.map((run) => pairCounts(run, intent, from))),
+    summary("Comparing words only", (from) => words.runs.map((run) => pairCounts(run, intent, from))),
+    summary("Everybody with everybody", (from) => [count(new Set(pairLabels(intent).keys()), pairLabels(intent, from))]),
+  ]),
+])}
 
 <h2>Request by request</h2>
 <p>The first run. The two numbers after an Event are the AI's answers: how likely it fits, and how likely it has nothing unwanted. It is shown when both are at least 0.5.</p>
@@ -226,11 +272,15 @@ ${table(`<th>Thresholds (fits / nothing unwanted)</th><th class="n">F1 on the ha
   `<tr><td>${limits.first} / ${limits.second}</td><td class="n">${pct(onHalf(oddIds, limits))}</td><td class="n">${pct(onHalf(evenIds, limits))}</td></tr>`))}
 <p>Only the right-hand column counts. With 10 requests on each side, a small difference means nothing.</p>
 
+<h2>Every single answer</h2>
+<p>Claude's answer beside Jev's from the first run, for every pair. Red: they differ. "either" means both answers are fine. Click a line to open it.</p>
+${everyAnswer.join("\n")}
+
 <h2>Limits</h2>
 <ul>
 <li>All texts are made up, by one author. Real requests and descriptions will be messier.</li>
 <li>${requests.length} requests are few: one request more or less can move the overall figures by several points.</li>
-<li>The right answers were written by two Claude models. A person decided only where the two disagreed and checked a sample. Mistakes both made can remain.</li>
+<li>The right answers are Claude's. Three Claude agents can share a mistake that a person would notice.</li>
 <li>There are only ${INTENTS.map((intent) => `${[...pairLabels(intent).values()].filter((label) => label === "yes").length} good Pairs for ${intentName[intent]}`).join(" and ")}: one more or less changes those figures a lot.</li>
 <li>One fixed list of 50 Events in one fixed order. Whether the place in the list matters was not tested.</li>
 <li>The Pairing Profiles were judged without the filter for gender, age and language, so the AI saw people it would not see in the app.</li>

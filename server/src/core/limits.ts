@@ -79,7 +79,8 @@ export class Counter {
     );
     if (rowCount) return;
     if (of && !(await this.#pool.query(`SELECT 1 FROM tribeo.${of} WHERE id = $1`, [who])).rowCount) {
-      throw new CoreError("not_signed_in", "not_signed_in", "Please sign in.");
+      if (of === "logins") throw new CoreError("not_signed_in", "not_signed_in", "Please sign in.");
+      throw new CoreError("not_allowed", of === "users" ? "user_account_required" : "provider_account_required", "This account is deleted.");
     }
     throw new CoreError("too_many", reason, message);
   }

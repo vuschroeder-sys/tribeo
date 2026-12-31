@@ -302,7 +302,20 @@ test("an Event deleted while the judge is thinking is no failure", async () => {
   log.mockRestore();
 });
 
-test("one Event whose cycle breaks does not hold up the others", async () => {
+test("one Event whose result cannot be saved does not hold up the others", async () => {
+  const [first, second] = [await tribeo.event(), await tribeo.event()];
+  for (const { occurrenceId } of [first, second]) for (const name of ["Kim", "Bo"]) await seeker(occurrenceId, name);
+  await tribeo.pool.query("CREATE FUNCTION tribeo.refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'secret text'; END $$");
+  await tribeo.pool.query(`CREATE TRIGGER refuse BEFORE INSERT ON tribeo.pair_judgments FOR EACH ROW
+    WHEN (NEW.occurrence_id = '${first.occurrenceId}') EXECUTE FUNCTION tribeo.refuse()`);
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await cycle()).toBe(1);
+  expect(log).toHaveBeenCalledOnce();
+  expect(JSON.stringify(log.mock.calls)).not.toContain("secret text");
+  log.mockRestore();
+});
+
+test("one Event where the calls break unexpectedly does not hold up the others", async () => {
   const [first, second] = [await tribeo.event(), await tribeo.event()];
   for (const { occurrenceId } of [first, second]) for (const name of ["Kim", "Bo"]) await seeker(occurrenceId, name);
   const { judge } = tribeo.services;

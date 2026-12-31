@@ -406,40 +406,61 @@ test("a Pair whose answers are all known costs nothing, so it does not need the 
   }
 });
 
-test("an unexpected error in one Pairing call leaves the others counted; whoever is not asked pays nothing", async () => {
+test("an unexpected error in one Pairing call leaves the others counted, and their answers are kept", async () => {
   await startPairing();
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
     const { occurrenceId } = await pairing.event();
-    for (const name of ["Kim", "Bo", "Mia"]) await seeker(occurrenceId, name);
+    const [kim, bo, mia] = [await seeker(occurrenceId, "Kim"), await seeker(occurrenceId, "Bo"), await seeker(occurrenceId, "Mia")];
     const { judge } = pairing.services;
     const answer = judge.judgeCandidates.bind(judge);
     judge.judgeCandidates = async (intent, user, candidates) => {
-      if (user.whoAreYou === "Mia") throw new Error("a mistake in the program");
+      if (user.whoAreYou === "Mia") throw new Error("a mistake about Mia");
       await new Promise((resolve) => setTimeout(resolve, 100)); // still under way when Mia's fails
       return answer(intent, user, candidates);
     };
     const strictly = createCore({ operations, pool: pairing.pool, services: pairing.services, publicUrl: "http://test", now: () => pairing.clock.now, photoSecret: SECRET });
-    await strictly.runScheduled("runPairingCycles");
+    answers["Kim>Bo"] = { suitsIntent: 0.1 }; // so that they are not paired and would be asked about again
+    asked.length = 0;
+    for (let i = 0; i < 6; i++) {
+      await strictly.runScheduled("runPairingCycles");
+      pairing.clock.now = new Date(pairing.clock.now.getTime() + 10 * 60_000);
+    }
+    expect(asked.map(({ user }) => user).sort()).toEqual(["Bo", "Kim"]); // once each, in an hour
     expect(await spent(pairing)).toEqual([0, 600, 600]);
     expect((await pairing.pool.query("SELECT input_tokens FROM tribeo.ai_days")).rows).toEqual([{ input_tokens: "1200" }]);
+    // The mistake is in the log, without what it says, and Mia is not told that nobody fits.
+    expect(log.mock.calls.filter(([text]) => text === "A Pairing call failed unexpectedly:")).toHaveLength(6);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("a mistake about");
+    expect(await mia.with()).toBe("looking");
+    // Once it is repaired, only she is still to be asked for.
     judge.judgeCandidates = answer;
-
-    // Only Bo is left beside Kim, who has no budget: nobody is asked, so Bo pays nothing.
-    await pairing.pool.query("DELETE FROM tribeo.users WHERE first_name = 'Mia'");
-    const { rows } = await pairing.pool.query("SELECT id, first_name FROM tribeo.users ORDER BY first_name");
-    const counter = new Counter(pairing.pool, LIMITS, () => pairing.clock.now, SECRET);
-    await (await counter.setAsideTokens(rows[1].id))!.settle(LIMITS.aiTokens.most);
-    for (let day = 0; day < 3; day++) {
-      pairing.clock.now = new Date(pairing.clock.now.getTime() + 24 * 3_600_000);
-      asked.length = 0;
-      await strictly.runScheduled("runPairingCycles");
-      expect(asked).toEqual([]);
-    }
-    expect(await spent(pairing)).toContain(600);
-    expect((await spent(pairing)).filter((uses) => uses > 600 && uses < LIMITS.aiTokens.most)).toEqual([]);
+    await strictly.runScheduled("runPairingCycles");
+    expect(await spent(pairing)).toEqual([600, 600, 600]);
+    expect([await kim.with(), await bo.with(), await mia.with()].filter((one) => one === "Mia" || one === "Kim" || one === "Bo")).toHaveLength(2);
   } finally {
     log.mockRestore();
+    await pairing.stop();
+  }
+});
+
+test("whoever would only be compared with somebody without budget is not asked and pays nothing", async () => {
+  await startPairing();
+  try {
+    const { occurrenceId } = await pairing.event();
+    await seeker(occurrenceId, "Kim");
+    await seeker(occurrenceId, "Bo");
+    const strictly = createCore({ operations, pool: pairing.pool, services: pairing.services, publicUrl: "http://test", now: () => pairing.clock.now, photoSecret: SECRET });
+    const { rows: [{ id }] } = await pairing.pool.query("SELECT id FROM tribeo.users WHERE first_name = 'Kim'");
+    await (await new Counter(pairing.pool, LIMITS, () => pairing.clock.now, SECRET).setAsideTokens(id))!.settle(LIMITS.aiTokens.most);
+    asked.length = 0;
+    for (let day = 0; day < 3; day++) {
+      await strictly.runScheduled("runPairingCycles");
+      expect(await spent(pairing)).toEqual([0, LIMITS.aiTokens.most]);
+      pairing.clock.now = new Date(pairing.clock.now.getTime() + 24 * 3_600_000);
+    }
+    expect(asked).toEqual([]);
+  } finally {
     await pairing.stop();
   }
 });
@@ -475,7 +496,7 @@ test("nothing at all is counted for an account that is being deleted at that mom
   await new Promise((resolve) => setTimeout(resolve, 150));
   await db.query("COMMIT");
   db.release();
-  expect(await late).toEqual(many(4, "not_signed_in"));
+  expect(await late).toEqual(["user_account_required", "user_account_required", "provider_account_required", "not_signed_in"]);
   expect(await counted()).toBe(0);
 });
 

@@ -156,6 +156,7 @@ async function runCycle(
   /** Those for whom not everyone was looked at: they are not told that nobody fits. */
   const unfinished = new Set(plan.waiting);
   let isComplete = true;
+  let isLogged = false;
   for (const { intent, eligible: everyone, known } of plan.possible) {
     const { eligible, budgets, withoutBudget } = await setAside(counter, everyone, known, signOfLife);
     withoutBudget.forEach((user) => unfinished.add(user));
@@ -174,8 +175,15 @@ async function runCycle(
         await note(user, answer.provenance);
         return answer;
       } catch (error) {
-        if (error instanceof JudgeError) await note(user, error);
-        throw error;
+        // A mistake of our own counts as a failed call too. Otherwise the answers of the others, already paid for, would be
+        // lost and bought again at every cycle.
+        if (!(error instanceof JudgeError) && !isLogged) {
+          isLogged = true; // once a cycle is enough
+          console.error("A Pairing call failed unexpectedly:", describeError(error));
+        }
+        const failed = error instanceof JudgeError ? error : new JudgeError("unusable_answer");
+        await note(user, failed);
+        throw failed;
       }
     };
     const judge: Pick<Judge, "judgeCandidates"> = {

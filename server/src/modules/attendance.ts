@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { CoreError } from "../core/errors.ts";
 import { command, query } from "../core/operation.ts";
-import { TIME_ZONE } from "./values.ts";
+import { RATINGS_AT_ONCE, TIME_ZONE } from "./values.ts";
 
 export interface OpenQuestion {
   occurrenceId: string;
@@ -73,6 +73,9 @@ export const answerAttendance = command({
       [userId, occurrenceId, found.eventId, stars]);
     if (!isFirst) throw new CoreError("conflict", "already_rated", "You have already rated this Event.");
     await db.query("UPDATE tribeo.providers SET rating_sum = rating_sum + $2, rating_count = rating_count + 1 WHERE id = $1", [found.providerId, stars]);
+    await db.query(
+      `UPDATE tribeo.providers SET shown_rating_sum = rating_sum, shown_rating_count = rating_count
+       WHERE id = $1 AND rating_count >= shown_rating_count + ${RATINGS_AT_ONCE}`, [found.providerId]);
     return {};
   }),
 });

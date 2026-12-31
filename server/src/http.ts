@@ -93,7 +93,7 @@ async function answer(server: Server, request: IncomingMessage, response: Server
       const link = new URLSearchParams(parameters);
       return showPage(response, 200, languageOf(link), passwordPage(page, link.get("token") ?? "", languageOf(link)));
     }
-    if (request.method === "POST") return choosePassword(core, response, page, new URLSearchParams(body.toString()));
+    if (request.method === "POST") return choosePassword(core, request, response, page, new URLSearchParams(body.toString()));
   }
   if (request.method !== "POST" || !isKnown) {
     throw new CoreError("not_found", "unknown_operation", "There is no such command or query.");
@@ -129,7 +129,7 @@ async function runUpload(
 const languageOf = (form: URLSearchParams) => INTERFACE_LANGUAGES.find((language) => language === form.get("language")) ?? "en";
 
 /** The form behind the link. Opening the link alone changes nothing: mail scanners open links too. */
-async function choosePassword(core: TribeoCore, response: ServerResponse, path: PasswordPath, form: URLSearchParams) {
+async function choosePassword(core: TribeoCore, request: IncomingMessage, response: ServerResponse, path: PasswordPath, form: URLSearchParams) {
   const token = form.get("token") ?? "";
   const password = form.get("password") ?? "";
   const language = languageOf(form);
@@ -141,7 +141,7 @@ async function choosePassword(core: TribeoCore, response: ServerResponse, path: 
     return showPage(response, 400, language, passwordPage(path, token, language, texts.notTheSame));
   }
   try {
-    await core.run(command, { token, password });
+    await core.run(command, { token, password }, undefined, { address: request.socket.remoteAddress });
   } catch (error) {
     if (!(error instanceof CoreError)) throw error;
     const problem = error.code === "invalid_input" ? texts.length : error.reason === "link_not_valid" ? texts.linkNotValid : error.message;

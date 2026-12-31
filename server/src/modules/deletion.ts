@@ -183,8 +183,8 @@ export const deleteOldRecords = command({
   access: "schedule",
   input: z.strictObject({}),
   run: ({ transaction, now }): Promise<{}> => transaction(async (db) => {
+    await oneAtATime(db); // before deleting anything, or whoever is counted there would wait too
     await db.query("DELETE FROM tribeo.limit_uses WHERE ends_at <= $1", [now]);
-    await oneAtATime(db);
     const { rows: gone } = await db.query(
       `DELETE FROM tribeo.reports WHERE ${keptUntil("resolved_at")} <= $1 RETURNING kept_image_path AS path`, [now]);
     // Several Reports can share one picture.

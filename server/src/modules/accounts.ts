@@ -17,7 +17,7 @@ export const registerLogin = command({
   access: "anyone",
   input: z.strictObject({ email, interfaceLanguage: z.enum(INTERFACE_LANGUAGES).default("en") }),
   async run({ transaction, services, publicUrl, sendEmail, counter, place }, { interfaceLanguage, ...input }): Promise<{}> {
-    await countEmail(counter, input.email, place);
+    await countEmail(counter, "register", input.email, place);
     const started = await services.signIn.signUp(input.email);
     const texts = textsIn(interfaceLanguage);
     if (started === "taken") {
@@ -55,7 +55,7 @@ export const requestPasswordReset = command({
   access: "anyone",
   input: z.strictObject({ email }),
   async run({ transaction, services, publicUrl, sendEmail, counter, place }, input): Promise<{}> {
-    await countEmail(counter, input.email, place);
+    await countEmail(counter, "reset", input.email, place);
     sendEmail(async () => {
       const started = await services.signIn.startReset(input.email);
       if (!started) return null;
@@ -73,14 +73,19 @@ export const requestPasswordReset = command({
 export const resetPassword = command({
   access: "anyone",
   input: z.strictObject({ token: z.string().min(1).max(500), password: z.string().min(8).max(200) }),
-  async run({ services, counter }, { token, password }): Promise<{}> {
+  async run({ services, counter, place }, { token, password }): Promise<{}> {
     const loginId = await services.signIn.reset(token, password);
     if (!loginId) {
       throw new CoreError("not_found", "link_not_valid", "This link is no longer valid. Please ask for a new one.");
     }
-    // Whoever was locked out by wrong attempts can sign in at once.
+    // Whoever was locked out by wrong attempts can sign in at once, but only from the internet address where they opened
+    // the link: a stranger trying from another one would otherwise learn of the new password.
     const address = (await services.signIn.emailsOf([loginId])).get(loginId);
-    if (address) await counter.startOver("wrongPasswords", address);
+    if (address) {
+      await counter.startOver("wrongPasswords", from(address, place));
+      await counter.startOver("wrongPasswordsInAll", address);
+    }
+    await counter.startOver("wrongPasswordsAgain", loginId);
     return {};
   },
 });
@@ -91,7 +96,8 @@ export const signIn = command({
   async run({ transaction, services, counter, place }, input): Promise<{ accessToken: string; expiresAt: string; interfaceLanguage: InterfaceLanguage }> {
     if (place) await counter.use("signInsFromOnePlace", place);
     // Before the password is looked at, so that many at once do not get past.
-    await counter.use("wrongPasswords", input.email);
+    await counter.use("wrongPasswords", from(input.email, place));
+    await counter.use("wrongPasswordsInAll", input.email);
     const session = await services.signIn.signIn(input.email, input.password);
     const known = session && await transaction(async (db) =>
       (await db.query<{ language: InterfaceLanguage }>("SELECT interface_language AS language FROM tribeo.logins WHERE id = $1", [session.loginId])).rows[0]);
@@ -100,7 +106,9 @@ export const signIn = command({
       throw new CoreError("not_signed_in", "wrong_credentials",
         "Email address or password is wrong, or the address is not confirmed yet.");
     }
-    await counter.startOver("wrongPasswords", input.email);
+    // Only this one attempt: if the count began anew, a stranger who is trying would learn that somebody signs in here.
+    await counter.giveBack("wrongPasswords", from(input.email, place));
+    await counter.giveBack("wrongPasswordsInAll", input.email);
     return { accessToken: session.accessToken, expiresAt: session.expiresAt.toISOString(), interfaceLanguage: known.language };
   },
 });
@@ -210,23 +218,25 @@ export const updateProvider = command({
   }),
 });
 
+/** An email address together with where the request came from. */
+const from = (address: string, place: string | null) => `${address} from ${place}`;
+
 /** Before an email with a link goes to an address that anybody can type in. */
-async function countEmail(counter: Counter, address: string, place: string | null) {
+async function countEmail(counter: Counter, purpose: "register" | "reset", address: string, place: string | null) {
   if (place) await counter.use("emailsFromOnePlace", place);
-  await counter.use("emailsAMinute", address);
-  await counter.use("emailsAnHour", address);
+  // Apart, so that a stranger who keeps asking for one kind cannot keep anybody from the other.
+  await counter.use("emailsAMinute", `${purpose}:${address}`);
+  await counter.use("emailsAnHour", `${purpose}:${address}`);
 }
 
 /** Asked for again before what cannot be undone or shows everything at once, because anybody holding an unlocked phone could do it otherwise. */
 export const PasswordAgain = z.strictObject({ password: z.string().min(1).max(200) });
 export async function requirePassword({ services: { signIn }, counter, loginId }: Pick<Context<"login">, "services" | "counter" | "loginId">, password: string) {
-  // The same count as at sign-in. A Login the sign-in service no longer knows has no right password either.
-  const address = (await signIn.emailsOf([loginId])).get(loginId) ?? loginId;
-  await counter.use("wrongPasswords", address);
+  await counter.use("wrongPasswordsAgain", loginId);
   if (!(await signIn.isPassword(loginId, password))) {
     throw new CoreError("not_allowed", "wrong_password", "This is not the password of your Login.");
   }
-  await counter.startOver("wrongPasswords", address);
+  await counter.giveBack("wrongPasswordsAgain", loginId);
 }
 
 /**

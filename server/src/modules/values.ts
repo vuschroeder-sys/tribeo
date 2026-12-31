@@ -38,13 +38,13 @@ export const day = z.iso.date().refine((value) => value >= FIRST_DAY && value <=
 export const text = (max: number) =>
   z.string().trim().min(1).max(max).refine((value) => !value.includes("\0"), "Contains a character that is not allowed");
 export const optionalText = (max: number) => text(max).nullable().default(null);
-/** The public average of the stars Users gave a Provider. null: fewer than MIN_RATINGS so far. */
+/** The public average of the stars Users gave a Provider. null: fewer than RATINGS_AT_ONCE so far. */
 export type Rating = { average: number; count: number } | null;
-/** With fewer, a Provider could guess who gave which stars. */
-const MIN_RATINGS = 3;
-/** SQL: the Rating of Provider p. */
-export const RATING = `(CASE WHEN p.rating_count >= ${MIN_RATINGS} THEN json_build_object(
-  'average', round(p.rating_sum::numeric / p.rating_count, 1), 'count', p.rating_count) END)`;
+/** New ratings show up this many at a time. After a single one, a Provider could work out who gave which stars. */
+export const RATINGS_AT_ONCE = 3;
+/** SQL: the Rating of Provider p. Nothing else of the ratings may be shown to anybody. */
+export const RATING = `(CASE WHEN p.shown_rating_count > 0 THEN json_build_object(
+  'average', round(p.shown_rating_sum::numeric / p.shown_rating_count, 1), 'count', p.shown_rating_count) END)`;
 /** An id that is compared with those from the database, which are in small letters. */
 export const listedId = z.uuid().toLowerCase();
 /** One a User speaks or an Event is in. For the language of emails and screens see src/texts. */

@@ -20,14 +20,14 @@ export default async ({ backend, check, goBack, has, hasButton, search, tap, tit
   await signIn("falsch");
   await check("the tenth wrong password is only wrong", () => has(/email address or the password is not right/));
   await signIn(backend.password);
-  await check("after that even the right one has to wait", () => has(/Too many wrong passwords\. Wait 15 minutes/));
+  await check("after that even the right one has to wait", () => has(/Too many attempts\. Please wait 15 minutes/));
   await tap("Forgot your password?");
   await tap("Send me the link");
   await check("a new password can be asked for", () => has(/It works for one hour/));
   await check("and is taken", await backend.choosePassword(wanda.email, "reset-password", NEW));
   await tap("Go to sign in");
   await signIn(NEW);
-  await check("it ends the wait at once", () => hasButton("Calendar"));
+  await check("it ends the wait here, where the link was opened", () => hasButton("Calendar"));
   const again = await backend.signIn(wanda.email, NEW);
 
   // Feed Requests
@@ -57,13 +57,32 @@ export default async ({ backend, check, goBack, has, hasButton, search, tap, tit
   await tap("Delete my account");
   await tap("Delete for good");
   await check("nobody who guesses can delete the account, not even with the right one now", async () =>
-    await has(/Too many wrong passwords/) && await has(/For a new password, sign out/) && !!(await again.query("getMyProfile")).yearOfBirth);
+    await has(/Too many attempts/) && await has(/To do so, sign out/) && !!(await again.query("getMyProfile")).yearOfBirth);
+  // As the page says: sign out, and choose a new password.
   await tap("Keep my account");
   await goBack();
   await tap("Sign out");
-  await signIn(NEW);
-  await check("signing in has to wait too", () => has(/Too many wrong passwords/));
-  // As if 15 minutes had passed
+  await tap("Forgot your password?");
+  await write("Your email address", wanda.email);
+  await tap("Send me the link");
+  await check("a new password again", () => has(/It works for one hour/));
+  await check("is taken", await backend.choosePassword(wanda.email, "reset-password", backend.password));
+  await tap("Go to sign in");
+  await signIn(backend.password);
+  await tap("You");
+  await tap("Your data and account");
+  await write("Your password", "falsch");
+  await tap("Delete my account");
+  await tap("Delete for good");
+  await check("it ends this wait too, here", () => has(/This password is not right/));
+  await tap("Keep my account");
+  await goBack();
+  await tap("Sign out");
+
+  // The wait at signing in runs out by itself.
+  await times(WRONG_PASSWORDS, () => backend.ask("commands", "signIn", { email: wanda.email, password: "falsch" }));
+  await signIn(backend.password);
+  await check("waiting once more", () => has(/Too many attempts/));
   await backend.sql("UPDATE tribeo.limit_uses SET ends_at = now() - interval '1 second' WHERE name = 'wrongPasswords'");
   await tap("Sign in");
   await check("after the wait it works again", () => hasButton("Calendar"));

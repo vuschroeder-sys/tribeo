@@ -3,15 +3,15 @@ import { publishWeekly } from "../server-meeting.mjs";
 
 const TITLE = "Bewertete Runde der Checks";
 
-/** Asked after Events whether one was there, with the server: each date once, stars once per Event, the average from three ratings on. */
+/** Asked after Events whether one was there, with the server: each date once, stars once per Event, the average with every third rating. */
 export default async ({ backend, check, evaluate, goBack, has, hasButton, tap, write }) => {
   const { dates } = await publishWeekly(backend, { title: TITLE, places: 20, firstIn: 2, lastIn: 23 });
-  const [runa, tilo, jule] = await Promise.all([
+  const [runa, tilo, jule, falk] = await Promise.all([
     backend.person("Runa", { gender: "female", yearOfBirth: 1988 }), backend.person("Tilo", { gender: "male", yearOfBirth: 1984 }),
-    backend.person("Jule", { gender: "female", yearOfBirth: 1992 }),
+    backend.person("Jule", { gender: "female", yearOfBirth: 1992 }), backend.person("Falk", { gender: "male", yearOfBirth: 1979 }),
   ]);
   for (const { id } of dates) await runa.command("acceptEvent", { occurrenceId: id, guests: [] });
-  for (const person of [tilo, jule]) await person.command("acceptEvent", { occurrenceId: dates[0].id, guests: [] });
+  for (const person of [tilo, jule, falk]) await person.command("acceptEvent", { occurrenceId: dates[0].id, guests: [] });
   const comeBack = () => evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
   const askedAbout = async (daysAhead) => await has(/Were you there\?/i) && await has(new RegExp(`${TITLE}, ${chip(daysAhead)}`));
   const isRated = (label) => evaluate((label) => [...document.querySelectorAll('[aria-label^="Rated "]')].some((element) => element.getAttribute("aria-label") === label), label);
@@ -57,4 +57,10 @@ export default async ({ backend, check, evaluate, goBack, has, hasButton, tap, w
   await tap("Calendar");
   await tap(`Open ${TITLE}`);
   await check("the average from three ratings on", () => isRated("Rated 4.3 of 5 stars, from 3 ratings"));
+  await goBack();
+  await falk.command("answerAttendance", { occurrenceId: dates[0].id, went: true, stars: 1 });
+  await tap("Search");
+  await tap("Calendar");
+  await tap(`Open ${TITLE}`);
+  await check("a fourth one alone changes nothing", () => isRated("Rated 4.3 of 5 stars, from 3 ratings"));
 };

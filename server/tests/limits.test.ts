@@ -1,5 +1,8 @@
+import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createCore, type From } from "../src/core/core.ts";
+import { createHttpServer } from "../src/http.ts";
+import { oneAtATime } from "../src/core/one-at-a-time.ts";
 import { LIMITS, placeOf } from "../src/core/limits.ts";
 import { localLimits } from "../src/local/limits.ts";
 import { JudgeError } from "../src/matching/judge.ts";
@@ -39,8 +42,7 @@ test("after ten wrong passwords even the right one waits, for a known address as
   expect(await outcome(wrong(known))).toBe("too_many_attempts");
   later(0.1);
   await run("signIn", { email: known, password: PASSWORD });
-  // The right one starts the count anew.
-  expect(await inTurn(10, () => wrong(known))).toEqual(many(10, "wrong_credentials"));
+  expect(await inTurn(11, () => wrong(known))).toEqual([...many(10, "wrong_credentials"), "too_many_attempts"]); // the right one did not count
 });
 
 test("many wrong passwords at the same moment do not get past the limit", async () => {
@@ -50,26 +52,53 @@ test("many wrong passwords at the same moment do not get past the limit", async 
   expect(seen.toSorted()).toEqual([...many(20, "too_many_attempts"), ...many(10, "wrong_credentials")]);
 });
 
-test("a password asked for again counts together with sign-in, and a new password ends the wait", async () => {
+test("a password is not even looked at once the attempts are used up", async () => {
+  const email = tribeo.newAddress();
+  const look = vi.spyOn(tribeo.services.signIn, "signIn");
+  await inTurn(13, () => wrong(email));
+  expect(look).toHaveBeenCalledTimes(10);
+  look.mockRestore();
+});
+
+test("a stranger who tries passwords locks out only themself, and learns nothing when the owner signs in", async () => {
+  const [known, unknown] = [tribeo.newAddress(), tribeo.newAddress()];
+  await tribeo.login(known);
+  const from = (n: number) => ({ address: `203.0.113.${n}` });
+  const attempt = (email: string, n: number, password = "wrong password") => outcome(run("signIn", { email, password }, undefined, from(n)));
+  for (const email of [known, unknown]) {
+    expect(await inTurn(9, () => run("signIn", { email, password: "wrong password" }, undefined, from(1)))).toEqual(many(9, "wrong_credentials"));
+    if (email === known) for (const n of [1, 2]) expect(await attempt(known, n, PASSWORD)).toBe("ok"); // in the same café, and at home
+    expect([await attempt(email, 1), await attempt(email, 1)]).toEqual(["wrong_credentials", "too_many_attempts"]);
+  }
+  expect(await attempt(known, 2, PASSWORD)).toBe("ok");
+  // From very many internet addresses there is an end too.
+  const seen = [];
+  for (let n = 10; n < 51; n++) seen.push(await attempt(known, n));
+  expect(seen).toEqual([...many(40, "wrong_credentials"), "too_many_attempts"]);
+  expect(await attempt(known, 2, PASSWORD)).toBe("too_many_attempts");
+});
+
+test("a password asked for again has its own count, which strangers cannot use up; a new password ends both waits", async () => {
   const email = tribeo.newAddress();
   const token = await tribeo.login(email);
   await run("registerUser", { declaresAdult: true, gender: "female", yearOfBirth: 1990, languages: ["de"], townId: await tribeo.townId("Hamburg"), radiusKm: 10 }, token);
-  expect(await inTurn(5, () => wrong(email))).toEqual(many(5, "wrong_credentials"));
-  expect(await inTurn(6, (i) => run(i % 2 ? "deleteUser" : "exportMyData", { password: "wrong password" }, token))).toEqual([...many(5, "wrong_password"), "too_many_attempts"]);
+  await inTurn(11, () => wrong(email));
+  expect(await outcome(run("exportMyData", { password: PASSWORD }, token))).toBe("ok");
+  expect(await inTurn(11, (i) => run(i % 2 ? "deleteUser" : "exportMyData", { password: "wrong password" }, token))).toEqual([...many(10, "wrong_password"), "too_many_attempts"]);
   expect(await outcome(run("deleteUser", { password: PASSWORD }, token))).toBe("too_many_attempts");
   await run("getMyProfile", {}, token); // whoever is signed in goes on
-  later(1); // the email for registering counts too
   expect(await outcome(wrong(email))).toBe("too_many_attempts");
+  await tribeo.pool.query("UPDATE tribeo.limit_uses SET uses = 50 WHERE name = 'wrongPasswordsInAll'"); // and from everywhere
   await run("requestPasswordReset", { email });
   await core.emailsSent();
   await run("resetPassword", { token: tribeo.tokenFrom(tribeo.emails.at(-1)!.text), password: "a new password" });
-  await run("signIn", { email, password: "a new password" });
+  const { accessToken } = await run("signIn", { email, password: "a new password" });
+  await run("deleteUser", { password: "a new password" }, accessToken);
 });
 
-test("an address gets one email a minute and five an hour, of both kinds together, and nobody learns whether it is registered", async () => {
+test("an address gets one email a minute and five an hour for each purpose, and nobody learns whether it is registered", async () => {
   const known = tribeo.newAddress();
   await tribeo.login(known);
-  later(60); // the email for registering counts too
   tribeo.emails.length = 0;
   const seen: string[][] = [];
   for (const email of [known, tribeo.newAddress()]) {
@@ -77,17 +106,31 @@ test("an address gets one email a minute and five an hour, of both kinds togethe
     const answers = await inTurn(2, () => run("requestPasswordReset", { email }));
     for (let i = 0; i < 5; i++) {
       later(1);
-      answers.push(await outcome(i % 2 ? run("registerLogin", { email }) : run("requestPasswordReset", { email })));
+      answers.push(await outcome(run("requestPasswordReset", { email })));
     }
+    // Somebody else has used them up; registering still works, once a minute.
+    answers.push(...await inTurn(2, () => run("registerLogin", { email })));
     later(56);
     answers.push(await outcome(run("requestPasswordReset", { email })));
     seen.push(answers);
     tribeo.clock.now = now;
   }
-  expect(seen[0]).toEqual(["ok", "too_many_emails", "ok", "ok", "ok", "ok", "too_many_emails", "ok"]);
+  expect(seen[0]).toEqual(["ok", "too_many_emails", "ok", "ok", "ok", "ok", "too_many_emails", "ok", "too_many_emails", "ok"]);
   expect(seen[1]).toEqual(seen[0]);
   await core.emailsSent();
-  expect(tribeo.emails.filter(({ to }) => to === known)).toHaveLength(6);
+  expect(tribeo.emails.filter(({ to }) => to === known)).toHaveLength(7);
+});
+
+test("over HTTP the address of the connection counts, whatever the request claims", async () => {
+  const server = createHttpServer(core).listen(0, "localhost");
+  await new Promise((resolve) => server.once("listening", resolve));
+  const ask = async (i: number) => (await fetch(`http://localhost:${(server.address() as AddressInfo).port}/commands/requestPasswordReset`, {
+    method: "POST", headers: { "x-forwarded-for": `203.0.113.${i}` }, body: JSON.stringify({ email: tribeo.newAddress() }),
+  })).status;
+  const seen = [];
+  for (let i = 0; i < 31; i++) seen.push(await ask(i));
+  server.close();
+  expect(seen).toEqual([...Array(30).fill(200), 429]);
 });
 
 test("from one internet address: 100 sign-ins and 30 emails in 15 minutes", async () => {
@@ -194,10 +237,16 @@ test("5 Data Exports a day, one after another; a wrong password costs none", asy
   });
   expect((await Promise.all(Array.from({ length: 7 }, () => save()))).toSorted()).toEqual([...many(5, "ok"), ...many(2, "too_many_exports")]);
   expect(most).toBe(1);
-  // One that fails does not hold up the next.
+  // One that fails does not hold up the next, nor count.
   later(24 * 60);
   vi.spyOn(tribeo.services.photos, "read").mockRejectedValueOnce(new Error("gone"));
   expect((await Promise.all([save(), save()])).toSorted()).toEqual(["gone", "ok"]); // either may come first
+  // One that hangs is given up after 30 seconds, here a few milliseconds.
+  const wait = globalThis.setTimeout;
+  vi.spyOn(globalThis, "setTimeout").mockImplementation(((action: () => void, ms: number) => wait(action, ms === 30_000 ? 100 : ms)) as never);
+  vi.spyOn(tribeo.services.photos, "read").mockImplementationOnce(() => new Promise(() => {}));
+  expect((await Promise.all([save(), save()])).toSorted()).toEqual(["export_unavailable", "ok"]);
+  expect(await inTurn(4, () => run("exportMyData", { password: PASSWORD }, token))).toEqual([...many(3, "ok"), "too_many_exports"]);
   vi.restoreAllMocks();
 });
 
@@ -211,12 +260,62 @@ test("on this computer single limits can be set, and only here", () => {
   expect(() => localLimits("emailsAMinute=1000", "postgres://db.example.com:5432/tribeo")).toThrow();
 });
 
+test("a new password chosen on the page ends the wait where the page was opened", async () => {
+  const email = tribeo.newAddress();
+  await tribeo.login(email);
+  const from = { address: "127.0.0.1" };
+  expect(await inTurn(11, () => run("signIn", { email, password: "wrong password" }, undefined, from))).toContain("too_many_attempts");
+  await run("requestPasswordReset", { email });
+  await core.emailsSent();
+  const server = createHttpServer(core).listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+  const page = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/reset-password`, {
+    method: "POST", body: new URLSearchParams({ token: tribeo.tokenFrom(tribeo.emails.at(-1)!.text), password: "a new password", repeated: "a new password" }),
+  });
+  server.close();
+  expect(page.status).toBe(200);
+  expect(await outcome(run("signIn", { email, password: "a new password" }, undefined, from))).toBe("ok");
+});
+
+test("clearing old counts keeps nobody waiting while something else is being deleted", async () => {
+  const email = tribeo.newAddress();
+  await outcome(wrong(email));
+  later(15);
+  const db = await tribeo.pool.connect();
+  await db.query("BEGIN");
+  await oneAtATime(db); // an Admin is deleting something large
+  const clearing = core.runScheduled("deleteOldRecords");
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const first = await Promise.race([outcome(wrong(email)), new Promise((resolve) => setTimeout(() => resolve("still waiting"), 1500))]);
+  await db.query("COMMIT");
+  db.release();
+  await clearing;
+  expect(first).toBe("wrong_credentials");
+});
+
+test("who is counted can only be told with the server's secret", async () => {
+  const email = tribeo.newAddress();
+  const withSecret = (byte: number) => createCore({
+    operations, pool: tribeo.pool, services: tribeo.services, publicUrl: "http://test", now: () => tribeo.clock.now, photoSecret: new Uint8Array(32).fill(byte),
+  });
+  for (const byte of [1, 1, 2]) await outcome(withSecret(byte).run("signIn", { email, password: "wrong password" }));
+  expect((await tribeo.pool.query("SELECT uses FROM tribeo.limit_uses WHERE name = 'wrongPasswords' ORDER BY uses")).rows).toEqual([{ uses: 1 }, { uses: 2 }]);
+});
+
+test("without a secret the server starts only on this computer", () => {
+  vi.stubEnv("TRIBEO_MODE", "production");
+  expect(strict).toThrow("photoSecret");
+  vi.stubEnv("TRIBEO_MODE", "local");
+  expect(strict).not.toThrow();
+  vi.unstubAllEnvs();
+});
+
 test("the counts name nobody and are deleted when their time is over", async () => {
   const email = tribeo.newAddress();
   await outcome(wrong(email));
   await run("requestPasswordReset", { email }, undefined, { address: "203.0.113.7" });
   const rows = async () => (await tribeo.pool.query("SELECT * FROM tribeo.limit_uses")).rows;
-  expect(await rows()).toHaveLength(4);
+  expect(await rows()).toHaveLength(5);
   for (const secret of [email, "203.0.113.7"]) expect(JSON.stringify(await rows())).not.toContain(secret);
   later(15);
   await core.runScheduled("deleteOldRecords");

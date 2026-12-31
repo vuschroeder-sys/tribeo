@@ -126,6 +126,25 @@ test("the Provider Rating appears from three ratings on, for Users and the Provi
   expect(await shown()).toEqual({ average: 4.3, count: 3 });
 });
 
+test("the rating changes only with every third new one, so nobody can tell what a single guest gave", async () => {
+  const bar = await tribeo.provider("Bar");
+  const { occurrenceId } = await tribeo.event({ capacity: null }, bar);
+  const people = await guests(occurrenceId, 9);
+  at(NEXT_DAY);
+  const seen = [];
+  for (const [i, stars] of [5, 5, 4, 1, 3, 2, 5, 1, 4].entries()) {
+    await answer(people[i]!, occurrenceId, true, stars);
+    // The one who has rated finds the stars in their own file at once, and only their own.
+    if (i === 3) expect((await run("exportMyData", { password: PASSWORD }, people[i]!)).attendance).toMatchObject([{ stars: 1 }]);
+    seen.push(await ratingOf(bar));
+  }
+  const [first, second, third] = [{ average: 4.7, count: 3 }, { average: 3.3, count: 6 }, { average: 3.3, count: 9 }];
+  expect(seen).toEqual([null, null, first, first, first, second, second, second, third]);
+  // Deleting an account does not show it either.
+  await run("deleteUser", { password: PASSWORD }, people[3]!);
+  expect(await ratingOf(bar)).toEqual(third);
+});
+
 test("a regular is asked about every date but rates the Event once", async () => {
   const bar = await tribeo.provider("Bar");
   await tribeo.event({ recurrence: { rhythm: "weekly", lastDay: "2027-01-24" } }, bar);
@@ -188,6 +207,7 @@ test("many ratings at once, and the same one twice, are counted right; deletions
   const { rows: [{ rating_count: count, rating_sum: sum }] } = await tribeo.pool.query("SELECT rating_count, rating_sum FROM tribeo.providers");
   expect([7, 8]).toContain(count);
   expect(sum).toBe(3 * count);
+  expect(await ratingOf(bar)).toEqual({ average: 3, count: 6 }); // of 7 or 8
 
   const more = await tribeo.event({ startsAt: "2027-01-12T19:00:00Z", endsAt: "2027-01-12T21:00:00Z" }, bar);
   const later = await guests(more.occurrenceId, 6);

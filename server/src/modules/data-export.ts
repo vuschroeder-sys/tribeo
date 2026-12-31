@@ -1,5 +1,6 @@
 // Everything Tribeo holds about one User, as one file.
 import type { ClientBase } from "pg";
+import { CoreError } from "../core/errors.ts";
 import { query } from "../core/operation.ts";
 import { withTimeLimit } from "../core/time-limit.ts";
 import { type InterfaceLanguage, textsIn } from "../texts/index.ts";
@@ -156,6 +157,12 @@ export const exportMyData = query({
         madeAt: now, notes: [...texts.exportNotes, ...(found.photoPath && !image ? [texts.exportPhotoMissing] : [])], login: { email, interfaceLanguage, createdAt: loginCreatedAt },
         photo: image && { type: image.type, data: Buffer.from(image.bytes).toString("base64") }, ...rest,
       }));
+    }).catch(async (error: unknown) => {
+      await counter.giveBack("dataExports", userId);
+      if (error instanceof DOMException && error.name === "TimeoutError") {
+        throw new CoreError("unavailable", "export_unavailable", "Your data could not be put together just now. Please try again later.");
+      }
+      throw error;
     });
   },
 });

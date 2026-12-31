@@ -197,8 +197,13 @@ async function addReports(events: { eventId: string }[]) {
   }
 }
 
+/** The made-up people register again each time, and whoever tries their addresses afterwards starts with nothing used up. */
+const forgetUses = () => pool.query("DELETE FROM tribeo.limit_uses");
+
 try {
+  await forgetUses();
   await seed();
+  await forgetUses();
 } finally {
   await pool.end();
   await local.stop();

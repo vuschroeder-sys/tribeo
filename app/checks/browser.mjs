@@ -29,8 +29,14 @@ const inPage = () => {
   };
 };
 
-/** Opens the app in a Chrome of its own. What comes back is all that a flow works with. */
-export async function openApp({ chrome, profile, url, report, pictures, language = "en" }) {
+/** Chrome hung before the app was open. */
+export class StartHung extends Error {}
+
+/**
+ * Opens the app in a Chrome of its own. What comes back is all that a flow works with. Chrome sometimes hangs while
+ * starting: after `seconds` it is closed, and StartHung is thrown. `onStarted` gets what must be stopped, at once.
+ */
+export async function openApp({ chrome, profile, url, report, pictures, language = "en", seconds, onStarted }) {
   const browser = spawn(chrome, [
     "--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
     "--disable-background-networking", "--remote-debugging-port=0", "about:blank",
@@ -43,8 +49,9 @@ export async function openApp({ chrome, profile, url, report, pictures, language
     await gone;
     clearTimeout(force);
   };
+  onStarted(close);
 
-  try {
+  const connect = async () => {
     const debugUrl = await new Promise((done, fail) => {
       let output = "";
       browser.on("error", fail);
@@ -61,10 +68,19 @@ export async function openApp({ chrome, profile, url, report, pictures, language
       socket.onopen = done;
       socket.onerror = () => fail(new Error("Chrome does not answer."));
     });
-    return { ...await createPage({ socket, url, report, pictures, language }), close };
+    return createPage({ socket, url, report, pictures, language });
+  };
+  let timer;
+  const tooLong = new Promise((_, fail) => {
+    timer = setTimeout(() => fail(new StartHung(`Chrome was not ready after ${seconds} seconds`)), seconds * 1000);
+  });
+  try {
+    return { ...await Promise.race([connect(), tooLong]), close };
   } catch (error) {
     await close();
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

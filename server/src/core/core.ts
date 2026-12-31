@@ -27,6 +27,12 @@ export interface Core<Ops extends Operations> {
   emailsSent(): Promise<void>;
 }
 
+/** On this computer a new one at each start will do. Elsewhere photos would break and limits begin anew without anybody noticing. */
+function secretForThisRun() {
+  if (process.env.TRIBEO_MODE !== "local") throw new Error("photoSecret is missing. Without one, Tribeo starts only with TRIBEO_MODE=local.");
+  return randomBytes(32);
+}
+
 /** The one way to Tribeo's data. Refuses to start when a command or query does not say who may use it. */
 export function createCore<Ops extends Operations>(options: {
   operations: Ops;
@@ -36,16 +42,16 @@ export function createCore<Ops extends Operations>(options: {
   now?: () => Date;
   /** How long one email may take before it counts as failed. */
   emailTimeoutMs?: number;
-  /** Signs the addresses of photos. Copies of the server that work side by side need the same one. */
+  /** Signs the addresses of photos and hides who is counted for the limits. Copies of the server that work side by side need the same one. */
   photoSecret?: Uint8Array;
   /** Other numbers, for tests. */
   limits?: Limits;
 }): Core<Ops> {
   const {
-    operations, pool, services, publicUrl, now = () => new Date(), emailTimeoutMs = 10_000, photoSecret = randomBytes(32),
+    operations, pool, services, publicUrl, now = () => new Date(), emailTimeoutMs = 10_000, photoSecret = secretForThisRun(),
     limits = LIMITS,
   } = options;
-  const counter = new Counter(pool, limits, now);
+  const counter = new Counter(pool, limits, now, photoSecret);
   const photoLinks = new PhotoLinks(photoSecret, publicUrl);
   for (const [name, operation] of Object.entries(operations)) {
     if (!ACCESS.includes(operation.access)) throw new Error(`"${name}" does not declare who may use it.`);

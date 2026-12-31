@@ -46,7 +46,7 @@ test("passes refusals on, but not the words meant for programmers", async () => 
   await assert.rejects(api.getReport({ reportId: "nope" }), { message: /does not exist/ });
   await assert.rejects(api.getEvents({}), { message: /try again/ });
   const limited = serverWith({ signIn: [429, "too_many_attempts"], requestPasswordReset: [429, "too_many_emails"] }).api;
-  await assert.rejects(limited.signInAdmin(me), { reason: "too_many_attempts", message: /choose a new password/ });
+  await assert.rejects(limited.signInAdmin(me), { reason: "too_many_attempts", message: /wait 15 minutes/ });
   await assert.rejects(limited.requestPasswordReset({ email: me.email }), { message: /spam folder/ });
   const silent = createServerApi("http://server", (async () => { throw new TypeError("fetch failed"); }) as typeof fetch);
   await assert.rejects(silent.getReports({}), { reason: "no_answer" });

@@ -20,7 +20,7 @@ export default async ({ check, evaluate, goBack, has, hasButton, stored, tap }) 
   await check("asked again when the app comes back", () => has(/Were you there\?/i));
   await tap("Yes, I was there");
   await check("no stars, no go", async () => (await tap("Pick your stars")).isOff);
-  await check("said that they are public, without the name, and final", () => has(/public average of Kleine Speicherbühne, without your name\. You cannot change them later/));
+  await check("said that they are public, without the name, and final", () => has(/public average of Kleine Speicherbühne, without your name\. They show up there later, together with others\. You cannot change them/));
   await tap("5 stars");
   await tap("1 star");
   await check("the last pick counts", () => hasButton("Give 1 star"));
@@ -30,7 +30,7 @@ export default async ({ check, evaluate, goBack, has, hasButton, stored, tap }) 
   await comeBack();
   await check("and not asked again", async () => !await has(/Were you there/i));
   await tap("Open Geigenabend im Speicher");
-  await check("one rating more", () => rating("Rated 4.4 of 5 stars, from 93 ratings"));
+  await check("the average waits for others", () => rating("Rated 4.4 of 5 stars, from 92 ratings"));
   await goBack();
 
   await tap(day);

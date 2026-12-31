@@ -50,13 +50,14 @@ const isEligible = ({ event, startsAt }: Occurrence) => {
 /** What the User has answered or is being asked, and the stars given to each Provider. */
 const asked = new Map<string, "open" | "answered">();
 const starsGiven: { eventId: string; provider: keyof typeof demoProviders; stars: Stars }[] = [];
-/** Below this many ratings no average is shown (SPEC.md, Attendance and Ratings). */
-const FEWEST_RATINGS = 3;
+/** New ratings show up only so many at a time, so that nobody can work out a single one (SPEC.md, Attendance and Ratings). */
+const RATINGS_AT_ONCE = 3;
 function ratingOf(provider: keyof typeof demoProviders): EventCard["provider"]["rating"] {
   const before = demoProviders[provider].rating ?? { average: 0, count: 0 };
   const mine = starsGiven.filter((given) => given.provider === provider);
-  const count = before.count + mine.length;
-  return count < FEWEST_RATINGS ? null : { count, average: mine.reduce((sum, { stars }) => sum + stars, before.average * before.count) / count };
+  const shown = mine.slice(0, mine.length - (mine.length % RATINGS_AT_ONCE));
+  const count = before.count + shown.length;
+  return count ? { count, average: shown.reduce((sum, { stars }) => sum + stars, before.average * before.count) / count } : null;
 }
 
 function toCard(occurrence: Occurrence): EventCard {

@@ -107,7 +107,7 @@ export interface MyProvider extends ProviderDetails {
   providerId: string;
   /** Number of Users who like the Provider. Public. */
   likeCount: number;
-  /** The Provider Rating. null: fewer than MIN_RATINGS so far. Public. */
+  /** The Provider Rating. null: fewer than MIN_RATINGS so far. Changes only with every third new rating. Public. */
   rating: { average: number; count: number } | null;
 }
 

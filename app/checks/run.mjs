@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { openApp } from "./browser.mjs";
+import { openApp, StartHung } from "./browser.mjs";
 import { checkClockChange } from "./clock-change.mjs";
 import { startServer } from "./local-server.mjs";
 import { serve } from "./server.mjs";
@@ -12,6 +12,8 @@ import { checkTexts } from "./texts.mjs";
 
 const AT_ONCE = 5;
 const MOST_SECONDS = 90;
+/** For Chrome to start and open the app, before a flow begins. */
+const START_SECONDS = 20;
 const app = resolve(import.meta.dirname, "..");
 const CHROMES = [
   process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome",
@@ -53,13 +55,23 @@ async function runFlow(name, { flows, chrome, build, pictures, backend }) {
     else failed += 1;
     lines.push(`  ${isGood ? "ok  " : "FAIL"} ${text}`);
   };
+  let restarts = 0;
   const from = Date.now();
   let server, page, timer;
   try {
     server = await serve(build, flow.edits);
     cleanUps.push(server.close);
-    page = await openApp({ chrome, profile: join(folder, `chrome-${name}`), url: server.url, report, pictures, language: flow.language });
-    cleanUps.push(page.close);
+    const start = (profile) => openApp({
+      chrome, profile: join(folder, profile), url: server.url, report, pictures, language: flow.language, seconds: START_SECONDS,
+      onStarted: (close) => cleanUps.push(close),
+    });
+    // Only the start is tried again, with a fresh profile. A flow that has begun never is.
+    page = await start(`chrome-${name}`).catch((error) => {
+      if (!(error instanceof StartHung) || isStopping) throw error;
+      restarts += 1;
+      lines.push(`  note ${error.message}, so it was started once more`);
+      return start(`chrome-${name}-again`);
+    });
     const tooLong = new Promise((_, fail) => {
       timer = setTimeout(() => fail(new Error(`not done after ${MOST_SECONDS} seconds`)), MOST_SECONDS * 1000);
     });
@@ -76,7 +88,7 @@ async function runFlow(name, { flows, chrome, build, pictures, backend }) {
   await page?.close();
   await server?.close();
   if (!isStopping) console.log(`${name} (${((Date.now() - from) / 1000).toFixed(0)} s)\n${lines.join("\n")}`);
-  return { passed, failed };
+  return { passed, failed, restarts };
 }
 
 try {
@@ -124,7 +136,8 @@ try {
   const order = (name) => (LONG.includes(name) ? LONG.indexOf(name) : LONG.length);
   await runAll(chosen.filter((name) => !isLast(name)).sort((a, b) => order(a) - order(b)), AT_ONCE);
   await runAll(chosen.filter(isLast), 1);
-  const sum = (key) => results.reduce((total, result) => total + result[key], 0);
+  const sum = (key) => results.reduce((total, result) => total + (result[key] ?? 0), 0);
+  if (sum("restarts")) console.log(`\nnote Chrome hung while starting and was started once more: ${sum("restarts")} times`);
   console.log(`\n${sum("passed")} passed, ${sum("failed")} failed, ${((Date.now() - started) / 1000).toFixed(0)} s`);
   await stop(sum("failed") ? 1 : 0);
 } catch (error) {

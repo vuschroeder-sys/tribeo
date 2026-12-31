@@ -132,7 +132,7 @@
     "admin_login": "Dieses Login gehört einem Admin und kann kein Veranstalterkonto haben.",
     "address_not_found": "Diese Adresse wurde nicht gefunden. Bitte prüfe sie.",
     "address_lookups_used_up": "Du hast für einen Tag zu viele Adressen gesucht. Bitte mach morgen weiter.",
-    "too_many_attempts": "Zu viele falsche Passwörter. Warte 15 Minuten oder wähle ein neues Passwort, dann geht es sofort weiter.",
+    "too_many_attempts": "Zu viele Versuche. Bitte warte 15 Minuten. Wenn du dein Passwort vergessen hast, kannst du ein neues wählen.",
     "too_many_emails": "Für diese Adresse wurde gerade schon ein Link angefordert. Sieh auch im Spam-Ordner nach oder versuch es später noch einmal.",
     "too_many_requests": "Das waren zu viele Versuche. Bitte warte ein paar Minuten.",
     "event_not_found": "Dieses Event gibt es nicht mehr.",
@@ -392,7 +392,7 @@
     "average_one": "Durchschnitt aus {{count}} Bewertung",
     "average_other": "Durchschnitt aus {{count}} Bewertungen",
     "none": "Noch nicht genug Bewertungen",
-    "ratingHint": "Bewerten kann nur, wer bei einem deiner Events war, und zwar mit Sternen, ohne Text. Der Durchschnitt erscheint ab {{min}} Bewertungen.",
+    "ratingHint": "Bewerten kann nur, wer bei einem deiner Events war, und zwar mit Sternen, ohne Text. Der Durchschnitt erscheint ab {{min}} Bewertungen. Neue kommen immer zu dritt dazu, damit niemand erkennt, wer wie viele Sterne gegeben hat.",
     "likes": "So vielen gefällst du",
     "likesHint": "Deine Events stehen bei ihnen oben in der Liste, und deine kommenden Events erscheinen unter denen, die ihnen gefallen."
   },

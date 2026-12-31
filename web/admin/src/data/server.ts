@@ -4,7 +4,7 @@ const WRONG = "Email address or password is wrong.";
 const CHECK_TEXTS = "The server did not accept this. Please check that no text is missing or too long.";
 /** The same words as in the app and the Provider Dashboard. */
 const LIMITS: Record<string, string> = {
-  too_many_attempts: "Too many wrong passwords. Wait 15 minutes, or choose a new password to continue at once.",
+  too_many_attempts: "Too many attempts. Please wait 15 minutes. If you have forgotten your password, you can choose a new one.",
   too_many_emails: "A link was already requested for this address. Please look in your spam folder too, or try again later.",
   too_many_requests: "Too many tries. Please wait a few minutes.",
 };
